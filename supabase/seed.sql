@@ -59,69 +59,97 @@ insert into public.module_entitlements (tenant_id, module_key, status) values
   ('00000000-0000-4000-8000-000000000001', 'ap', 'active'),
   ('00000000-0000-4000-8000-000000000002', 'ap', 'active');
 
-insert into public.connections (id, tenant_id, provider, external_org_id, external_org_name, scopes, status, last_synced_at) values
-  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-000000000001', 'xero',
-   'demo-org-0001', 'Hartley & Webb Ltd', '{}', 'connected', now() - interval '12 minutes'),
+-- No Xero connection is seeded: connect a Xero demo company through the app.
+insert into public.connections (id, tenant_id, provider, external_org_id, external_org_name, scopes, status) values
   ('00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-000000000001', 'mailbox',
-   null, 'invoices@hartley-webb.example.test', '{}', 'connected', null),
-  ('00000000-0000-4000-8000-0000000000c3', '00000000-0000-4000-8000-000000000002', 'xero',
-   'demo-org-0002', 'Other Co Ltd', '{}', 'connected', now() - interval '3 hours');
+   null, 'invoices@hartley-webb.example.test', '{}', 'connected');
 
--- Placeholder text, not a real token. Real tokens are encrypted by the app before insert.
-insert into public.connection_secrets (connection_id, tenant_id, encrypted_tokens) values
-  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-000000000001', 'seed-placeholder-not-a-token'),
-  ('00000000-0000-4000-8000-0000000000c3', '00000000-0000-4000-8000-000000000002', 'seed-placeholder-not-a-token');
+-- checks: four indicators (duplicate, supplier, totals, bank) plus a plain-English label.
+-- The checks engine (Week 2) writes this same shape.
+create temporary table seed_checks (k text primary key, checks jsonb) on commit drop;
+insert into seed_checks values
+  ('ok',        '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"pass"}],"label":"4 of 4 passed"}'),
+  ('bank',      '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"fail"}],"label":"Bank details differ"}'),
+  ('dup',       '{"results":[{"check":"duplicate","result":"fail"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"pass"}],"label":"Matches BP-20481"}'),
+  ('coding',    '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"warn"}],"label":"Coding unclear"}'),
+  ('vat',       '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"warn"}],"label":"Confirm VAT exempt"}'),
+  ('credit',    '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"warn"}],"label":"Credit note, confirm original"}');
 
--- Hartley & Webb invoices (the nine rows in the approved review-queue design).
+-- Open invoices, relative to today so the demo always looks current.
+-- These are the nine rows of the approved review-queue design.
 insert into public.invoices (
   id, tenant_id, source, received_at, doc_type, status, supplier_name_raw, invoice_number,
-  invoice_date, due_date, net, vat, gross, nominal_suggested, confidence, checks, approver_id
-) values
-  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'email', '2026-11-28 16:02:31+00', 'invoice', 'ready',
-   'Brightwell Packaging Ltd', 'BP-20481', '2026-11-28', '2026-12-28', 1240.00, 248.00, 1488.00, '5010', 98,
-   '{"duplicate":"pass","supplier":"pass","totals":"pass","bank":"pass"}', null),
-  ('10000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'email', '2026-11-28 14:41:09+00', 'invoice', 'ready',
-   'Calder Valley Energy', 'CVE-77310', '2026-11-28', '2026-12-12', 862.40, 43.12, 905.52, '7200', 96,
-   '{"duplicate":"pass","supplier":"pass","totals":"pass","bank":"pass"}', null),
-  ('10000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 'upload', '2026-11-27 17:15:48+00', 'invoice', 'ready',
-   'Marlowe Office Supplies', 'MO-5521', '2026-11-27', '2026-12-27', 214.90, 42.98, 257.88, '7500', 91,
-   '{"duplicate":"pass","supplier":"pass","totals":"pass","bank":"pass"}', null),
-  ('10000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000001', 'email', '2026-11-27 09:12:04+00', 'invoice', 'flagged',
-   'Ashgrove Facilities Management', 'AFM-0198', '2026-11-27', '2026-12-11', 3600.00, 720.00, 4320.00, '7300', 74,
-   '{"duplicate":"pass","supplier":"pass","totals":"pass","bank":"fail"}', null),
-  ('10000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001', 'email', '2026-11-26 12:30:22+00', 'invoice', 'ready',
-   'Tideway Software Ltd', 'TS-90214', '2026-11-26', '2026-12-26', 480.00, 96.00, 576.00, '7600', 97,
-   '{"duplicate":"pass","supplier":"pass","totals":"pass","bank":"pass"}', null),
-  ('10000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000001', 'email', '2026-11-26 10:05:57+00', 'invoice', 'needs_review',
-   'Pennine Print & Design', 'PPD-3317', '2026-11-26', '2026-12-26', 725.00, 145.00, 870.00, '7510', 68,
-   '{"duplicate":"pass","supplier":"pass","totals":"pass","coding":"warn"}', null),
-  ('10000000-0000-4000-8000-000000000007', '00000000-0000-4000-8000-000000000001', 'email', '2026-11-25 15:48:13+00', 'invoice', 'flagged',
-   'Brightwell Packaging Ltd', 'BP-20476', '2026-11-25', '2026-12-25', 1240.00, 248.00, 1488.00, '5010', 99,
-   '{"duplicate":"fail","supplier":"pass","totals":"pass","bank":"pass"}', null),
-  ('10000000-0000-4000-8000-000000000008', '00000000-0000-4000-8000-000000000001', 'email', '2026-11-25 09:27:40+00', 'invoice', 'needs_review',
-   'Lowther Insurance Brokers', 'LIB-4402', '2026-11-25', '2026-12-09', 2115.60, 0.00, 2115.60, '7700', 93,
-   '{"duplicate":"pass","supplier":"pass","totals":"pass","vat":"warn"}', null),
-  ('10000000-0000-4000-8000-000000000009', '00000000-0000-4000-8000-000000000001', 'upload', '2026-11-24 11:19:02+00', 'credit_note', 'needs_review',
-   'Marlowe Office Supplies', 'CN-0312', '2026-11-24', null, -82.50, -16.50, -99.00, '7500', 90,
-   '{"duplicate":"pass","supplier":"pass","totals":"pass","original":"warn"}', null);
+  invoice_date, due_date, net, vat, gross, nominal_suggested, confidence, checks
+)
+select v.id::uuid, '00000000-0000-4000-8000-000000000001', v.source::public.invoice_source,
+       date_trunc('day', now()) - (v.days_ago || ' days')::interval + v.at::time,
+       v.doc_type::public.doc_type, v.status::public.invoice_status, v.supplier, v.ref,
+       (date_trunc('day', now()) - (v.days_ago || ' days')::interval)::date,
+       case when v.due_in is null then null
+            else (date_trunc('day', now()) - (v.days_ago || ' days')::interval + (v.due_in || ' days')::interval)::date end,
+       v.net, v.vat, v.gross, v.code, v.conf, c.checks
+from (values
+  ('10000000-0000-4000-8000-000000000001', 'email',  3, '16:02:31', 'invoice',     'ready',        'Brightwell Packaging Ltd',      'BP-20481',  30, 1240.00, 248.00, 1488.00, '5010', 98, 'ok'),
+  ('10000000-0000-4000-8000-000000000002', 'email',  3, '14:41:09', 'invoice',     'ready',        'Calder Valley Energy',          'CVE-77310', 14,  862.40,  43.12,  905.52, '7200', 96, 'ok'),
+  ('10000000-0000-4000-8000-000000000003', 'upload', 4, '17:15:48', 'invoice',     'ready',        'Marlowe Office Supplies',       'MO-5521',   30,  214.90,  42.98,  257.88, '7500', 91, 'ok'),
+  ('10000000-0000-4000-8000-000000000004', 'email',  4, '09:12:04', 'invoice',     'flagged',      'Ashgrove Facilities Management','AFM-0198',  14, 3600.00, 720.00, 4320.00, '7300', 74, 'bank'),
+  ('10000000-0000-4000-8000-000000000005', 'email',  5, '12:30:22', 'invoice',     'ready',        'Tideway Software Ltd',          'TS-90214',  30,  480.00,  96.00,  576.00, '7600', 97, 'ok'),
+  ('10000000-0000-4000-8000-000000000006', 'email',  5, '10:05:57', 'invoice',     'needs_review', 'Pennine Print & Design',        'PPD-3317',  30,  725.00, 145.00,  870.00, '7510', 68, 'coding'),
+  ('10000000-0000-4000-8000-000000000007', 'email',  6, '15:48:13', 'invoice',     'flagged',      'Brightwell Packaging Ltd',      'BP-20476',  30, 1240.00, 248.00, 1488.00, '5010', 99, 'dup'),
+  ('10000000-0000-4000-8000-000000000008', 'email',  6, '09:27:40', 'invoice',     'needs_review', 'Lowther Insurance Brokers',     'LIB-4402',  14, 2115.60,   0.00, 2115.60, '7700', 93, 'vat'),
+  ('10000000-0000-4000-8000-000000000009', 'upload', 7, '11:19:02', 'credit_note', 'needs_review', 'Marlowe Office Supplies',       'CN-0312', null, -82.50, -16.50,  -99.00, '7500', 90, 'credit')
+) as v(id, source, days_ago, at, doc_type, status, supplier, ref, due_in, net, vat, gross, code, conf, check_key)
+join seed_checks c on c.k = v.check_key;
+
+-- Invoices already posted to Xero this month and last month, for the KPIs and the Posted tab.
+insert into public.invoices (
+  tenant_id, source, received_at, doc_type, status, supplier_name_raw, invoice_number,
+  invoice_date, due_date, net, vat, gross, nominal_suggested, confidence, checks,
+  approver_id, approved_at, xero_invoice_id, posted_at
+)
+select '00000000-0000-4000-8000-000000000001', 'email',
+       ts - interval '2 hours', 'invoice', 'posted', s.name, s.prefix || '-' || (30000 + g)::text,
+       ts::date, (ts + interval '30 days')::date,
+       s.net + g, round((s.net + g) * 0.2, 2), round((s.net + g) * 1.2, 2), s.code, 92 + (g % 7),
+       (select checks from seed_checks where k = 'ok'),
+       case when g % 3 = 0 then '00000000-0000-4000-8000-0000000000a2'::uuid else '00000000-0000-4000-8000-0000000000a1'::uuid end,
+       ts, 'sample-' || g, ts + interval '5 minutes'
+from generate_series(1, 36) as g
+cross join lateral (select now() - ((g * 26) || ' hours')::interval as ts) t
+cross join lateral (
+  select * from (values
+    (0, 'Brightwell Packaging Ltd', 'BP', 1180.00, '5010'),
+    (1, 'Calder Valley Energy', 'CVE', 790.00, '7200'),
+    (2, 'Marlowe Office Supplies', 'MO', 160.00, '7500'),
+    (3, 'Tideway Software Ltd', 'TS', 480.00, '7600'),
+    (4, 'Pennine Print & Design', 'PPD', 610.00, '7510'),
+    (5, 'Northfield Fleet Services', 'NFS', 1425.00, '7300')
+  ) as x(i, name, prefix, net, code) where x.i = g % 6
+) s;
 
 -- One invoice for the other tenant, so isolation is visible in the UI and in tests.
 insert into public.invoices (
   id, tenant_id, source, received_at, status, supplier_name_raw, invoice_number,
-  invoice_date, due_date, net, vat, gross, nominal_suggested, confidence
+  invoice_date, due_date, net, vat, gross, nominal_suggested, confidence, checks
 ) values
-  ('10000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-000000000002', 'upload', '2026-11-27 10:00:00+00', 'ready',
-   'Northgate Couriers', 'NC-1001', '2026-11-27', '2026-12-27', 100.00, 20.00, 120.00, '7400', 95);
+  ('10000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-000000000002', 'upload', now() - interval '4 days', 'ready',
+   'Northgate Couriers', 'NC-1001', (now() - interval '4 days')::date, (now() + interval '26 days')::date, 100.00, 20.00, 120.00, '7400', 95,
+   (select checks from seed_checks where k = 'ok'));
+
+-- Two posted invoices were edited before approval (feeds "Posted without edits").
+insert into public.invoice_events (tenant_id, invoice_id, actor_type, actor_id, event_type, detail, created_at)
+select tenant_id, id, 'user', '00000000-0000-4000-8000-0000000000a1', 'invoice.field_edited',
+       '{"summary":"Nominal code changed before approval"}', approved_at - interval '1 minute'
+from public.invoices
+where tenant_id = '00000000-0000-4000-8000-000000000001' and status = 'posted'
+order by posted_at desc
+limit 2;
 
 -- Activity shown on the client home screen.
 insert into public.invoice_events (tenant_id, invoice_id, actor_type, actor_id, event_type, detail, created_at) values
-  ('00000000-0000-4000-8000-000000000001', null, 'system', null, 'xero.sync_completed',
-   '{"summary":"Synced suppliers and nominal codes from Xero"}', now() - interval '12 minutes'),
   ('00000000-0000-4000-8000-000000000001', null, 'user', '00000000-0000-4000-8000-0000000000a1', 'invoices.posted',
-   '{"summary":"4 invoices posted to Xero as draft bills"}', '2026-11-28 16:20:00+00'),
+   '{"summary":"4 invoices posted to Xero as draft bills"}', now() - interval '2 days 3 hours'),
   ('00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004', 'system', null, 'invoice.held',
-   '{"summary":"AFM-0198 held for review: bank details differ"}', '2026-11-27 09:13:00+00'),
+   '{"summary":"AFM-0198 held for review: bank details differ"}', date_trunc('day', now()) - interval '4 days' + time '09:13:00'),
   ('00000000-0000-4000-8000-000000000001', null, 'user', '00000000-0000-4000-8000-0000000000a1', 'coding_rule.updated',
-   '{"summary":"Coding rule updated for Tideway Software Ltd"}', '2026-11-26 11:02:00+00'),
-  ('00000000-0000-4000-8000-000000000002', null, 'system', null, 'xero.sync_completed',
-   '{"summary":"Synced suppliers and nominal codes from Xero"}', now() - interval '3 hours');
+   '{"summary":"Coding rule updated for Tideway Software Ltd"}', now() - interval '5 days 2 hours');
