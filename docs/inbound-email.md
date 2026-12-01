@@ -2,6 +2,24 @@
 
 Built last in Week 2, against recorded sample payloads and tests only. Nothing else in Week 2 depends on it. Postmark is not set up yet.
 
+## Status (Week 2, Day 5): built and tested against a recorded sample payload
+
+| Piece | Where |
+| --- | --- |
+| Portable core: Basic Auth; tenant token from `MailboxHash`, the To list or the original recipient; size limits; the same file rules as uploads; idempotent invoice ids from the message id and attachment number | `lib/inbound/handler.ts` |
+| Supabase dependencies (service role): store the file, create the invoice (`source = email`), record the message, queue intake | `lib/inbound/supabaseDeps.ts` |
+| Next.js adapter, starting the worker after the response | `app/api/intake/postmark/route.ts` (the proxy lets it through; it authenticates itself) |
+| Alerts for emails that could not be fully read, on the review queue until an admin or approver acknowledges them | `modules/ap/components/InboundAlerts.tsx` |
+| Synthetic sample in Postmark's documented webhook shape | `tests/fixtures/postmark/inbound-invoice.json` |
+| Tests | `tests/unit/inbound.test.ts`, `tests/integration/inbound.int.test.ts` |
+
+Not built yet, because they need a real Postmark account:
+- replying to the sender about an oversized attachment;
+- the reconciliation job for messages rejected before they reach us;
+- checking SPF and DKIM header names against a real payload.
+
+The alert also needs adding to Home.
+
 ## Confirmed from Postmark's and Vercel's documentation (checked 2026-12-01)
 
 | Question | Answer | Source |

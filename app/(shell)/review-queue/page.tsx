@@ -3,6 +3,7 @@ import { KpiStrip } from "@/components/ui/KpiStrip";
 import { formatMoney, formatMonth, formatMonthLong, londonToday, periodRange, recentMonths, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
+import { InboundAlerts, type InboundAlert } from "@/modules/ap/components/InboundAlerts";
 import { ReviewQueue } from "@/modules/ap/components/ReviewQueue";
 import { computeKpis, parseChecks, type QueueRow } from "@/modules/ap/queue";
 import { DUPLICATE_CHECKS } from "@/modules/ap/pipeline/decide";
@@ -46,7 +47,7 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
   const defaultPeriod = recentMonths(1)[0].value;
   const range = periodRange(typeof params.period === "string" ? params.period : defaultPeriod) ?? periodRange(defaultPeriod)!;
 
-  const [open, posted, receivedInPeriod, names] = await Promise.all([
+  const [open, posted, receivedInPeriod, names, alerts] = await Promise.all([
     supabase.from("invoices").select(COLUMNS).eq("tenant_id", ctx.tenant.id).in("status", OPEN_STATUSES).order("received_at", { ascending: false }).limit(500),
     supabase
       .from("invoices")
@@ -64,6 +65,15 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
       .gte("received_at", range.start.toISOString())
       .lt("received_at", range.end.toISOString()),
     supabase.rpc("tenant_member_names", { p_tenant: ctx.tenant.id }),
+    // Emailed invoices that could not be fully read, until someone acknowledges them.
+    supabase
+      .from("inbound_messages")
+      .select("id, received_at, from_address, status, reason")
+      .eq("tenant_id", ctx.tenant.id)
+      .in("status", ["too_large", "error"])
+      .is("alert_acknowledged_at", null)
+      .order("received_at", { ascending: false })
+      .limit(20),
   ]);
 
   const nameById = new Map(((names.data ?? []) as { user_id: string; full_name: string }[]).map((n) => [n.user_id, shortName(n.full_name)]));
@@ -109,6 +119,7 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
 
   return (
     <div className="flex flex-col gap-5 px-8 py-6">
+      <InboundAlerts alerts={(alerts.data ?? []) as InboundAlert[]} canAcknowledge={ctx.role !== "viewer"} />
       <ReviewQueue
         canUpload={ctx.role !== "viewer"}
         rows={[...openRows, ...postedRows]}

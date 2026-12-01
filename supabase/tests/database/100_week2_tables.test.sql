@@ -169,7 +169,7 @@ select is((select count(*) from public.invoice_lines where tenant_id = '11111111
 -- folder, so "sees nothing" proves the policies refuse it rather than that the bucket was empty.
 reset role;
 insert into storage.objects (bucket_id, name) values ('invoices', '11111111-0000-4000-8000-000000000001/11111111-0000-4000-8000-0000000000f1.pdf');
-select is((select count(*) from storage.objects where bucket_id = 'invoices'), 1::bigint, 'a test invoice file exists (as the server)');
+select is((select count(*) from storage.objects where bucket_id = 'invoices' and name = '11111111-0000-4000-8000-000000000001/11111111-0000-4000-8000-0000000000f1.pdf'), 1::bigint, 'a test invoice file exists (as the server)');
 -- No policy on storage.objects may apply to every bucket: each must be tied to a specific bucket_id.
 select is((select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects'
              and coalesce(qual, '') not ilike '%bucket_id%' and coalesce(with_check, '') not ilike '%bucket_id%'),
