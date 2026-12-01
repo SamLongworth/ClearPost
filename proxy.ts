@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Refreshes the Supabase session cookie and sends signed-out visitors to /login.
 // Authorisation is not decided here: RLS and the server-side checks do that.
-const PUBLIC_PATHS = ["/login"];
+// /api/worker authenticates itself with CRON_SECRET.
+const PUBLIC_PATHS = ["/login", "/api/worker"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

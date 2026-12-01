@@ -1,0 +1,123 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { keepConnectionAlive, runXeroSync, safeErrorMessage } from "@/lib/xero/connection";
+import { decideFailure } from "./policy";
+
+export type Job = {
+  id: string;
+  tenant_id: string;
+  type: string;
+  payload: Record<string, unknown>;
+  attempts: number;
+  max_attempts: number;
+};
+
+export const SYNC_INTERVAL_MS = 6 * 60 * 60_000;
+export const KEEPALIVE_AFTER_MS = 20 * 24 * 60 * 60_000;
+
+const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<void>> = {
+  "xero.sync": (service, job) => runXeroSync(service, String(job.payload.connectionId)),
+  "xero.keepalive": (service, job) => keepConnectionAlive(service, String(job.payload.connectionId)),
+};
+
+/** Adds a job unless one with the same idempotency key already exists for the tenant. */
+export async function enqueueJob(
+  service: SupabaseClient,
+  job: { tenantId: string; type: string; payload: Record<string, unknown>; idempotencyKey: string; runAfter?: Date },
+): Promise<void> {
+  const { error } = await service.from("jobs").upsert(
+    {
+      tenant_id: job.tenantId,
+      type: job.type,
+      payload: job.payload,
+      idempotency_key: job.idempotencyKey,
+      run_after: (job.runAfter ?? new Date()).toISOString(),
+    },
+    { onConflict: "tenant_id,idempotency_key", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(`Could not enqueue ${job.type}.`);
+}
+
+async function finish(service: SupabaseClient, job: Job, err: unknown | null) {
+  if (err === null) {
+    await service.from("jobs").update({ status: "succeeded", finished_at: new Date().toISOString(), last_error: null, locked_at: null }).eq("id", job.id);
+    return;
+  }
+  const decision = decideFailure(job, err);
+  const message = safeErrorMessage(err);
+  console.error(`job ${job.id} (${job.type}) failed: ${message}`);
+  await service
+    .from("jobs")
+    .update(
+      decision.status === "dead"
+        ? { status: "dead", attempts: decision.attempts, last_error: message, finished_at: new Date().toISOString(), locked_at: null }
+        : { status: "queued", attempts: decision.attempts, last_error: message, run_after: decision.runAfter.toISOString(), locked_at: null },
+    )
+    .eq("id", job.id);
+}
+
+/** Claims and runs due jobs one at a time until none are left or the time budget is spent. */
+export async function runWorker(
+  service: SupabaseClient,
+  options: { workerId: string; budgetMs: number; batch?: number },
+): Promise<{ processed: number }> {
+  const deadline = Date.now() + options.budgetMs;
+  let processed = 0;
+  while (Date.now() < deadline) {
+    const { data, error } = await service.rpc("claim_jobs", { p_worker: options.workerId, p_limit: options.batch ?? 3 });
+    if (error) throw new Error("Could not claim jobs.");
+    const jobs = (data ?? []) as Job[];
+    if (jobs.length === 0) break;
+    for (const job of jobs) {
+      const handler = handlers[job.type];
+      try {
+        if (!handler) throw new Error(`No handler for job type ${job.type}.`);
+        await handler(service, job);
+        await finish(service, job, null);
+      } catch (err) {
+        await finish(service, job, err);
+      }
+      processed++;
+    }
+  }
+  return { processed };
+}
+
+/** Enqueues periodic work: a sync every SYNC_INTERVAL_MS, and a keepalive for quiet connections. */
+export async function scheduleDueWork(service: SupabaseClient, now: Date = new Date()): Promise<void> {
+  const { data: connections, error } = await service
+    .from("connections")
+    .select("id, tenant_id, last_synced_at, rate_limited_until")
+    .eq("provider", "xero")
+    .eq("status", "connected");
+  if (error) throw new Error("Could not list connections.");
+
+  const bucket = Math.floor(now.getTime() / SYNC_INTERVAL_MS);
+  for (const c of connections ?? []) {
+    const last = c.last_synced_at ? new Date(c.last_synced_at).getTime() : 0;
+    if (now.getTime() - last < SYNC_INTERVAL_MS) continue;
+    const pausedUntil = c.rate_limited_until ? new Date(c.rate_limited_until) : null;
+    await enqueueJob(service, {
+      tenantId: c.tenant_id,
+      type: "xero.sync",
+      payload: { connectionId: c.id },
+      idempotencyKey: `xero.sync:${c.id}:${bucket}`,
+      runAfter: pausedUntil && pausedUntil > now ? pausedUntil : now,
+    });
+  }
+
+  const staleBefore = new Date(now.getTime() - KEEPALIVE_AFTER_MS).toISOString();
+  const { data: aging } = await service
+    .from("connection_secrets")
+    .select("connection_id, tenant_id")
+    .lt("refresh_token_issued_at", staleBefore);
+  const day = Math.floor(now.getTime() / 86_400_000);
+  for (const s of aging ?? []) {
+    await enqueueJob(service, {
+      tenantId: s.tenant_id,
+      type: "xero.keepalive",
+      payload: { connectionId: s.connection_id },
+      idempotencyKey: `xero.keepalive:${s.connection_id}:${day}`,
+    });
+  }
+}

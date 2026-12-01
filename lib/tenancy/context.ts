@@ -10,6 +10,8 @@ export type ShellContext = {
   user: { id: string; email: string; name: string };
   tenant: { id: string; name: string; slug: string; isSample: boolean };
   role: Role;
+  /** Second factor verified in this session. Connections and settings are only readable with it. */
+  aal2: boolean;
   xero: { orgName: string | null; status: string; lastSyncedAt: string | null } | null;
 };
 
@@ -67,6 +69,7 @@ export const getShellContext = cache(async (): Promise<ShellContext> => {
       isSample: active.tenant.is_sample,
     },
     role: active.role,
+    aal2: aal?.currentLevel === "aal2",
     xero: xero
       ? { orgName: xero.external_org_name, status: xero.status, lastSyncedAt: xero.last_synced_at }
       : null,
