@@ -165,11 +165,31 @@ set local role authenticated;
 select is((select count(*) from public.supplier_bank_accounts where tenant_id = '11111111-0000-4000-8000-000000000001'), 0::bigint, 'B cannot see A supplier bank accounts');
 select is((select count(*) from public.invoice_lines where tenant_id = '11111111-0000-4000-8000-000000000001'), 0::bigint, 'B cannot see A lines');
 
--- Storage: no client access to invoice files
+-- Storage: no client access to invoice files. A real object is stored first, in the user's own tenant
+-- folder, so "sees nothing" proves the policies refuse it rather than that the bucket was empty.
 reset role;
+insert into storage.objects (bucket_id, name) values ('invoices', '11111111-0000-4000-8000-000000000001/11111111-0000-4000-8000-0000000000f1.pdf');
+select is((select count(*) from storage.objects where bucket_id = 'invoices'), 1::bigint, 'a test invoice file exists (as the server)');
+-- No policy on storage.objects may apply to every bucket: each must be tied to a specific bucket_id.
+select is((select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects'
+             and coalesce(qual, '') not ilike '%bucket_id%' and coalesce(with_check, '') not ilike '%bucket_id%'),
+  0::bigint, 'no storage policy is bucket-agnostic');
+select is((select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects'
+             and (coalesce(qual, '') ilike '%invoices%' or coalesce(with_check, '') ilike '%invoices%')),
+  0::bigint, 'no storage policy mentions the invoices bucket');
 select set_config('request.jwt.claims', '{"sub":"11111111-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
-select is((select count(*) from storage.objects where bucket_id = 'invoices'), 0::bigint, 'authenticated users cannot list invoice files');
+select is((select count(*) from storage.objects where bucket_id = 'invoices'), 0::bigint, 'an admin cannot list invoice files, even in their own tenant folder');
+select is(tests.rows_updated($$update storage.objects set name = 'x' where bucket_id = 'invoices'$$), 0::bigint, 'an admin cannot rename invoice files');
+-- Storage refuses direct deletes outright (its own trigger), on top of RLS.
+select throws_ok($$delete from storage.objects where bucket_id = 'invoices'$$, null, null, 'an admin cannot delete invoice files');
+select throws_ok($$insert into storage.objects (bucket_id, name) values ('invoices', '11111111-0000-4000-8000-000000000001/new.pdf')$$,
+  '42501', null, 'an admin cannot write invoice files directly');
+reset role;
+select set_config('request.jwt.claims', '', true);
+set local role anon;
+select is((select count(*) from storage.objects where bucket_id = 'invoices'), 0::bigint, 'anonymous users cannot list invoice files');
+reset role;
 
 select * from finish();
 rollback;

@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createAnthropicProvider } from "../lib/ai/anthropic.ts";
 import { liveConfig, liveReadiness, usdGbpRate } from "../lib/ai/config.ts";
-import { SpendCapError } from "../lib/ai/errors.ts";
+import { AiConfigError, AiRequestError, AiTransientError, SpendCapError } from "../lib/ai/errors.ts";
 import { ExtractionInterrupted, extractDocument } from "../lib/ai/extract.ts";
 import type { CallRecord, ExtractionOutcome } from "../lib/ai/extract.ts";
 import { createFixtureProvider, loadFixtureIndex } from "../lib/ai/fixture.ts";
@@ -67,15 +67,17 @@ export type RunSummary = ReturnType<typeof summarise>;
 export function summarise(results: CaseResult[], rate: number) {
   const scored = results.filter((r) => r.status === "scored");
   const { byField, correct, total } = tally(scored.map((r) => r.fields));
-  const calls = scored.flatMap((r) => r.calls);
+  // Every call that cost money counts, including those in a case the run stopped on.
+  const calls = results.flatMap((r) => r.calls);
   const byModel = (["claude-haiku-5-5", "claude-sonnet-5-5"] as ModelId[]).map((model) => {
     const mine = calls.filter((c) => c.model === model);
     const usd = mine.reduce((t, c) => t + c.costUsd, 0);
-    const invoicesTouched = scored.filter((r) => r.calls.some((c) => c.model === model)).length;
+    const invoicesTouched = results.filter((r) => r.calls.some((c) => c.model === model)).length;
     return {
       model,
       label: MODEL_LABEL[model],
       calls: mine.length,
+      estimatedCalls: mine.filter((c) => c.costIsEstimate).length,
       invoices: invoicesTouched,
       inputTokens: mine.reduce((t, c) => t + c.usage.inputTokens, 0),
       outputTokens: mine.reduce((t, c) => t + c.usage.outputTokens, 0),
@@ -135,12 +137,10 @@ async function runCases(cases: Case[], provider: ExtractionProvider, guard: Spen
       outcome = await extractDocument({ bytes, mime: sniff.mime, pages: sniff.pages }, { provider, guard, now });
     } catch (err) {
       if (err instanceof ExtractionInterrupted) {
-        if (err.cause instanceof SpendCapError) {
-          abortedBy = err.cause.message;
-          results.push({ ...base, status: "aborted", calls: err.calls, costUsd: err.calls.reduce((t, k) => t + k.costUsd, 0) });
-          continue;
-        }
-        throw err.cause;
+        // Stop the run on any interruption (spending limit, provider error), keeping what was spent.
+        abortedBy = err.reason instanceof SpendCapError ? err.reason.message : `${c.id}: ${safeReason(err.reason)}`;
+        results.push({ ...base, status: "aborted", calls: err.calls, costUsd: err.calls.reduce((t, k) => t + k.costUsd, 0) });
+        continue;
       }
       throw err;
     }
@@ -164,12 +164,18 @@ async function runCases(cases: Case[], provider: ExtractionProvider, guard: Spen
   return { results, abortedBy };
 }
 
+/** Our own AI errors have safe messages; anything else is named by type only. */
+function safeReason(err: unknown): string {
+  if (err instanceof AiTransientError || err instanceof AiRequestError || err instanceof AiConfigError) return err.message;
+  return err instanceof Error ? `unexpected ${err.name}` : "unexpected error";
+}
+
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
 function printReport(s: RunSummary, mode: string, subset: string, abortedBy: string | null, capUsd: number | null) {
   const line = "-".repeat(78);
   console.log(`\n${line}\nExtraction eval: ${mode}, ${subset}. Prompt ${PROMPT_VERSION}. Prices as of ${PRICES_AS_OF} (check against Anthropic's pricing page).\n${line}`);
-  if (abortedBy) console.log(`RUN ABORTED BY THE SPENDING LIMIT: ${abortedBy}\n`);
+  if (abortedBy) console.log(`RUN STOPPED: ${abortedBy}\n`);
   console.log(`Cases: ${s.cases.total} (scored ${s.cases.scored}, skipped ${s.cases.skipped}, not run ${s.cases.aborted})`);
   console.log(`Fields correct: ${s.fieldsCorrect} of ${s.fieldsTotal} = ${pct(s.fieldAccuracy)}   (target 95%, gate 90%)`);
   console.log(`Cases with every field correct: ${s.casesFullyCorrect} of ${s.cases.scored}.  Document type correct: ${pct(s.docTypeAccuracy)}`);
@@ -183,7 +189,7 @@ function printReport(s: RunSummary, mode: string, subset: string, abortedBy: str
   if (kinds) console.log(`  First-pass problems that caused it: ${kinds}`);
   console.log("\nCost by model (measured from the API's token counts):");
   for (const m of s.cost.byModel) {
-    console.log(`  ${m.label.padEnd(11)} ${String(m.calls).padStart(3)} calls on ${String(m.invoices).padStart(3)} invoices  in ${m.inputTokens} / out ${m.outputTokens} tokens  $${m.costUsd.toFixed(4)} = ${m.costPence.toFixed(3)}p  (${m.meanPencePerCall.toFixed(3)}p per call, latency p50 ${m.latencyP50Ms}ms p95 ${m.latencyP95Ms}ms)`);
+    console.log(`  ${m.label.padEnd(11)} ${String(m.calls).padStart(3)} calls on ${String(m.invoices).padStart(3)} invoices  in ${m.inputTokens} / out ${m.outputTokens} tokens  $${m.costUsd.toFixed(4)} = ${m.costPence.toFixed(3)}p  (${m.meanPencePerCall.toFixed(3)}p per call${m.estimatedCalls ? `, ${m.estimatedCalls} with no reply counted at worst-case cost` : ""}, latency p50 ${m.latencyP50Ms}ms p95 ${m.latencyP95Ms}ms)`);
   }
   console.log(`  Total: $${s.cost.totalUsd.toFixed(4)} = ${s.cost.totalPence.toFixed(3)}p.  Mean cost per invoice: ${s.cost.meanPencePerInvoice.toFixed(3)}p (target: well under 5p)`);
   if (capUsd !== null) console.log(`  Spending limit for this run: $${capUsd.toFixed(2)}`);

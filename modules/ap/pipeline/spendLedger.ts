@@ -1,28 +1,39 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SpendCapError } from "@/lib/ai/errors";
-import type { SpendGuard } from "@/lib/ai/spend";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import type { SpendGuard, SpendTicket } from "@/lib/ai/spend";
 
 /**
- * The spending limit for the running app: money recorded in ai_calls over the last 24 hours (all tenants),
- * plus what this job has spent so far, plus a pessimistic estimate of the next call. The limit is a ceiling
- * for the whole service, set by AI_SPEND_CAP_USD. Two jobs running at the same moment could each pass the
- * check, so the real overshoot is bounded by one call per concurrent job; the worker runs jobs one at a time.
+ * The spending guard for the running app, backed by the database.
+ *
+ * reserve() calls ai_reserve_spend, which under a lock sums the last 24 hours of ai_calls plus every
+ * reservation still in flight, globally and for this tenant, and reserves the estimate only if both limits
+ * hold. Concurrent workers therefore cannot all pass against the same total.
+ *
+ * settle(ticket, 0) releases the reservation at once (the call was certainly not charged). A non-zero
+ * settle does nothing here: the reservation stays until ai_record_calls records the call and releases it
+ * in one transaction. If the worker dies first, the reservation expires after 15 minutes.
  */
-export function createLedgerGuard(service: SupabaseClient, capUsd: number, now: () => Date = () => new Date()): SpendGuard {
-  let pending = 0;
+export function createLedgerGuard(service: SupabaseClient, tenantId: string, caps: { globalUsd: number; tenantUsd: number }): SpendGuard {
   return {
-    async check(estimateUsd) {
-      const since = new Date(now().getTime() - DAY_MS).toISOString();
-      const { data, error } = await service.from("ai_calls").select("cost_usd").gte("created_at", since).limit(50_000);
+    async reserve(estimateUsd: number): Promise<SpendTicket> {
+      const { data, error } = await service.rpc("ai_reserve_spend", {
+        p_tenant: tenantId,
+        p_estimate: estimateUsd,
+        p_global_cap: caps.globalUsd,
+        p_tenant_cap: caps.tenantUsd,
+      });
       if (error) throw new Error("Could not check the AI spending limit."); // fail closed: no check, no call
-      const spent = (data ?? []).reduce((t, r) => t + Number(r.cost_usd), 0) + pending;
-      if (spent + estimateUsd > capUsd) throw new SpendCapError(capUsd, spent);
+      const row = (data as { reservation_id: string | null; blocked_by: "global" | "tenant" | null; spent_usd: number }[] | null)?.[0];
+      if (!row) throw new Error("Could not check the AI spending limit.");
+      if (!row.reservation_id) {
+        const scope = row.blocked_by === "tenant" ? "tenant" : "global";
+        throw new SpendCapError(scope === "tenant" ? caps.tenantUsd : caps.globalUsd, Number(row.spent_usd), scope);
+      }
+      return { id: row.reservation_id, estimateUsd };
     },
-    record(costUsd) {
-      pending += costUsd;
+    async settle(ticket: SpendTicket, actualUsd: number): Promise<void> {
+      if (actualUsd === 0 && ticket.id) await service.rpc("ai_release_spend", { p_reservation: ticket.id });
     },
   };
 }

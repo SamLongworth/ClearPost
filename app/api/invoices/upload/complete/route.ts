@@ -5,10 +5,12 @@ import { enqueueJob, runWorker } from "@/lib/jobs/queue";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { fileExists, invoicePath } from "@/lib/storage/invoices";
+import { checkUploadRate } from "@/lib/intake/rateLimit";
 import { getShellContext } from "@/lib/tenancy/context";
 import { sameOrigin } from "@/lib/xero/routeHelpers";
 
-export const maxDuration = 60;
+// Room for the worker started after the response (intake, then up to two AI reads with a 120 s timeout each).
+export const maxDuration = 300;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,6 +34,9 @@ export async function POST(req: NextRequest) {
   const service = createServiceClient();
   const path = invoicePath(ctx.tenant.id, invoiceId);
   if (!(await fileExists(service, path))) return NextResponse.json({ error: "The file did not arrive. Try again." }, { status: 409 });
+  // Checked again here: the start step only counts completed uploads, so a burst of starts cannot get round it.
+  const limited = await checkUploadRate(service, ctx.tenant.id, ctx.user.id, 1);
+  if (limited) return NextResponse.json({ error: limited }, { status: 429 });
 
   const supabase = await createClient();
   const { error } = await supabase.from("invoices").insert({ id: invoiceId, tenant_id: ctx.tenant.id, source: "upload", file_path: path, status: "received" });
@@ -48,6 +53,6 @@ export async function POST(req: NextRequest) {
   }
 
   await enqueueJob(service, { tenantId: ctx.tenant.id, type: "invoice.intake", payload: { invoiceId }, idempotencyKey: `invoice.intake:${invoiceId}` });
-  after(() => runWorker(createServiceClient(), { workerId: "after-upload", budgetMs: 50_000 }).then(() => undefined));
+  after(() => runWorker(createServiceClient(), { workerId: "after-upload", budgetMs: 240_000 }).then(() => undefined));
   return NextResponse.json({ ok: true, invoiceId });
 }

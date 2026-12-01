@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { keyringFromEnv, SecretBoxError } from "@/lib/crypto/secretBox";
 import { AiConfigError, AiRequestError, AiTransientError, SpendCapError } from "@/lib/ai/errors";
+import { PersistenceError } from "@/lib/jobs/errors";
 import { XeroApi } from "./api";
 import { xeroConfigFromEnv } from "./config";
 import { RateLimitError, ReauthRequiredError, TransientXeroError, XeroRequestError } from "./errors";
@@ -22,7 +23,8 @@ export function safeErrorMessage(err: unknown): string {
     err instanceof AiTransientError ||
     err instanceof AiRequestError ||
     err instanceof SpendCapError ||
-    err instanceof AiConfigError
+    err instanceof AiConfigError ||
+    err instanceof PersistenceError
   ) {
     return err.message;
   }

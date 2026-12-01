@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { validateBatch, validateDeclared, type DeclaredFile } from "@/lib/intake/declared";
+import { checkUploadRate } from "@/lib/intake/rateLimit";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createUploadTarget, invoicePath } from "@/lib/storage/invoices";
 import { getShellContext } from "@/lib/tenancy/context";
@@ -35,6 +36,8 @@ export async function POST(req: NextRequest) {
   if (!batch.ok) return NextResponse.json({ error: batch.message }, { status: 400 });
 
   const service = createServiceClient();
+  const limited = await checkUploadRate(service, ctx.tenant.id, ctx.user.id, files.length);
+  if (limited) return NextResponse.json({ error: limited }, { status: 429 });
   const results: StartResult[] = [];
   for (const file of files) {
     const declared = validateDeclared(file);

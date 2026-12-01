@@ -51,13 +51,17 @@ export function usdToPence(usd: number, usdGbpRate: number): number {
   return Math.round(usd * usdGbpRate * 100 * 1e4) / 1e4;
 }
 
+/** The most a reply may contain, reasoning included. The API stops at this, so it bounds the output cost. */
+export const MAX_OUTPUT_TOKENS = 16_000;
+
 /**
- * A deliberately pessimistic estimate of one call, used to stop BEFORE a call that could breach the
- * spending limit. Real usage is measured from the response afterwards.
+ * A worst-case estimate of one call, used to stop BEFORE a call that could breach the spending limit,
+ * and as the cost of an attempt that may have been billed but returned nothing. Output is priced at
+ * MAX_OUTPUT_TOKENS (the hard ceiling the request sets); input is a generous allowance for the prompt,
+ * schema and document. Real usage is measured from the response afterwards.
  */
 export function estimateCallUsd(model: ModelId, file: { pages: number; isImage: boolean }): number {
-  const promptTokens = 2_500; // instructions and schema
-  const documentTokens = file.isImage ? 3_000 : file.pages * 3_500;
-  const outputTokens = 6_000; // generous: includes any reasoning
-  return costUsd(model, { inputTokens: promptTokens + documentTokens, outputTokens, cacheReadTokens: 0, cacheWriteTokens: 0 });
+  const promptTokens = 3_000; // instructions and schema
+  const documentTokens = file.isImage ? 6_000 : file.pages * 4_000;
+  return costUsd(model, { inputTokens: promptTokens + documentTokens, outputTokens: MAX_OUTPUT_TOKENS, cacheReadTokens: 0, cacheWriteTokens: 0 });
 }

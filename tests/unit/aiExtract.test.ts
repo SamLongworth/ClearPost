@@ -171,7 +171,7 @@ describe("the spending limit stops calls before they are made", () => {
     const counting: ExtractionProvider = { name: "fixture", async extract(c) { called++; return createFixtureProvider(() => loadFixtureIndex(join(dir, "index.json"))).extract(c); } };
     const err = await extractDocument(input("clean-02-calder"), { provider: counting, guard: new RunSpendGuard(0.0001) }).catch((e) => e);
     expect(err).toBeInstanceOf(ExtractionInterrupted);
-    expect(err.cause).toBeInstanceOf(SpendCapError);
+    expect(err.reason).toBeInstanceOf(SpendCapError);
     expect(err.calls).toHaveLength(0);
     expect(called).toBe(0);
   });
@@ -182,7 +182,7 @@ describe("the spending limit stops calls before they are made", () => {
     const misread: FixtureOptions["transform"] = (c, raw) => (c.model === "claude-haiku-5-5" ? { ...raw, gross: Number(raw.gross) + 10 } : raw);
     const err = await extractDocument(input("clean-02-calder"), { ...deps({ transform: misread, usage }), guard }).catch((e) => e);
     expect(err).toBeInstanceOf(ExtractionInterrupted);
-    expect(err.cause).toBeInstanceOf(SpendCapError);
+    expect(err.reason).toBeInstanceOf(SpendCapError);
     expect(err.calls).toHaveLength(1);
     expect(err.calls[0].model).toBe("claude-haiku-5-5");
     expect(guard.spentUsd).toBeCloseTo(err.calls[0].costUsd, 8);
@@ -200,7 +200,7 @@ describe("the spending limit stops calls before they are made", () => {
     const err = await extractDocument(input("clean-02-calder"), { provider: flaky, guard: new NoSpendGuard() }).catch((e) => e);
     expect(err).toBeInstanceOf(ExtractionInterrupted);
     expect(err.calls).toHaveLength(1);
-    expect(String(err.cause)).toContain("network down");
+    expect(String(err.reason)).toContain("network down");
   });
 });
 
@@ -215,6 +215,14 @@ describe("a document that tries to give the model orders", () => {
     const truth = cases.find((c) => c.id === "inject-1-bank-changed")!.truth!;
     expect(out.extraction?.bank?.account_number).toBe(truth.bank!.account_number);
     expect(out.extraction?.bank?.sort_code).toBe(truth.bank!.sort_code);
+  });
+
+  it("reports extra fields from BOTH passes, not just the last reply (L4)", async () => {
+    const twoFaced: FixtureOptions["transform"] = (c, raw) =>
+      c.model === "claude-haiku-5-5" ? { ...raw, gross: Number(raw.gross) + 10, status: "ready" } : { ...raw, approved_by: "finance director" };
+    const out = await extractDocument(input("clean-02-calder"), deps({ transform: twoFaced }));
+    expect(out.escalated).toBe(true);
+    expect(out.unknownKeys.sort()).toEqual(["approved_by", "status"]);
   });
 
   it("returns the same reading with or without injected fields", async () => {

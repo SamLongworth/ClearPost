@@ -2,56 +2,82 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { createAnthropicProvider } from "@/lib/ai/anthropic";
-import { aiMode, liveConfig, usdGbpRate } from "@/lib/ai/config";
-import { AiConfigError } from "@/lib/ai/errors";
+import { aiMode, appLiveConfig, usdGbpRate } from "@/lib/ai/config";
+import { AiConfigError, AiRequestError } from "@/lib/ai/errors";
 import { ExtractionInterrupted, extractDocument } from "@/lib/ai/extract";
 import type { CallRecord, ExtractionOutcome } from "@/lib/ai/extract";
 import { createFixtureProvider, loadFixtureIndex } from "@/lib/ai/fixture";
 import { MODEL_LABEL, usdToPence } from "@/lib/ai/pricing";
 import { PROMPT_VERSION } from "@/lib/ai/prompt";
 import type { ExtractionProvider } from "@/lib/ai/provider";
+import { redactBankText } from "@/lib/ai/redact";
 import { CONFIDENCE_FIELDS } from "@/lib/ai/schema";
-import type { Extraction } from "@/lib/ai/schema";
+import type { Extraction, LineRaw } from "@/lib/ai/schema";
 import { NoSpendGuard } from "@/lib/ai/spend";
 import type { SpendGuard } from "@/lib/ai/spend";
-import { describeProblems, isRealDate } from "@/lib/ai/validate";
+import { MAX_AMOUNT, MAX_QUANTITY, MAX_VAT_RATE, describeProblems, isRealDate, lineBasis } from "@/lib/ai/validate";
+import type { LineBasis } from "@/lib/ai/validate";
 import { BANK_HASH_KEY_VERSION, bankHashKeyFromEnv, hashBank, normaliseBank } from "@/lib/crypto/bank";
 import { keyringFromEnv, seal } from "@/lib/crypto/secretBox";
 import type { Keyring } from "@/lib/crypto/secretBox";
 import { sniffFile } from "@/lib/intake/sniff";
+import { PersistenceError } from "@/lib/jobs/errors";
 import { downloadFile } from "@/lib/storage/invoices";
 import { createLedgerGuard } from "./spendLedger";
 
+/** Hard ceiling on paid model calls for one invoice, whatever happens: two full reads. */
+export const MAX_PAID_CALLS_PER_INVOICE = 4;
+
 export type ExtractJobDeps = {
   provider: ExtractionProvider;
-  guard: SpendGuard;
+  /** The spending guard for this tenant's calls. */
+  guardFor: (tenantId: string) => SpendGuard;
   bankHashKey: Buffer;
   keyring: Keyring;
   usdGbpRate: number;
   now?: () => Date;
 };
 
+export { PersistenceError };
+
+/** Postgres errors that will fail the same way however often they are retried (bad data, not a bad moment). */
+const PERMANENT_DB_CODES = new Set(["22001", "22003", "22007", "22008", "22021", "22P02", "22P05", "23502", "23514", "54000"]);
+
 /**
- * Builds the dependencies from the environment. Live mode fails closed: it needs a key, a spending limit
- * and an exchange rate. Fixture mode (the default) never calls a model and is refused in production.
+ * Builds the dependencies from the environment. Live mode fails closed: it needs a key, a global and a
+ * per-tenant spending limit, and an exchange rate. Fixture mode (the default) never calls a model and is
+ * refused in production.
  */
 export function defaultExtractDeps(service: SupabaseClient): ExtractJobDeps {
   const base = { bankHashKey: bankHashKeyFromEnv(), keyring: keyringFromEnv() };
   if (aiMode() === "live") {
-    const cfg = liveConfig();
-    return { ...base, provider: createAnthropicProvider(cfg.apiKey), guard: createLedgerGuard(service, cfg.capUsd), usdGbpRate: cfg.usdGbpRate };
+    const cfg = appLiveConfig();
+    return {
+      ...base,
+      provider: createAnthropicProvider(cfg.apiKey),
+      guardFor: (tenantId) => createLedgerGuard(service, tenantId, { globalUsd: cfg.capUsd, tenantUsd: cfg.tenantCapUsd }),
+      usdGbpRate: cfg.usdGbpRate,
+    };
   }
   if (process.env.NODE_ENV === "production") throw new AiConfigError("AI_PROVIDER=fixture is not allowed in production. Set AI_PROVIDER=live.");
-  return { ...base, provider: createFixtureProvider(() => loadFixtureIndex()), guard: new NoSpendGuard(), usdGbpRate: usdGbpRate() };
+  return { ...base, provider: createFixtureProvider(() => loadFixtureIndex()), guardFor: () => new NoSpendGuard(), usdGbpRate: usdGbpRate() };
 }
 
-type InvoiceRow = { id: string; tenant_id: string; status: string; file_path: string | null; extraction: unknown };
+type InvoiceRow = { id: string; tenant_id: string; status: string; file_path: string | null; extraction: StoredExtraction | null };
+
+/** The reading as stored in invoices.extraction: no bank details, and bank details removed from free text. */
+export type StoredExtraction = Omit<Extraction, "bank"> & {
+  bank_printed: boolean;
+  meta: { prompt_version: string; escalated: boolean; first_pass_problems: string[]; final_problems: string[]; line_basis: LineBasis; reason: string | null; final_model: string | null };
+};
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const within = (v: number | null, max: number) => (v !== null && Math.abs(v) < max ? v : null);
 
 async function recordCalls(service: SupabaseClient, tenantId: string, invoiceId: string, calls: CallRecord[], rate: number): Promise<number> {
-  // Only calls that were really made (they used tokens) are recorded. Fixture mode records nothing.
-  const real = calls.filter((c) => c.usage.inputTokens + c.usage.outputTokens > 0);
+  // Calls that really happened (they used tokens) or may have been billed without a reply (estimated).
+  // Fixture mode records nothing.
+  const real = calls.filter((c) => c.usage.inputTokens + c.usage.outputTokens > 0 || c.costIsEstimate);
   if (real.length === 0) return 0;
   const rows = real.map((c) => ({
     tenant_id: tenantId,
@@ -67,94 +93,136 @@ async function recordCalls(service: SupabaseClient, tenantId: string, invoiceId:
     usd_gbp_rate: rate,
     cost_pence: usdToPence(c.costUsd, rate),
     outcome: c.outcome,
+    cost_is_estimate: c.costIsEstimate,
   }));
-  const { error } = await service.from("ai_calls").insert(rows);
-  if (error) throw new Error("Could not record AI usage.");
+  const tickets = real.map((c) => c.ticketId).filter((t): t is string => t !== null);
+  if (tickets.length > 0) {
+    // Records the calls and releases their spending reservations in one transaction.
+    const { error } = await service.rpc("ai_record_calls", { p_rows: rows, p_reservations: tickets });
+    if (error) throw new PersistenceError("AI usage", error.code);
+  } else {
+    const { error } = await service.from("ai_calls").insert(rows);
+    if (error) throw new PersistenceError("AI usage", error.code);
+  }
   return rows.reduce((t, r) => t + r.cost_pence, 0);
 }
 
-function overallConfidence(e: Extraction): number {
-  const values = CONFIDENCE_FIELDS.map((f) => e.confidence[f]);
+function overallConfidence(e: { confidence: Record<string, number> }): number {
+  const values = CONFIDENCE_FIELDS.map((f) => e.confidence[f] ?? 0);
   return Math.round(values.reduce((t, v) => t + v, 0) / values.length);
 }
 
-/** The reading as stored in invoices.extraction: no bank details (those live encrypted elsewhere). */
-function storable(e: Extraction, outcome: ExtractionOutcome) {
+function storable(e: Extraction, outcome: ExtractionOutcome, reason: string | null): StoredExtraction {
   const { bank, ...rest } = e;
   return {
     ...rest,
+    payment_terms: redactBankText(rest.payment_terms),
+    supplier_address: redactBankText(rest.supplier_address),
+    po_number: redactBankText(rest.po_number),
+    lines: rest.lines.map((l) => ({ ...l, description: redactBankText(l.description) })),
     bank_printed: bank !== null,
     meta: {
       prompt_version: PROMPT_VERSION,
       escalated: outcome.escalated,
       first_pass_problems: outcome.firstPassProblems.map((p) => p.kind),
       final_problems: outcome.problems.map((p) => p.kind),
+      line_basis: lineBasis(e),
+      reason,
+      final_model: outcome.finalModel,
     },
   };
 }
 
+/** One line as stored: VAT-inclusive amounts are split into net and VAT so every stored line is net-based. */
+function lineRow(l: LineRaw, basis: LineBasis) {
+  const amount = within(l.net, MAX_AMOUNT);
+  const rate = l.vat_rate !== null && l.vat_rate >= 0 && l.vat_rate <= MAX_VAT_RATE ? l.vat_rate : null;
+  let net = amount;
+  let vat: number | null = null;
+  if (amount !== null && rate !== null) {
+    if (basis === "vat_inclusive") {
+      net = round2(amount / (1 + rate / 100));
+      vat = round2(amount - net);
+    } else {
+      vat = round2((amount * rate) / 100);
+    }
+  }
+  return { description: l.description, quantity: within(l.quantity, MAX_QUANTITY), unit_amount: within(l.unit_amount, MAX_AMOUNT), net, vat_rate: rate, vat };
+}
+
 /**
  * Stage 2 of the pipeline: read the document and store what it says. The model only transcribes. This
- * stage does not decide anything: it leaves the invoice at needs_review with no checks, and the checks
- * engine (next stage) decides the real status. Safe to run twice: an invoice already read is skipped.
+ * stage decides nothing: it leaves the invoice at needs_review with no checks, and the checks engine (next
+ * stage) decides the real status.
+ *
+ * It runs in two phases so a failure can never cause paid re-reads:
+ *   A. read (paid): record the calls, store the encrypted bank details, then checkpoint the reading in
+ *      invoices.extraction while the invoice is still `extracting`.
+ *   B. apply (free): write lines and fields from the checkpointed reading and move to needs_review.
+ * A retry after a failure in B repeats only B. Bad values that can never be stored end the invoice at
+ * needs_review with a reason instead of failing for ever. No invoice is ever sent to the model more than
+ * MAX_PAID_CALLS_PER_INVOICE times.
  */
 export async function runExtract(service: SupabaseClient, invoiceId: string, jobTenantId: string, deps: ExtractJobDeps): Promise<void> {
-  const { data, error } = await service
-    .from("invoices")
-    .select("id, tenant_id, status, file_path, extraction")
-    .eq("id", invoiceId)
-    .maybeSingle();
-  if (error) throw new Error("Could not load the invoice.");
+  const { data, error } = await service.from("invoices").select("id, tenant_id, status, file_path, extraction").eq("id", invoiceId).maybeSingle();
+  if (error) throw new PersistenceError("the invoice", error.code);
   const inv = data as InvoiceRow | null;
   if (!inv || inv.tenant_id !== jobTenantId) throw new Error("Invoice not found for this job.");
-  if (inv.extraction !== null) return;
-  if (!inv.file_path) throw new Error("The invoice has no stored file.");
+  const tenantId = inv.tenant_id;
 
+  const event = (type: string, summary: string, extra: Record<string, string | number | boolean | null> = {}) =>
+    recordSystemEvent(service, { tenantId, invoiceId: inv.id, type, detail: { summary, ...extra } });
+  const stopAtReview = async (reason: string, type: string, extra: Record<string, string | number | boolean | null> = {}) => {
+    const { error: e } = await service.from("invoices").update({ status: "needs_review", error: reason }).eq("id", inv.id).eq("tenant_id", tenantId);
+    if (e) throw new PersistenceError("the invoice status", e.code);
+    await event(type, reason, extra);
+  };
+
+  if (inv.extraction !== null) {
+    if (inv.status === "extracting") await apply(service, inv.id, tenantId, inv.extraction, stopAtReview, event);
+    return; // already read (and applied)
+  }
+
+  // Phase A: read. Never more than MAX_PAID_CALLS_PER_INVOICE paid calls for one invoice, over all attempts.
+  const { count: paidCalls, error: countError } = await service.from("ai_calls").select("id", { count: "exact", head: true }).eq("invoice_id", inv.id);
+  if (countError) throw new PersistenceError("AI usage", countError.code);
+  if ((paidCalls ?? 0) >= MAX_PAID_CALLS_PER_INVOICE) {
+    await stopAtReview(`Reading stopped: this document has already been sent to the AI ${paidCalls} times without a usable result.`, "invoice.extraction_failed", { paid_calls: paidCalls ?? 0 });
+    return;
+  }
+
+  if (!inv.file_path) throw new Error("The invoice has no stored file.");
   const bytes = await downloadFile(service, inv.file_path);
   const sniff = await sniffFile(bytes);
-  if (!sniff.ok) throw new Error("The stored file is no longer readable.");
+  if (!sniff.ok) {
+    await stopAtReview("The stored file can no longer be read.", "invoice.extraction_failed");
+    return;
+  }
 
-  const tenantId = inv.tenant_id;
   let outcome: ExtractionOutcome;
   try {
-    outcome = await extractDocument({ bytes, mime: sniff.mime, pages: sniff.pages }, { provider: deps.provider, guard: deps.guard, now: deps.now });
+    outcome = await extractDocument({ bytes, mime: sniff.mime, pages: sniff.pages }, { provider: deps.provider, guard: deps.guardFor(tenantId), now: deps.now });
   } catch (err) {
     if (err instanceof ExtractionInterrupted) {
-      await recordCalls(service, tenantId, inv.id, err.calls, deps.usdGbpRate); // cost already incurred is still recorded
-      throw err.cause;
+      await recordCalls(service, tenantId, inv.id, err.calls, deps.usdGbpRate); // cost already incurred is always recorded
+      // The provider refused the request itself (for example a file it cannot accept): retrying cannot help.
+      if (err.reason instanceof AiRequestError && [400, 413, 415, 422].includes(err.reason.status)) {
+        await stopAtReview("The AI provider could not accept this file. Check that it opens, or upload a clearer copy.", "invoice.extraction_failed", { provider_status: err.reason.status });
+        return;
+      }
+      throw err.reason;
     }
     throw err;
   }
 
   const costPence = await recordCalls(service, tenantId, inv.id, outcome.calls, deps.usdGbpRate);
   const e = outcome.extraction;
-  const event = (type: string, summary: string, extra: Record<string, string | number | boolean | null> = {}) =>
-    recordSystemEvent(service, { tenantId, invoiceId: inv.id, type, detail: { summary, ...extra } });
-
   if (!e) {
     const reason = outcome.declined ? "The AI declined to read this document." : "The document could not be read.";
-    await service.from("invoices").update({ status: "needs_review", error: reason, cost_pence: costPence }).eq("id", inv.id).eq("tenant_id", tenantId);
+    const { error: u } = await service.from("invoices").update({ status: "needs_review", error: reason, cost_pence: costPence }).eq("id", inv.id).eq("tenant_id", tenantId);
+    if (u) throw new PersistenceError("the invoice status", u.code);
     await event("invoice.extraction_failed", reason, { escalated: outcome.escalated });
     return;
-  }
-
-  // Lines, replaced wholesale so a retry never duplicates them.
-  await service.from("invoice_lines").delete().eq("invoice_id", inv.id).eq("tenant_id", tenantId);
-  if (e.lines.length > 0) {
-    const { error: lineError } = await service.from("invoice_lines").insert(
-      e.lines.map((l, i) => ({
-        tenant_id: tenantId,
-        invoice_id: inv.id,
-        line_no: i + 1,
-        description: l.description,
-        quantity: l.quantity,
-        unit_amount: l.unit_amount,
-        net: l.net,
-        vat_rate: l.vat_rate,
-        vat: l.net !== null && l.vat_rate !== null ? round2((l.net * l.vat_rate) / 100) : null,
-      })),
-    );
-    if (lineError) throw new Error("Could not save the invoice lines.");
   }
 
   // Bank details: encrypted, with a keyed hash for later comparison. Never stored in the extraction JSON.
@@ -162,58 +230,85 @@ export async function runExtract(service: SupabaseClient, invoiceId: string, job
   if (e.bank && bank) {
     const sealed = seal(JSON.stringify(e.bank), `invoice_bank_details:${tenantId}:${inv.id}`, deps.keyring);
     const { error: bankError } = await service.from("invoice_bank_details").upsert(
-      {
-        invoice_id: inv.id,
-        tenant_id: tenantId,
-        bank_encrypted: sealed.ciphertext,
-        key_version: sealed.keyVersion,
-        bank_hash: hashBank(bank.key, deps.bankHashKey),
-        hash_key_version: BANK_HASH_KEY_VERSION,
-        display: bank.display,
-      },
+      { invoice_id: inv.id, tenant_id: tenantId, bank_encrypted: sealed.ciphertext, key_version: sealed.keyVersion, bank_hash: hashBank(bank.key, deps.bankHashKey), hash_key_version: BANK_HASH_KEY_VERSION, display: bank.display },
       { onConflict: "invoice_id" },
     );
-    if (bankError) throw new Error("Could not save the bank details.");
+    if (bankError) throw new PersistenceError("the bank details", bankError.code);
   }
 
   const notAnInvoice = e.doc_type === "statement" || e.doc_type === "other";
-  const reason = notAnInvoice
-    ? "Not an invoice: this looks like a statement or other document."
-    : outcome.problems.length > 0
-      ? describeProblems(outcome.problems)
-      : null;
+  const reason = notAnInvoice ? "Not an invoice: this looks like a statement or other document." : outcome.problems.length > 0 ? describeProblems(outcome.problems) : null;
+  const stored = storable(e, outcome, reason);
+
+  // Checkpoint: the paid part is done. From here on a retry never calls the model again.
+  const { error: cpError } = await service
+    .from("invoices")
+    .update({ extraction: stored, model_used: outcome.finalModel, cost_pence: costPence })
+    .eq("id", inv.id)
+    .eq("tenant_id", tenantId);
+  if (cpError) throw new PersistenceError("the reading", cpError.code);
+
+  await apply(service, inv.id, tenantId, stored, stopAtReview, event);
+}
+
+/** Phase B: write lines and fields from the stored reading. Free, and safe to repeat. */
+async function apply(
+  service: SupabaseClient,
+  invoiceId: string,
+  tenantId: string,
+  s: StoredExtraction,
+  stopAtReview: (reason: string, type: string, extra?: Record<string, string | number | boolean | null>) => Promise<void>,
+  event: (type: string, summary: string, extra?: Record<string, string | number | boolean | null>) => Promise<void>,
+): Promise<void> {
+  const permanent = async (code: string | null) => {
+    await stopAtReview("Some values on this document could not be stored. Check the document and enter the figures manually.", "invoice.extraction_failed", { database_code: code });
+  };
+
+  const { error: delError } = await service.from("invoice_lines").delete().eq("invoice_id", invoiceId).eq("tenant_id", tenantId);
+  if (delError) throw new PersistenceError("the invoice lines", delError.code);
+  if (s.lines.length > 0) {
+    const { error: lineError } = await service
+      .from("invoice_lines")
+      .insert(s.lines.map((l, i) => ({ tenant_id: tenantId, invoice_id: invoiceId, line_no: i + 1, ...lineRow(l, s.meta.line_basis) })));
+    if (lineError) {
+      if (lineError.code && PERMANENT_DB_CODES.has(lineError.code)) return permanent(lineError.code);
+      throw new PersistenceError("the invoice lines", lineError.code);
+    }
+  }
 
   const update: Record<string, unknown> = {
-    doc_type: e.doc_type,
-    supplier_name_raw: e.supplier_name,
-    supplier_address: e.supplier_address,
-    vat_number: e.vat_number,
-    company_number: e.company_number,
-    invoice_number: e.invoice_number,
-    invoice_date: e.invoice_date && isRealDate(e.invoice_date) ? e.invoice_date : null,
-    due_date: e.due_date && isRealDate(e.due_date) ? e.due_date : null,
-    po_number: e.po_number,
-    payment_terms: e.payment_terms,
-    net: e.net,
-    vat: e.vat,
-    gross: e.gross,
-    confidence: overallConfidence(e),
-    extraction: storable(e, outcome),
-    model_used: outcome.finalModel,
-    cost_pence: costPence,
-    error: reason,
+    doc_type: s.doc_type,
+    supplier_name_raw: s.supplier_name,
+    supplier_address: s.supplier_address,
+    vat_number: s.vat_number,
+    company_number: s.company_number,
+    invoice_number: s.invoice_number,
+    invoice_date: s.invoice_date && isRealDate(s.invoice_date) ? s.invoice_date : null,
+    due_date: s.due_date && isRealDate(s.due_date) ? s.due_date : null,
+    po_number: s.po_number,
+    payment_terms: s.payment_terms,
+    net: within(s.net, MAX_AMOUNT),
+    vat: within(s.vat, MAX_AMOUNT),
+    gross: within(s.gross, MAX_AMOUNT),
+    // Never assumed: a currency that was not printed or not read stays null, and the checks engine sends it to review.
+    currency: s.currency && /^[A-Z]{3}$/.test(s.currency) ? s.currency : null,
+    confidence: overallConfidence(s),
+    error: s.meta.reason,
     // Interim status. The model decides nothing; the checks engine sets the real status in the next stage.
     status: "needs_review",
   };
-  if (e.currency && /^[A-Z]{3}$/.test(e.currency)) update.currency = e.currency;
+  const { error: updateError } = await service.from("invoices").update(update).eq("id", invoiceId).eq("tenant_id", tenantId);
+  if (updateError) {
+    if (updateError.code && PERMANENT_DB_CODES.has(updateError.code)) return permanent(updateError.code);
+    throw new PersistenceError("the extracted fields", updateError.code);
+  }
 
-  const { error: updateError } = await service.from("invoices").update(update).eq("id", inv.id).eq("tenant_id", tenantId);
-  if (updateError) throw new Error("Could not save the extracted fields.");
-
-  const model = outcome.finalModel ? MODEL_LABEL[outcome.finalModel] : "the AI";
-  await event(
-    "invoice.extracted",
-    outcome.escalated ? `Document read by ${model} after a second attempt.` : `Document read by ${model}.`,
-    { model: outcome.finalModel, escalated: outcome.escalated, problems: outcome.problems.length, lines: e.lines.length, cost_pence: costPence },
-  );
+  const model = s.meta.final_model && s.meta.final_model in MODEL_LABEL ? MODEL_LABEL[s.meta.final_model as keyof typeof MODEL_LABEL] : "the AI";
+  await event("invoice.extracted", s.meta.escalated ? `Document read by ${model} after a second attempt.` : `Document read by ${model}.`, {
+    model: s.meta.final_model,
+    escalated: s.meta.escalated,
+    problems: s.meta.final_problems.length,
+    lines: s.lines.length,
+    line_basis: s.meta.line_basis,
+  });
 }

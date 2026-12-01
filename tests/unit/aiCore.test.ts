@@ -4,6 +4,7 @@ import { AiConfigError, SpendCapError } from "../../lib/ai/errors";
 import { PRICES, costUsd, estimateCallUsd, usdToPence } from "../../lib/ai/pricing";
 import { EXTRACTION_SCHEMA, parseExtraction } from "../../lib/ai/schema";
 import { NoSpendGuard, RunSpendGuard, parseCap } from "../../lib/ai/spend";
+import type { SpendGuard } from "../../lib/ai/spend";
 import { describeProblems, isRealDate, validateExtraction } from "../../lib/ai/validate";
 import { BANK_HASH_KEY_VERSION, bankHashKeyFromEnv, hashBank, normaliseBank } from "../../lib/crypto/bank";
 import { decideFailure } from "../../lib/jobs/policy";
@@ -52,17 +53,18 @@ describe("pricing and cost", () => {
 describe("spending limit", () => {
   it("allows calls inside the limit and refuses the one that could pass it", async () => {
     const g = new RunSpendGuard(0.1);
-    await g.check(0.04);
-    g.record(0.04);
-    await g.check(0.05); // 0.04 + 0.05 = 0.09 <= 0.10
-    g.record(0.05);
-    await expect(g.check(0.02)).rejects.toBeInstanceOf(SpendCapError); // 0.09 + 0.02 > 0.10
+    const a = await g.reserve(0.04);
+    await g.settle(a, 0.04);
+    const b = await g.reserve(0.05); // 0.04 + 0.05 = 0.09 <= 0.10
+    await g.settle(b, 0.05);
+    await expect(g.reserve(0.02)).rejects.toBeInstanceOf(SpendCapError); // 0.09 + 0.02 > 0.10
   });
   it("counts measured spend, not just estimates", async () => {
     const g = new RunSpendGuard(1);
-    g.record(0.99);
-    await expect(g.check(0.02)).rejects.toThrow(/spending limit/i);
+    await g.settle(await g.reserve(0.5), 0.99); // measured cost above the estimate still counts in full
+    await expect(g.reserve(0.02)).rejects.toThrow(/spending limit/i);
     expect(g.spentUsd).toBeCloseTo(0.99, 6);
+    expect(g.reservedUsd).toBe(0);
   });
   it("refuses a zero, negative or missing limit", () => {
     expect(() => new RunSpendGuard(0)).toThrow();
@@ -74,7 +76,8 @@ describe("spending limit", () => {
     expect(parseCap("2.50")).toBe(2.5);
   });
   it("never blocks in fixture mode", async () => {
-    await new NoSpendGuard().check();
+    const g: SpendGuard = new NoSpendGuard();
+    await g.settle(await g.reserve(1_000_000), 1_000_000);
   });
   it("requeues a job an hour later without using up an attempt when the limit is reached", () => {
     const now = new Date("2026-12-01T10:00:00Z");
@@ -102,7 +105,7 @@ describe("live configuration fails closed", () => {
     expect(() => liveConfig({ ANTHROPIC_API_KEY: "k", USD_GBP_RATE: "0.79" })).toThrow(/AI_SPEND_CAP_USD/);
   });
   it("accepts a complete configuration", () => {
-    expect(liveConfig({ ANTHROPIC_API_KEY: "k", AI_SPEND_CAP_USD: "5", USD_GBP_RATE: "0.79" })).toEqual({ apiKey: "k", capUsd: 5, usdGbpRate: 0.79 });
+    expect(liveConfig({ ANTHROPIC_API_KEY: "k", AI_SPEND_CAP_USD: "5", USD_GBP_RATE: "0.79" })).toEqual({ apiKey: "k", capUsd: 5, tenantCapUsd: null, usdGbpRate: 0.79 });
   });
   it("defaults to fixture mode and rejects unknown modes", () => {
     expect(aiMode({})).toBe("fixture");
@@ -111,7 +114,7 @@ describe("live configuration fails closed", () => {
   });
   it("reports readiness by name only", () => {
     const r = liveReadiness({ ANTHROPIC_API_KEY: "secret", AI_SPEND_CAP_USD: "3" });
-    expect(r).toEqual({ AI_PROVIDER_is_live: false, ANTHROPIC_API_KEY: true, AI_SPEND_CAP_USD: true, USD_GBP_RATE: false });
+    expect(r).toEqual({ AI_PROVIDER_is_live: false, ANTHROPIC_API_KEY: true, AI_SPEND_CAP_USD: true, AI_TENANT_SPEND_CAP_USD: false, USD_GBP_RATE: false });
     expect(JSON.stringify(r)).not.toContain("secret");
   });
 });

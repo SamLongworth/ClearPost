@@ -1,11 +1,13 @@
 import type { AcceptedMime } from "../intake/limits.ts";
+import { RateLimitError } from "../xero/errors.ts";
+import { AiRequestError, AiTransientError } from "./errors.ts";
 import { costUsd, estimateCallUsd } from "./pricing.ts";
 import type { ModelId, Usage } from "./pricing.ts";
-import { FIRST_PASS, SECOND_PASS } from "./provider.ts";
+import { FIRST_PASS, SECOND_PASS, ZERO_USAGE } from "./provider.ts";
 import type { ExtractionProvider } from "./provider.ts";
 import { parseExtraction } from "./schema.ts";
 import type { Extraction } from "./schema.ts";
-import type { SpendGuard } from "./spend.ts";
+import type { SpendGuard, SpendTicket } from "./spend.ts";
 import { validateExtraction } from "./validate.ts";
 import type { Problem } from "./validate.ts";
 
@@ -13,6 +15,10 @@ import type { Problem } from "./validate.ts";
   Reads one document: the cheap model first, and ONE retry on the stronger model if code validation fails
   or the model reports low confidence. The model only extracts. Nothing in this file (or its output) is a
   decision: statuses, checks, tax types and nominal codes are decided elsewhere, in code.
+
+  Every attempt reserves its worst-case cost with the spending guard before it is made, and is settled
+  afterwards. An attempt that may have been billed without returning anything (timeout, dropped
+  connection) is recorded at its worst-case cost, so the limit and the cost figures never under-count.
 */
 
 export type CallRecord = {
@@ -21,8 +27,12 @@ export type CallRecord = {
   usage: Usage;
   latencyMs: number;
   costUsd: number;
-  outcome: "ok" | "invalid" | "refusal";
+  /** True when no response came back and the cost is the worst-case estimate, not a measurement. */
+  costIsEstimate: boolean;
+  outcome: "ok" | "invalid" | "refusal" | "error";
   problems: Problem[];
+  /** The spending reservation this call holds until it is recorded (database guard only). */
+  ticketId: string | null;
 };
 
 export type ExtractionOutcome = {
@@ -35,44 +45,61 @@ export type ExtractionOutcome = {
   firstPassProblems: Problem[];
   finalModel: ModelId | null;
   declined: boolean;
+  /** Fields outside the schema in ANY reply (both passes), e.g. a decision an injected document asked for. */
   unknownKeys: string[];
 };
 
-/** Thrown when a call could not be made or failed after earlier calls succeeded, so their cost is still recorded. */
+/** Thrown when a call could not be made or failed, carrying the calls already made so their cost is recorded. */
 export class ExtractionInterrupted extends Error {
   public readonly calls: CallRecord[];
-  public readonly cause: unknown;
-  constructor(calls: CallRecord[], cause: unknown) {
-    super(cause instanceof Error ? cause.message : "Extraction was interrupted.");
+  public readonly reason: unknown;
+  constructor(calls: CallRecord[], reason: unknown) {
+    super(reason instanceof Error ? reason.message : "Extraction was interrupted.");
     this.name = "ExtractionInterrupted";
     this.calls = calls;
-    this.cause = cause;
+    this.reason = reason;
   }
 }
 
 export type ExtractInput = { bytes: Uint8Array; mime: AcceptedMime; pages: number };
 export type ExtractDeps = { provider: ExtractionProvider; guard: SpendGuard; now?: () => Date };
 
+/** Could the provider have charged for an attempt that ended in this error? Unknown failures count as yes. */
+export function mayHaveBeenBilled(provider: ExtractionProvider, err: unknown): boolean {
+  if (provider.name !== "anthropic") return false; // fixture mode never spends
+  if (err instanceof AiRequestError || err instanceof RateLimitError) return false; // an error response is not charged
+  if (err instanceof AiTransientError) return err.mayHaveBeenBilled;
+  return true;
+}
+
 export async function extractDocument(input: ExtractInput, deps: ExtractDeps): Promise<ExtractionOutcome> {
   const now = deps.now ?? (() => new Date());
   const calls: CallRecord[] = [];
   const isImage = input.mime !== "application/pdf";
-  let unknownKeys: string[] = [];
+  const unknown = new Set<string>();
 
   async function attempt(pass: typeof FIRST_PASS, purpose: CallRecord["purpose"]): Promise<{ extraction: Extraction | null; problems: Problem[] }> {
+    const estimate = estimateCallUsd(pass.model, { pages: input.pages, isImage });
+    let ticket: SpendTicket;
     try {
-      await deps.guard.check(estimateCallUsd(pass.model, { pages: input.pages, isImage }));
+      ticket = await deps.guard.reserve(estimate);
     } catch (err) {
       throw new ExtractionInterrupted(calls, err);
     }
+
     let result;
     try {
       result = await deps.provider.extract({ bytes: input.bytes, mime: input.mime, model: pass.model, effort: pass.effort });
     } catch (err) {
+      const billed = mayHaveBeenBilled(deps.provider, err);
+      await deps.guard.settle(ticket, billed ? estimate : 0);
+      if (billed) {
+        calls.push({ purpose, model: pass.model, usage: ZERO_USAGE, latencyMs: 0, costUsd: estimate, costIsEstimate: true, outcome: "error", problems: [], ticketId: ticket.id });
+      }
       throw new ExtractionInterrupted(calls, err);
     }
     const cost = costUsd(pass.model, result.usage);
-    deps.guard.record(cost);
+    await deps.guard.settle(ticket, cost);
 
     let extraction: Extraction | null = null;
     let problems: Problem[] = [];
@@ -87,18 +114,18 @@ export async function extractDocument(input: ExtractInput, deps: ExtractDeps): P
       if (!parsed.ok) problems = [{ kind: "schema" }];
       else {
         extraction = parsed.value;
-        unknownKeys = parsed.unknownKeys;
+        for (const k of parsed.unknownKeys) unknown.add(k);
         problems = validateExtraction(parsed.value, now());
       }
     }
     if (outcome !== "refusal" && problems.length > 0) outcome = "invalid";
-    calls.push({ purpose, model: pass.model, usage: result.usage, latencyMs: result.latencyMs, costUsd: cost, outcome, problems });
+    calls.push({ purpose, model: pass.model, usage: result.usage, latencyMs: result.latencyMs, costUsd: cost, costIsEstimate: false, outcome, problems, ticketId: ticket.id });
     return { extraction, problems };
   }
 
   const first = await attempt(FIRST_PASS, "extract");
   if (first.extraction && first.problems.length === 0) {
-    return { extraction: first.extraction, problems: [], calls, escalated: false, firstPassProblems: [], finalModel: FIRST_PASS.model, declined: false, unknownKeys };
+    return { extraction: first.extraction, problems: [], calls, escalated: false, firstPassProblems: [], finalModel: FIRST_PASS.model, declined: false, unknownKeys: [...unknown] };
   }
 
   const second = await attempt(SECOND_PASS, "extract_escalated");
@@ -107,5 +134,5 @@ export async function extractDocument(input: ExtractInput, deps: ExtractDeps): P
   const problems = useSecond ? second.problems : first.problems;
   const finalModel = extraction ? (useSecond ? SECOND_PASS.model : FIRST_PASS.model) : null;
   const declined = extraction === null && calls.some((c) => c.outcome === "refusal");
-  return { extraction, problems, calls, escalated: true, firstPassProblems: first.problems, finalModel, declined, unknownKeys };
+  return { extraction, problems, calls, escalated: true, firstPassProblems: first.problems, finalModel, declined, unknownKeys: [...unknown] };
 }

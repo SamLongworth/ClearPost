@@ -68,9 +68,12 @@ export const EXTRACTION_SCHEMA: Schema = obj({
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** Characters a Postgres text or jsonb column refuses (NUL, other controls, unpaired surrogates). */
+const UNSTORABLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
 function text(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  const t = v.trim();
+  const t = v.replace(UNSTORABLE, "").trim();
   return t === "" ? null : t.slice(0, 500);
 }
 

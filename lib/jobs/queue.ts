@@ -3,8 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { keepConnectionAlive, runXeroSync, safeErrorMessage } from "@/lib/xero/connection";
 import { defaultExtractDeps, runExtract } from "@/modules/ap/pipeline/extract";
 import { runIntake } from "@/modules/ap/pipeline/intake";
+import { recordSystemEvent } from "@/lib/audit";
 import { enqueueJob } from "./enqueue";
+import { describeUnexpected } from "./errors";
 import { decideFailure } from "./policy";
+
+const GENERIC_ERROR = "Unexpected error. See the server logs.";
 
 export type Job = {
   id: string;
@@ -34,7 +38,9 @@ async function finish(service: SupabaseClient, job: Job, err: unknown | null) {
   }
   const decision = decideFailure(job, err);
   const message = safeErrorMessage(err);
-  console.error(`job ${job.id} (${job.type}) failed: ${message}`);
+  // Our own errors carry safe messages. Anything else is logged by type, code and location only, never its message.
+  const detail = message === GENERIC_ERROR ? ` [${describeUnexpected(err)}]` : "";
+  console.error(`job ${job.id} (${job.type}) failed: ${message}${detail}`);
   await service
     .from("jobs")
     .update(
@@ -115,23 +121,7 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
     });
   }
 
-  // Same safety net for extraction: an invoice that reached extracting but whose extract job vanished.
-  const extractStuckBefore = new Date(now.getTime() - 30 * 60_000).toISOString();
-  const { data: unread } = await service
-    .from("invoices")
-    .select("id, tenant_id")
-    .eq("status", "extracting")
-    .is("extraction", null)
-    .lt("updated_at", extractStuckBefore)
-    .limit(100);
-  for (const inv of unread ?? []) {
-    await enqueueJob(service, {
-      tenantId: inv.tenant_id,
-      type: "invoice.extract",
-      payload: { invoiceId: inv.id },
-      idempotencyKey: `invoice.extract:${inv.id}:retry:${Math.floor(now.getTime() / 3_600_000)}`,
-    });
-  }
+  await handleStuckExtractions(service, now);
 
   const staleBefore = new Date(now.getTime() - KEEPALIVE_AFTER_MS).toISOString();
   const { data: aging } = await service
@@ -145,6 +135,42 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
       type: "xero.keepalive",
       payload: { connectionId: s.connection_id },
       idempotencyKey: `xero.keepalive:${s.connection_id}:${day}`,
+    });
+  }
+}
+
+export const STUCK_EXTRACTION_REASON = "Could not be read after several attempts. Check the document, or upload a clearer copy.";
+
+/**
+ * Safety net for extraction. An invoice still `extracting` after 30 minutes either lost its job (queue it
+ * again; if it was already read, the retry only applies the stored reading and costs nothing) or its job
+ * used up its attempts (stop: send it to review with a reason). It is never queued again after its job
+ * has died, so a document that cannot be read or stored cannot cause a paid loop. Paid calls per invoice
+ * are also capped in the extract stage itself (MAX_PAID_CALLS_PER_INVOICE).
+ */
+export async function handleStuckExtractions(service: SupabaseClient, now: Date = new Date()): Promise<void> {
+  const before = new Date(now.getTime() - 30 * 60_000).toISOString();
+  const { data: stuck } = await service.from("invoices").select("id, tenant_id").eq("status", "extracting").lt("updated_at", before).limit(100);
+  for (const inv of stuck ?? []) {
+    const { data: jobs, error } = await service
+      .from("jobs")
+      .select("status")
+      .eq("tenant_id", inv.tenant_id)
+      .eq("type", "invoice.extract")
+      .eq("payload->>invoiceId", inv.id);
+    if (error) continue; // try again on the next sweep
+    const statuses = (jobs ?? []).map((j) => j.status as string);
+    if (statuses.some((s) => s === "queued" || s === "running")) continue; // still being worked on
+    if (statuses.includes("dead")) {
+      await service.from("invoices").update({ status: "needs_review", error: STUCK_EXTRACTION_REASON }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
+      await recordSystemEvent(service, { tenantId: inv.tenant_id, invoiceId: inv.id, type: "invoice.extraction_failed", detail: { summary: STUCK_EXTRACTION_REASON } });
+      continue;
+    }
+    await enqueueJob(service, {
+      tenantId: inv.tenant_id,
+      type: "invoice.extract",
+      payload: { invoiceId: inv.id },
+      idempotencyKey: `invoice.extract:${inv.id}:retry:${Math.floor(now.getTime() / 3_600_000)}`,
     });
   }
 }

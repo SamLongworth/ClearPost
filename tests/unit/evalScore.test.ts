@@ -93,7 +93,7 @@ describe("the live smoke subset", () => {
 describe("the run summary", () => {
   const call = (model: "claude-haiku-5-5" | "claude-sonnet-5-5", usd: number, ms: number) => ({
     purpose: model === "claude-haiku-5-5" ? ("extract" as const) : ("extract_escalated" as const),
-    model, usage: { inputTokens: 4000, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 }, latencyMs: ms, costUsd: usd, outcome: "ok" as const, problems: [],
+    model, usage: { inputTokens: 4000, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 }, latencyMs: ms, costUsd: usd, costIsEstimate: false, outcome: "ok" as const, problems: [], ticketId: null,
   });
   const result = (over: Partial<CaseResult>): CaseResult => ({ id: "x", category: "clean", status: "scored", fields: [], wrongFields: [], escalated: false, firstPassProblems: [], finalProblems: [], finalModel: "claude-haiku-5-5", unknownKeys: [], calls: [], costUsd: 0, ...over });
 

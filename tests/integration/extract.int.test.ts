@@ -52,7 +52,7 @@ const usage = (c: { model: string }) =>
 function deps(options: FixtureOptions = {}, guard = new RunSpendGuard(10)): ExtractJobDeps {
   return {
     provider: createFixtureProvider(() => loadFixtureIndex(join(dir, "index.json")), { usage, ...options }),
-    guard,
+    guardFor: () => guard,
     bankHashKey,
     keyring,
     usdGbpRate: RATE,
