@@ -79,7 +79,8 @@ function oracle(t: Truth, world: SupplierDef | null, match: MatchMethod, dup: st
     Math.abs(t.net + t.vat - t.gross) <= 0.011 &&
     Math.abs(sumLines(t.lines).net - t.net) <= 0.011 &&
     Math.abs(sumLines(t.lines).vat - t.vat) <= 0.011;
-  let bank: Result = "pass";
+  // No bank details printed is a warning, never a pass: there is nothing to compare (docs/day4-requirements.md, H4).
+  let bank: Result = "warn";
   if (t.bank) {
     if (!world) bank = "warn"; // new supplier with bank details
     else if (!world.bank) bank = "warn"; // nothing on file to compare with

@@ -5,6 +5,19 @@ suggestions. They came out of the independent review of Day 3 extraction (findin
 deliberately left for Day 4 because they belong to the checks engine and the coding prompt, which do not
 exist yet. Day 4 is not done until each one is implemented and has a test.
 
+## Status (end of Day 4): all implemented and tested
+
+| Requirement | Where | Tests |
+| --- | --- | --- |
+| H4: printed but unstored bank details | `bankCheck` in `lib/checks/engine.ts`. Warn if printed but not stored, or `bad_bank`/`bank_in_text`. Warn if none printed (decision for item 3: absence is a warning, never a pass). Fail if a supplier's accounts on file don't match. | `tests/unit/checks.test.ts` ("H4"), `tests/integration/checks.int.test.ts` |
+| M3: model fields never drive status | `decideStatus` has no model-confidence input. A statement or other document is never ready and still runs every check. AI coding is never ready. `sign` fails sanity. | `tests/unit/checks.test.ts` ("M3"), integration "M3" |
+| M4: injection into the coding prompt | `lib/ai/coding.ts`: fixed instructions, untrusted data as delimited JSON (redacted, cleaned, length-limited), an enum of the tenant's own codes, and a code check of the reply. | `tests/unit/checks.test.ts` ("M4"), integration "M4" |
+| Currency can be empty | Sanity warns "No currency is shown". | unit "sanity" |
+| `line_basis` | Checks use the stored net and VAT per line, which are net-based after the VAT-inclusive split. | eval set, integration |
+| `final_problems` prevent ready | Totals are re-checked from the stored figures. `bad_bank`/`bank_in_text` warn (bank). `sign` fails, and `incomplete`, `out_of_range`, `low_confidence`, `bad_date` and `bad_currency` warn (sanity). | unit "sanity", "H4" |
+
+See `docs/checks.md` for the rules.
+
 ## H4. Bank details printed but not stored must never pass
 
 Extraction can end with bank details printed on the document but nothing usable stored in

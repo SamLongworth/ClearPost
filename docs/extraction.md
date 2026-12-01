@@ -6,7 +6,7 @@ Operator notes for Week 2, Day 3. The model only transcribes. Everything that de
 
 1. **Intake** (`modules/ap/pipeline/intake.ts`): file checks, hash, duplicate short-circuit. Passing files become `extracting` and queue an `invoice.extract` job.
 2. **Extract** (`modules/ap/pipeline/extract.ts`, `lib/ai/*`): reads the document and stores what it says.
-3. *Next (Day 4):* supplier matching, coding suggestions and the checks engine set the real status. Requirements carried into Day 4 from the Day 3 review are in [day4-requirements.md](day4-requirements.md).
+3. **Checks** (`modules/ap/pipeline/check.ts`, `lib/checks/*`): supplier matching, coding suggestions and the checks engine set the real status. See [checks.md](checks.md). Requirements carried into Day 4 from the Day 3 review are in [day4-requirements.md](day4-requirements.md).
 
 After extraction an invoice is `needs_review` with no checks. That is an interim, deliberately cautious status: the extraction stage never marks anything ready, flagged or approved, and the model has no field in which it could.
 

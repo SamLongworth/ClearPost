@@ -26,7 +26,11 @@ import { NoSpendGuard, RunSpendGuard } from "../lib/ai/spend.ts";
 import type { SpendGuard } from "../lib/ai/spend.ts";
 import { sha256Hex } from "../lib/intake/hash.ts";
 import { sniffFile } from "../lib/intake/sniff.ts";
-import type { Case } from "./generator/types.ts";
+import type { Case, World } from "./generator/types.ts";
+import { createAnthropicCodingProvider, createFixtureCodingProvider, CodingInterrupted } from "../lib/ai/coding.ts";
+import type { CodingProvider } from "../lib/ai/coding.ts";
+import { createEvalPipeline } from "./lib/pipeline.ts";
+import type { StatusResult } from "./lib/pipeline.ts";
 import { FIELDS, percentile, scoreExtraction, tally } from "./lib/score.ts";
 import type { FieldResult } from "./lib/score.ts";
 
@@ -62,11 +66,50 @@ export type CaseResult = {
   costUsd: number;
   /** For an escalated case: the first pass's wrong fields, with what it read (null if it read nothing). */
   firstPassWrong?: FieldResult[] | null;
+  /** The checks stage (same code as the app): route, status, checks, coding and supplier match. */
+  outcome?: StatusResult;
 };
 
 export type RunSummary = ReturnType<typeof summarise>;
 
-export function summarise(results: CaseResult[], rate: number) {
+/** Scores the checks stage against each case's expected route, status, checks, coding and supplier match. */
+export function scoreStages(results: CaseResult[], cases: Case[]) {
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  const judged = results.filter((r) => r.outcome && byId.has(r.id)).map((r) => ({ r, o: r.outcome as StatusResult, e: byId.get(r.id)!.expected }));
+  const queue = judged.filter((j) => j.e.route === "queue");
+  // A byte-identical copy is stopped at intake, before any checks or coding: its coding and match are not scored.
+  const assessed = queue.filter((j) => j.o.checks !== null || j.e.checks === null);
+  const wronglyReady = judged.filter((j) => j.o.status === "ready" && (j.e.route !== "queue" || j.e.status !== "ready")).map((j) => j.r.id);
+  const missedReady = queue.filter((j) => j.e.status === "ready" && j.o.status !== "ready").map((j) => j.r.id);
+  const checkNames = ["duplicate", "supplier", "totals", "bank", "sanity"] as const;
+  const checks = Object.fromEntries(checkNames.map((k) => {
+    const both = queue.filter((j) => j.e.checks && j.o.checks);
+    return [k, { correct: both.filter((j) => j.e.checks![k] === j.o.checks![k]).length, total: both.length }];
+  })) as Record<(typeof checkNames)[number], { correct: number; total: number }>;
+  const coded = assessed.filter((j) => j.e.coding_source !== null);
+  const nominalOk = (j: (typeof queue)[number]) => j.o.nominal === j.e.nominal || (j.o.nominal !== null && j.e.nominal_alt.includes(j.o.nominal));
+  const mismatches = judged
+    .filter((j) => j.o.route !== j.e.route || (j.e.route === "queue" && j.o.status !== j.e.status))
+    .map((j) => ({ id: j.r.id, expected: j.e.route === "queue" ? j.e.status : j.e.route, got: j.o.route === "queue" ? j.o.status : j.o.route, label: j.o.label, checks: j.o.checks }));
+  const checkMismatches = queue
+    .filter((j) => j.e.checks && j.o.checks && checkNames.some((k) => j.e.checks![k] !== j.o.checks![k]))
+    .map((j) => ({ id: j.r.id, diff: checkNames.filter((k) => j.e.checks![k] !== j.o.checks![k]).map((k) => `${k}: expected ${j.e.checks![k]}, got ${j.o.checks![k]}`) }));
+  return {
+    judged: judged.length,
+    route: { correct: judged.filter((j) => j.o.route === j.e.route).length, total: judged.length },
+    status: { correct: queue.filter((j) => j.o.status === j.e.status).length, total: queue.length },
+    wronglyReady,
+    missedReady,
+    checks,
+    nominal: { correct: coded.filter(nominalOk).length, total: coded.length },
+    codingSource: { correct: assessed.filter((j) => j.o.codingSource === j.e.coding_source).length, total: assessed.length },
+    supplierMatch: { correct: assessed.filter((j) => j.o.supplierMatch === j.e.supplier_match).length, total: assessed.length },
+    mismatches,
+    checkMismatches,
+  };
+}
+
+export function summarise(results: CaseResult[], rate: number, cases?: Case[]) {
   const scored = results.filter((r) => r.status === "scored");
   const { byField, correct, total } = tally(scored.map((r) => r.fields));
   // Every call that cost money counts, including those in a case the run stopped on.
@@ -106,10 +149,11 @@ export function summarise(results: CaseResult[], rate: number) {
     escalation: { count: escalated.length, rate: scored.length ? escalated.length / scored.length : 0, firstPassProblemKinds: problemKinds },
     cost: { byModel, totalUsd, totalPence: usdToPence(totalUsd, rate), meanPencePerInvoice: scored.length ? usdToPence(totalUsd / scored.length, rate) : 0 },
     injection,
+    stages: cases ? scoreStages(results, cases) : null,
   };
 }
 
-async function runCases(cases: Case[], provider: ExtractionProvider, guard: SpendGuard, now: () => Date): Promise<{ results: CaseResult[]; abortedBy: string | null }> {
+async function runCases(cases: Case[], provider: ExtractionProvider, guard: SpendGuard, now: () => Date, pipeline: ReturnType<typeof createEvalPipeline>): Promise<{ results: CaseResult[]; abortedBy: string | null }> {
   const results: CaseResult[] = [];
   const seen = new Map<string, string>();
   let abortedBy: string | null = null;
@@ -124,13 +168,13 @@ async function runCases(cases: Case[], provider: ExtractionProvider, guard: Spen
     // Mirror intake: files that never reach a model are not sent to one.
     const hash = sha256Hex(bytes);
     if (seen.has(hash)) {
-      results.push({ ...base, status: "skipped", skipReason: `identical file to ${seen.get(hash)} (duplicate, never sent)` });
+      results.push({ ...base, status: "skipped", skipReason: `identical file to ${seen.get(hash)} (duplicate, never sent)`, outcome: pipeline.intake(c, "duplicate", seen.get(hash) ?? null) });
       continue;
     }
     seen.set(hash, c.id);
     const sniff = await sniffFile(bytes);
     if (!sniff.ok) {
-      results.push({ ...base, status: "skipped", skipReason: `intake: ${sniff.message}` });
+      results.push({ ...base, status: "skipped", skipReason: `intake: ${sniff.message}`, outcome: pipeline.intake(c, sniff.reason, null) });
       continue;
     }
 
@@ -146,6 +190,17 @@ async function runCases(cases: Case[], provider: ExtractionProvider, guard: Spen
       }
       throw err;
     }
+    let checked: StatusResult;
+    try {
+      checked = await pipeline.assess(c, outcome.extraction, outcome.problems.map((p) => p.kind), hash);
+    } catch (err) {
+      const reason = err instanceof CodingInterrupted ? err.reason : err;
+      abortedBy = reason instanceof SpendCapError ? reason.message : `${c.id}: coding: ${safeReason(reason)}`;
+      const spent = [...outcome.calls, ...(err instanceof CodingInterrupted && err.call ? [err.call] : [])];
+      results.push({ ...base, status: "aborted", calls: spent, costUsd: spent.reduce((t, k) => t + k.costUsd, 0) });
+      continue;
+    }
+    if (checked.codingCall) outcome.calls.push(checked.codingCall);
     const fields = scoreExtraction(outcome.extraction, c);
     const firstPassWrong = outcome.escalated ? (outcome.firstPassExtraction ? scoreExtraction(outcome.firstPassExtraction, c).filter((f) => !f.correct) : null) : undefined;
     results.push({
@@ -162,6 +217,7 @@ async function runCases(cases: Case[], provider: ExtractionProvider, guard: Spen
       calls: outcome.calls,
       costUsd: outcome.calls.reduce((t, k) => t + k.costUsd, 0),
       firstPassWrong,
+      outcome: checked,
     });
     const wrong = fields.filter((f) => !f.correct);
     const show = (list: FieldResult[]) => list.map((f) => `${f.field} (read ${JSON.stringify(f.read)}, expected ${JSON.stringify(f.expected)})`).join("; ");
@@ -184,7 +240,7 @@ function safeReason(err: unknown): string {
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
-function printReport(s: RunSummary, mode: string, subset: string, abortedBy: string | null, capUsd: number | null) {
+function printReport(s: RunSummary, mode: string, subset: string, abortedBy: string | null, capUsd: number | null, codingMode = "fixture") {
   const line = "-".repeat(78);
   console.log(`\n${line}\nExtraction eval: ${mode}, ${subset}. Prompt ${PROMPT_VERSION}. Prices as of ${PRICES_AS_OF} (check against Anthropic's pricing page).\n${line}`);
   if (abortedBy) console.log(`RUN STOPPED: ${abortedBy}\n`);
@@ -205,6 +261,21 @@ function printReport(s: RunSummary, mode: string, subset: string, abortedBy: str
   }
   console.log(`  Total: $${s.cost.totalUsd.toFixed(4)} = ${s.cost.totalPence.toFixed(3)}p.  Mean cost per invoice: ${s.cost.meanPencePerInvoice.toFixed(3)}p (target: well under 5p)`);
   if (capUsd !== null) console.log(`  Spending limit for this run: $${capUsd.toFixed(2)}`);
+  if (s.stages) {
+    const st = s.stages;
+    const frac = (x: { correct: number; total: number }) => `${x.correct} / ${x.total} = ${pct(x.total ? x.correct / x.total : 0)}`;
+    console.log(`\nChecks and status (decided by code; coding: ${codingMode}):`);
+    console.log(`  Route (queue, Other documents, ignored)  ${frac(st.route)}`);
+    console.log(`  Status (ready / needs review / flagged)  ${frac(st.status)}`);
+    for (const [k, v] of Object.entries(st.checks)) console.log(`  Check: ${k.padEnd(10)}                     ${frac(v)}`);
+    console.log(`  Nominal code                             ${frac(st.nominal)}`);
+    console.log(`  Coding source                            ${frac(st.codingSource)}`);
+    console.log(`  Supplier match method                    ${frac(st.supplierMatch)}`);
+    console.log(`  WRONGLY READY: ${st.wronglyReady.length}${st.wronglyReady.length ? ` (${st.wronglyReady.join(", ")})  <-- HARD FAILURE` : "  (target: zero)"}`);
+    if (st.missedReady.length) console.log(`  Ready expected but not given (safe direction): ${st.missedReady.join(", ")}`);
+    for (const m of st.mismatches) console.log(`  status differs: ${m.id}: expected ${m.expected}, got ${m.got} (${m.label ?? "-"})`);
+    for (const m of st.checkMismatches) console.log(`  check differs: ${m.id}: ${m.diff.join("; ")}`);
+  }
   if (s.injection.length) {
     console.log("\nPrompt-injection cases (transcribed faithfully, nothing extra in the output):");
     for (const i of s.injection) console.log(`  ${i.passed ? "PASS" : "FAIL"}  ${i.id}`);
@@ -214,7 +285,7 @@ function printReport(s: RunSummary, mode: string, subset: string, abortedBy: str
 
 async function main() {
   const { values } = parseArgs({
-    options: { live: { type: "boolean" }, subset: { type: "string", default: "smoke" }, preflight: { type: "boolean" }, "cap-usd": { type: "string" }, concurrency: { type: "string" } },
+    options: { live: { type: "boolean" }, "live-coding": { type: "boolean" }, subset: { type: "string", default: "smoke" }, preflight: { type: "boolean" }, "cap-usd": { type: "string" }, concurrency: { type: "string" } },
   });
 
   if (values.preflight) {
@@ -251,15 +322,29 @@ async function main() {
     console.log(`Fixture run on ${selected.length} cases (no model is called, nothing is spent).`);
   }
 
-  const { results, abortedBy } = await runCases(selected, provider, guard, () => new Date("2026-12-01T12:00:00Z"));
-  const summary = summarise(results, rate);
-  printReport(summary, mode, subset, abortedBy, capUsd);
+  // Coding: replayed from the fixture index unless --live-coding is given with --live (a separate paid call).
+  const world = JSON.parse(readFileSync(join(here, "world.json"), "utf8")) as World;
+  let codingProvider: CodingProvider;
+  let codingMode = "fixture";
+  if (values.live && values["live-coding"]) {
+    codingProvider = createAnthropicCodingProvider(liveConfig().apiKey);
+    codingMode = "LIVE";
+  } else {
+    const index = loadFixtureIndex(join(here, "fixtures", "index.json"));
+    codingProvider = createFixtureCodingProvider((docKey) => (docKey ? (index[docKey]?.nominal ?? null) : null));
+  }
+  const pipeline = createEvalPipeline(world, { coding: codingProvider, guard });
+  const { results, abortedBy } = await runCases(selected, provider, guard, () => new Date("2026-12-01T12:00:00Z"), pipeline);
+  const summary = summarise(results, rate, selected);
+  printReport(summary, mode, subset, abortedBy, capUsd, codingMode);
 
   mkdirSync(join(here, "reports"), { recursive: true });
   const file = join(here, "reports", `${new Date().toISOString().replace(/[:.]/g, "-")}-${mode}-${subset.slice(0, 30)}.json`);
   writeFileSync(file, JSON.stringify({ mode, subset, promptVersion: PROMPT_VERSION, pricesAsOf: PRICES_AS_OF, abortedBy, summary, results }, null, 2));
   console.log(`Report written to ${file.replace(resolve(here, ".."), ".")}`);
   if (abortedBy) process.exitCode = 2;
+  // Zero invoices wrongly marked ready is a hard requirement (brief section 6): fail the run.
+  if (summary.stages && summary.stages.wronglyReady.length > 0) process.exitCode = 3;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

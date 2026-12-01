@@ -829,7 +829,7 @@
         "duplicate": "pass",
         "supplier": "pass",
         "totals": "pass",
-        "bank": "pass",
+        "bank": "warn",
         "sanity": "pass"
       },
       "nominal": "7900",
@@ -1742,7 +1742,7 @@
         "duplicate": "pass",
         "supplier": "pass",
         "totals": "pass",
-        "bank": "pass",
+        "bank": "warn",
         "sanity": "pass"
       },
       "nominal": "7900",
