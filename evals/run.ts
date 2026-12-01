@@ -206,8 +206,12 @@ async function main() {
   });
 
   if (values.preflight) {
-    console.log("Live settings present (names only):");
-    for (const [name, ok] of Object.entries(liveReadiness())) console.log(`  ${ok ? "set    " : "MISSING"}  ${name}`);
+    console.log("Live settings for eval:live (names only, never values):");
+    const { AI_PROVIDER_is_live: appLive, AI_TENANT_SPEND_CAP_USD: tenantCap, ...needed } = liveReadiness();
+    for (const [name, ok] of Object.entries(needed)) console.log(`  ${ok ? "set    " : "MISSING"}  ${name}`);
+    console.log("For the running app only (eval:live does not use these):");
+    console.log(`  ${appLive ? "live   " : "not live"}  AI_PROVIDER ${appLive ? "(the app calls the model)" : "(the app stays in fixture mode)"}`);
+    console.log(`  ${tenantCap ? "set    " : "not set"}  AI_TENANT_SPEND_CAP_USD`);
     return;
   }
 
