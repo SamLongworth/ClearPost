@@ -1,7 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { keepConnectionAlive, runXeroSync, safeErrorMessage } from "@/lib/xero/connection";
+import { defaultExtractDeps, runExtract } from "@/modules/ap/pipeline/extract";
 import { runIntake } from "@/modules/ap/pipeline/intake";
+import { enqueueJob } from "./enqueue";
 import { decideFailure } from "./policy";
 
 export type Job = {
@@ -20,25 +22,10 @@ const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<vo
   "xero.sync": (service, job) => runXeroSync(service, String(job.payload.connectionId)),
   "xero.keepalive": (service, job) => keepConnectionAlive(service, String(job.payload.connectionId)),
   "invoice.intake": (service, job) => runIntake(service, String(job.payload.invoiceId), job.tenant_id),
+  "invoice.extract": (service, job) => runExtract(service, String(job.payload.invoiceId), job.tenant_id, defaultExtractDeps(service)),
 };
 
-/** Adds a job unless one with the same idempotency key already exists for the tenant. */
-export async function enqueueJob(
-  service: SupabaseClient,
-  job: { tenantId: string; type: string; payload: Record<string, unknown>; idempotencyKey: string; runAfter?: Date },
-): Promise<void> {
-  const { error } = await service.from("jobs").upsert(
-    {
-      tenant_id: job.tenantId,
-      type: job.type,
-      payload: job.payload,
-      idempotency_key: job.idempotencyKey,
-      run_after: (job.runAfter ?? new Date()).toISOString(),
-    },
-    { onConflict: "tenant_id,idempotency_key", ignoreDuplicates: true },
-  );
-  if (error) throw new Error(`Could not enqueue ${job.type}.`);
-}
+export { enqueueJob };
 
 async function finish(service: SupabaseClient, job: Job, err: unknown | null) {
   if (err === null) {
@@ -125,6 +112,24 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
       type: "invoice.intake",
       payload: { invoiceId: inv.id },
       idempotencyKey: `invoice.intake:${inv.id}:retry:${Math.floor(now.getTime() / 3_600_000)}`,
+    });
+  }
+
+  // Same safety net for extraction: an invoice that reached extracting but whose extract job vanished.
+  const extractStuckBefore = new Date(now.getTime() - 30 * 60_000).toISOString();
+  const { data: unread } = await service
+    .from("invoices")
+    .select("id, tenant_id")
+    .eq("status", "extracting")
+    .is("extraction", null)
+    .lt("updated_at", extractStuckBefore)
+    .limit(100);
+  for (const inv of unread ?? []) {
+    await enqueueJob(service, {
+      tenantId: inv.tenant_id,
+      type: "invoice.extract",
+      payload: { invoiceId: inv.id },
+      idempotencyKey: `invoice.extract:${inv.id}:retry:${Math.floor(now.getTime() / 3_600_000)}`,
     });
   }
 

@@ -66,6 +66,7 @@ async function render(def: CaseDef, produced: Map<string, Uint8Array>, seed: num
 }
 
 export async function generateAll(outDir: string): Promise<{ cases: Case[]; hashes: Record<string, string> }> {
+  const index: Record<string, { id: string; doc_type: string; truth: unknown }> = {};
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   const defs = buildCases();
@@ -77,9 +78,13 @@ export async function generateAll(outDir: string): Promise<{ cases: Case[]; hash
     const { bytes, pages } = await render(def, produced, (seed += 17));
     produced.set(def.case.id, bytes);
     writeFileSync(join(outDir, def.case.file), bytes);
-    hashes[def.case.file] = createHash("sha256").update(bytes).digest("hex");
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    hashes[def.case.file] = hash;
+    // The fixture provider looks files up by hash. Files that never reach a model are left out.
+    if (def.case.format !== "pdf-truncated" && def.case.expected.route !== "ignored_at_intake") index[hash] ??= { id: def.case.id, doc_type: def.case.doc_type, truth: def.case.truth };
     cases.push({ ...def.case, pages });
   }
+  writeFileSync(join(outDir, "index.json"), JSON.stringify(index));
   return { cases, hashes };
 }
 

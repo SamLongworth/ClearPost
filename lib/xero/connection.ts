@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { keyringFromEnv, SecretBoxError } from "@/lib/crypto/secretBox";
+import { AiConfigError, AiRequestError, AiTransientError, SpendCapError } from "@/lib/ai/errors";
 import { XeroApi } from "./api";
 import { xeroConfigFromEnv } from "./config";
 import { RateLimitError, ReauthRequiredError, TransientXeroError, XeroRequestError } from "./errors";
@@ -17,7 +18,11 @@ export function safeErrorMessage(err: unknown): string {
     err instanceof ReauthRequiredError ||
     err instanceof TransientXeroError ||
     err instanceof XeroRequestError ||
-    err instanceof SecretBoxError
+    err instanceof SecretBoxError ||
+    err instanceof AiTransientError ||
+    err instanceof AiRequestError ||
+    err instanceof SpendCapError ||
+    err instanceof AiConfigError
   ) {
     return err.message;
   }

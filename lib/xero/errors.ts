@@ -10,12 +10,16 @@ export class ReauthRequiredError extends Error {
 
 /** Xero returned 429, or we are about to exhaust the minute allowance. */
 export class RateLimitError extends Error {
-  constructor(
-    public readonly retryAfterSeconds: number,
-    public readonly problem: string | null = null,
-  ) {
-    super(`Xero rate limit reached${problem ? ` (${problem})` : ""}. Retry after ${retryAfterSeconds}s.`);
+  public readonly retryAfterSeconds: number;
+  public readonly problem: string | null;
+  public readonly source: string;
+
+  constructor(retryAfterSeconds: number, problem: string | null = null, source = "Xero") {
+    super(`${source} rate limit reached${problem ? ` (${problem})` : ""}. Retry after ${retryAfterSeconds}s.`);
     this.name = "RateLimitError";
+    this.retryAfterSeconds = retryAfterSeconds;
+    this.problem = problem;
+    this.source = source;
   }
 }
 
@@ -29,11 +33,10 @@ export class TransientXeroError extends Error {
 
 /** Any other non-success response. Carries the status only. */
 export class XeroRequestError extends Error {
-  constructor(
-    public readonly status: number,
-    context: string,
-  ) {
+  public readonly status: number;
+  constructor(status: number, context: string) {
     super(`Xero returned HTTP ${status} for ${context}.`);
     this.name = "XeroRequestError";
+    this.status = status;
   }
 }

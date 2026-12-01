@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { sha256Hex } from "@/lib/intake/hash";
+import { enqueueJob } from "@/lib/jobs/enqueue";
 import { sniffFile } from "@/lib/intake/sniff";
 import { downloadFile } from "@/lib/storage/invoices";
 import { DUPLICATE_CHECKS, decideIntake } from "./decide";
@@ -11,7 +12,7 @@ type InvoiceRow = { id: string; tenant_id: string; status: string; file_path: st
 /**
  * Stage 1 of the pipeline: look at the stored file, hash it, short-circuit duplicates and
  * unreadable files, and record the page count. No model is called here. A file that passes is
- * left as `received` with its hash set; extraction (Day 3) picks it up from there.
+ * marked `extracting`, and an `invoice.extract` job is queued to read it.
  * Safe to run twice: a row that already has a hash has been through intake.
  */
 export async function runIntake(service: SupabaseClient, invoiceId: string, jobTenantId: string): Promise<void> {
@@ -64,8 +65,9 @@ export async function runIntake(service: SupabaseClient, invoiceId: string, jobT
       await event("invoice.unreadable", `File not accepted: ${decision.message}`, { reason: decision.reason });
       return;
     case "accepted":
-      await service.from("invoices").update({ page_count: decision.pages }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
+      await service.from("invoices").update({ page_count: decision.pages, status: "extracting" }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
       await event("invoice.received", decision.pages === 1 ? "Invoice received. 1 page." : `Invoice received. ${decision.pages} pages.`, { pages: decision.pages });
+      await enqueueJob(service, { tenantId: inv.tenant_id, type: "invoice.extract", payload: { invoiceId: inv.id }, idempotencyKey: `invoice.extract:${inv.id}` });
       return;
   }
 }

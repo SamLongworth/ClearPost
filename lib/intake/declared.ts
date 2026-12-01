@@ -1,4 +1,4 @@
-import { ACCEPTED_MIME, MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MIN_IMAGE_BYTES, type AcceptedMime } from "./limits";
+import { ACCEPTED_MIME, MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MIN_IMAGE_BYTES, type AcceptedMime } from "./limits.ts";
 
 /*
   Checks what the browser says about a file BEFORE an upload target is issued. The bytes are

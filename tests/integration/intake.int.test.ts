@@ -5,6 +5,9 @@
   so test rows stay until `supabase db reset`; every file made here is unique so reruns never collide.
 */
 import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { PDFDocument } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -19,6 +22,15 @@ const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 if (!url?.startsWith("http://127.0.0.1") || !serviceKey || !anonKey) {
   throw new Error("Integration tests run only against the local Supabase stack. Use npm run test:int.");
 }
+
+// The queue now continues from intake into extraction (fixture mode here, with an empty index: no model is ever called).
+process.env.ENCRYPTION_KEYS = `1:${randomBytes(32).toString("base64")}`;
+process.env.ENCRYPTION_KEY_CURRENT = "1";
+process.env.BANK_HASH_KEY = randomBytes(32).toString("base64");
+process.env.AI_PROVIDER = "fixture";
+const emptyIndexDir = mkdtempSync(join(tmpdir(), "clearpost-empty-index-"));
+writeFileSync(join(emptyIndexDir, "index.json"), "{}");
+process.env.AI_FIXTURE_INDEX = join(emptyIndexDir, "index.json");
 
 const TENANT = "00000000-0000-4000-8000-0000000000d1";
 const OTHER_TENANT = "00000000-0000-4000-8000-000000000002";
@@ -63,15 +75,17 @@ afterAll(async () => {
 });
 
 describe("intake", () => {
-  it("hashes a readable PDF, records its pages and logs receipt, leaving it ready for extraction", async () => {
+  it("hashes a readable PDF, records its pages, logs receipt and queues extraction", async () => {
     const bytes = await uniquePdf(2);
     const id = await ingest(bytes);
     await runIntake(service, id, TENANT);
     const { inv, events } = await load(id);
     expect(inv.file_sha256).toBe(sha256Hex(bytes));
     expect(inv.page_count).toBe(2);
-    expect(inv.status).toBe("received");
+    expect(inv.status).toBe("extracting");
     expect(inv.error).toBeNull();
+    const { data: queued } = await service.from("jobs").select("type, status").eq("tenant_id", TENANT).eq("idempotency_key", `invoice.extract:${id}`);
+    expect(queued).toEqual([{ type: "invoice.extract", status: "queued" }]);
     const received = events.filter((e) => e.event_type === "invoice.received");
     expect(received).toHaveLength(1);
     expect(received[0].actor_type).toBe("system");
@@ -86,7 +100,7 @@ describe("intake", () => {
 
     const a = await load(first);
     const b = await load(second);
-    expect(a.inv.status).toBe("received");
+    expect(a.inv.status).toBe("extracting");
     expect(b.inv.status).toBe("flagged");
     expect((b.inv.checks as { results: { check: string; result: string }[] }).results).toEqual([{ check: "duplicate", result: "fail" }]);
     const dupEvent = b.events.find((e) => e.event_type === "invoice.duplicate_detected");
@@ -100,7 +114,7 @@ describe("intake", () => {
     const b = await ingest(bytes);
     await Promise.all([runIntake(service, a, TENANT), runIntake(service, b, TENANT)]);
     const statuses = [(await load(a)).inv.status, (await load(b)).inv.status].sort();
-    expect(statuses).toEqual(["flagged", "received"]);
+    expect(statuses).toEqual(["extracting", "flagged"]);
   });
 
   it("queues a truncated PDF as needs review with a reason, never as ready", async () => {

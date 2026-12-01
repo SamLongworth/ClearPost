@@ -1,3 +1,4 @@
+import { SpendCapError } from "@/lib/ai/errors";
 import { RateLimitError, ReauthRequiredError } from "@/lib/xero/errors";
 
 /*
@@ -24,6 +25,10 @@ export type FailureDecision =
 
 export function decideFailure(job: JobLike, err: unknown, now: Date = new Date(), random: () => number = Math.random): FailureDecision {
   if (err instanceof ReauthRequiredError) return { status: "dead", attempts: job.attempts };
+  // Spending limit reached: wait an hour and try again. This is not a failure, so it does not use up an attempt.
+  if (err instanceof SpendCapError) {
+    return { status: "queued", runAfter: new Date(now.getTime() + 60 * 60_000), attempts: Math.max(0, job.attempts - 1) };
+  }
   if (err instanceof RateLimitError) {
     return {
       status: "queued",

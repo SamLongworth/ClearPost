@@ -1,5 +1,5 @@
 import { PDFDocument } from "pdf-lib";
-import { MAX_FILE_BYTES, MAX_PDF_PAGES, MIN_IMAGE_BYTES, MIN_IMAGE_SIDE_PX, type AcceptedMime } from "./limits";
+import { MAX_FILE_BYTES, MAX_PDF_PAGES, MIN_IMAGE_BYTES, MIN_IMAGE_SIDE_PX, type AcceptedMime } from "./limits.ts";
 
 /*
   Looks at the bytes of a file, not its name or declared type. Nothing here renders or

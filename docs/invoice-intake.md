@@ -16,7 +16,7 @@ The browser's claim about a file (its name and type) is checked first, but the s
 4. **Intake job** (`modules/ap/pipeline/intake.ts`). Downloads the file, takes its SHA-256 hash, then:
    - **Same file already held** (same tenant, same hash): the later copy is flagged "Same file as an earlier invoice", an `invoice.duplicate_detected` event links to the original, and the file is never read again or sent to a model.
    - **Unreadable or unacceptable** (damaged or incomplete PDF, password protected, over 15 pages, not really a PDF/PNG/JPEG): the invoice goes to Needs review with a plain-English reason shown in the Checks column, and an `invoice.unreadable` event is written.
-   - **Otherwise**: the page count is recorded, an `invoice.received` event is written, and the invoice stays "Reading document" until extraction (Day 3).
+   - **Otherwise**: the page count is recorded, an `invoice.received` event is written, the invoice becomes `extracting`, and an `invoice.extract` job is queued. Extraction is described in `extraction.md`.
 
 Two identical files arriving at the same moment are resolved deterministically: the earlier-received one stands and the later one is the duplicate.
 
@@ -28,7 +28,7 @@ An uploaded invoice whose intake job never ran (for example the server stopped b
 
 | What you see | Meaning |
 | --- | --- |
-| Row says "Reading document", status Processing | Intake finished; extraction is not built yet (Day 3). |
+| Row says "Reading document", status Processing | Intake finished; the document is waiting to be read (or the AI spending limit has paused it). |
 | "Duplicate file, not read" | The same file was already uploaded; open the original. |
 | "File not read" with a reason | The file was damaged, protected, too long or the wrong type. Ask for a fresh copy. |
 | Upload dialog: "Your session needs attention" | The sign-in or two-step verification expired. Reload the page. |
