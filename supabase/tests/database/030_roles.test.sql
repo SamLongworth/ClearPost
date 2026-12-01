@@ -28,6 +28,8 @@ insert into public.memberships (user_id, tenant_id, role) values
   ('bbbbbbbb-0000-4000-8000-0000000000a3', 'bbbbbbbb-0000-4000-8000-000000000001', 'viewer');
 insert into public.invoices (id, tenant_id, source, status, checked_at) values
   ('bbbbbbbb-0000-4000-8000-0000000000f1', 'bbbbbbbb-0000-4000-8000-000000000001', 'upload', 'ready', now()); -- as the server: a checked invoice, ready for approval
+insert into public.suppliers (id, tenant_id, xero_contact_id, name) values ('bbbbbbbb-0000-4000-8000-0000000000e1', 'bbbbbbbb-0000-4000-8000-000000000001', 'x-roles', 'Roles Supplier Ltd');
+update public.invoices set supplier_id = 'bbbbbbbb-0000-4000-8000-0000000000e1', nominal_suggested = '5010' where id = 'bbbbbbbb-0000-4000-8000-0000000000f1';
 
 -- Viewer
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-0000000000a3","role":"authenticated","aal":"aal2"}', true);
@@ -57,12 +59,12 @@ select lives_ok(
   $$insert into public.invoices (tenant_id, source) values ('bbbbbbbb-0000-4000-8000-000000000001', 'upload')$$,
   'approver can insert an invoice');
 select is(
-  tests.rows_updated($$update public.invoices set nominal_suggested = '7400' where id = 'bbbbbbbb-0000-4000-8000-0000000000f1'$$),
+  tests.rows_updated($$update public.invoices set due_date = current_date + 30 where id = 'bbbbbbbb-0000-4000-8000-0000000000f1'$$),
   1::bigint, 'approver can update an invoice');
 select lives_ok(
-  $$update public.invoices set approver_id = 'bbbbbbbb-0000-4000-8000-0000000000a2', approved_at = now(), status = 'approved'
-     where id = 'bbbbbbbb-0000-4000-8000-0000000000f1'$$,
-  'approver can approve as themselves');
+  $$select public.approve_invoice('bbbbbbbb-0000-4000-8000-0000000000f1', null, false)$$,
+  'approver can approve as themselves, through approve_invoice');
+select is((select approver_id from public.invoices where id = 'bbbbbbbb-0000-4000-8000-0000000000f1'), 'bbbbbbbb-0000-4000-8000-0000000000a2'::uuid, 'the approver recorded is the signed-in user');
 select throws_ok(
   $$update public.invoices set approver_id = 'bbbbbbbb-0000-4000-8000-0000000000a1' where id = 'bbbbbbbb-0000-4000-8000-0000000000f1'$$,
   '42501', null, 'approver cannot record someone else as the approver');

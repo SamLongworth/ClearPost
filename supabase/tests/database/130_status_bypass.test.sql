@@ -40,6 +40,7 @@ insert into public.invoices (id, tenant_id, source, status, checked_at, gross, c
   ('44444444-0000-4000-8000-0000000000f7', '44444444-0000-4000-8000-000000000001', 'upload', 'flagged', now(), 120, '{"label":"Possible duplicate"}'),
   ('44444444-0000-4000-8000-0000000000f8', '44444444-0000-4000-8000-000000000001', 'upload', 'ready', now(), 120, '{"label":"5 of 5 passed"}'),
   ('44444444-0000-4000-8000-0000000000b1', '44444444-0000-4000-8000-000000000002', 'upload', 'ready', now(), 120, '{"label":"5 of 5 passed"}');
+update public.invoices set supplier_id = (select id from public.suppliers where xero_contact_id = 'x-bypass'), nominal_suggested = '5010' where tenant_id = '44444444-0000-4000-8000-000000000001';
 insert into public.invoice_lines (id, tenant_id, invoice_id, line_no, net, nominal) values
   ('44444444-0000-4000-8000-0000000000c1', '44444444-0000-4000-8000-000000000001', '44444444-0000-4000-8000-0000000000f1', 1, 100, '5010');
 
@@ -48,8 +49,9 @@ select set_eq(
   $$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
       and p.prorettype <> 'trigger'::regtype$$,
-  array['has_role', 'is_aal2', 'is_member', 'log_event', 'tenant_member_names'],
-  'users can call only the reviewed functions (role checks, member names, log_event)');
+  array['approve_invoice', 'assign_invoice', 'can_view_invoice', 'has_role', 'hold_invoice', 'is_aal2', 'is_member', 'log_event', 'reject_invoice',
+        'release_hold', 'send_back_to_review', 'tenant_approvers', 'tenant_member_names', 'why_cannot_approve'],
+  'users can call only the reviewed functions (role checks, member names, log_event, the decision functions)');
 select is((select count(*) from information_schema.views where table_schema = 'public'), 0::bigint, 'the app exposes no views');
 
 -- ================================================================== as an APPROVER
@@ -94,14 +96,16 @@ select throws_ok($$update public.invoices set status = 'rejected' where id = '44
   'approver: reject an approved invoice -> REFUSED');
 
 -- Allowed human decisions, and what they cause
-select is(tests.rows_updated($$update public.invoices set status = 'approved', approver_id = '44444444-0000-4000-8000-0000000000a2', approved_at = now() where id = '44444444-0000-4000-8000-0000000000f1'$$), 1::bigint,
-  'approver: approve a checked needs-review invoice -> ALLOWED (a human decision)');
+select throws_ok($$update public.invoices set status = 'approved', approver_id = '44444444-0000-4000-8000-0000000000a2', approved_at = now() where id = '44444444-0000-4000-8000-0000000000f8'$$, '42501', null,
+  'approver: approve a checked ready invoice by direct update -> REFUSED (only approve_invoice)');
+select lives_ok($$select public.approve_invoice('44444444-0000-4000-8000-0000000000f8', null, false)$$,
+  'approver: approve a checked ready invoice through approve_invoice -> ALLOWED (a human decision, audited)');
 select is(tests.rows_updated($$update public.invoices set gross = 9999 where id = '44444444-0000-4000-8000-0000000000f5'$$), 1::bigint,
   'approver: edit the total of a ready invoice -> ALLOWED, but...');
 select is((select status::text from public.invoices where id = '44444444-0000-4000-8000-0000000000f5'), 'needs_review',
   '...the edited invoice is sent back to review automatically');
-select is(tests.rows_updated($$update public.invoices set status = 'rejected' where id = '44444444-0000-4000-8000-0000000000f7'$$), 1::bigint,
-  'approver: reject a flagged invoice -> ALLOWED');
+select lives_ok($$select public.reject_invoice('44444444-0000-4000-8000-0000000000f7', 'Duplicate of an earlier bill')$$,
+  'approver: reject a flagged invoice through reject_invoice, with a comment -> ALLOWED');
 select is(tests.rows_updated($$update public.invoice_lines set nominal = '7400' where id = '44444444-0000-4000-8000-0000000000c1'$$), 1::bigint,
   'approver: recode a line -> ALLOWED (coding is a human choice; it does not change the status)');
 select throws_ok($$update public.invoice_lines set net = 1 where id = '44444444-0000-4000-8000-0000000000c1'$$, '42501', null,

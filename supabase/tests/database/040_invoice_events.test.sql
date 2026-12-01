@@ -59,15 +59,15 @@ select throws_ok(
   '42501', null, 'member cannot delete events');
 
 select lives_ok(
-  $$select public.log_event('cccccccc-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-0000000000f1', 'invoice.approved',
+  $$select public.log_event('cccccccc-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-0000000000f1', 'invoice.note',
       '{"actor_id":"cccccccc-0000-4000-8000-0000000000a1"}')$$,
   'approver can log an event through log_event');
 select is(
-  (select actor_id from public.invoice_events where event_type = 'invoice.approved'),
+  (select actor_id from public.invoice_events where event_type = 'invoice.note'),
   'cccccccc-0000-4000-8000-0000000000a2'::uuid,
   'the actor is the signed-in user, whatever the detail says');
 select is(
-  (select actor_type::text from public.invoice_events where event_type = 'invoice.approved'),
+  (select actor_type::text from public.invoice_events where event_type = 'invoice.note'),
   'user', 'log_event records actor_type user');
 select throws_ok(
   $$select public.log_event('cccccccc-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-0000000000f2', 'x', '{}')$$,

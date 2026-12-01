@@ -1,8 +1,43 @@
 # Week 3 plan: approve, post and harden
 
-**Status: a plan, awaiting approval. Nothing in it is built yet.** The brief (`PROJECT_BRIEF.md`, section 9)
-is the source of truth for scope. Open questions are listed at the end; where a question is open, the plan
-states the default I would build.
+**Status: approved on 2026-12-01 with the decisions below, which override anything else in this file.**
+Built in stages, with a report after each: approval first, then posting against a fake Xero. There is no
+live demo-company run until the founder says so.
+
+## Decisions (2026-12-01)
+
+1. **Segregation of duties.**
+   - The uploader or the last coder **cannot approve at all**, and the button says why. There are no
+     non-counting approvals.
+   - "Nobody approves their own" also covers anyone who **verified a bank change** on that invoice.
+2. **Threshold.** A single approver for now. No two-approver rules are built, but `invoice_approvals` keeps
+   room for them later.
+3. **Assigned approver.** An admin may approve an invoice assigned to someone else, but **only with a
+   comment**, and the audit event is marked as an override.
+4. **New suppliers.** No Xero contacts are created. The user creates the contact in Xero and the next sync
+   links it.
+5. **Approve and post.** One click, as planned.
+6. **Xero error text.** Store and show up to 300 characters, to **admins and approvers only**. It is
+   excluded from Sentry.
+7. **Bill fields.** The founder reviews the field mapping before posting is built. Scopes confirmed from
+   Xero's scopes page:
+   - `accounting.invoices` covers Invoices and CreditNotes;
+   - `accounting.attachments` covers attachments on Invoices and CreditNotes;
+   - `accounting.settings.read` covers Organisation, Accounts, TaxRates and TrackingCategories.
+8. **Total differs after creation.** Keep the draft, fail the posting, show the reason, and let a retry
+   adopt the draft.
+9. **Viewers** must also enrol in two-step verification.
+10. **Bank verification** is admin-only, and the verifier cannot approve that invoice.
+11. **Live posting.**
+    - Refused unless the organisation is a demo company.
+    - `XERO_ALLOW_LIVE_POSTING` is the only override for now, and it is allowed only in production.
+    - **Before the pilot it becomes a per-tenant operator switch.**
+12. **Sentry:** yes, at the end of the week, with PII sending off, no document content and the EU region.
+    The founder adds the DSN.
+13. **Demo company.** The contacts and accounts needed for the tests are listed for the founder to create
+    in Xero.
+
+The questions in section 10 are answered by these decisions.
 
 Xero facts below were checked in Xero's developer documentation on 2026-12-01: idempotent requests, Invoices,
 Credit Notes, Attachments and Organisation. Each is marked *(Xero docs)*. Anything not confirmed there is

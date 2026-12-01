@@ -24,6 +24,10 @@ insert into public.invoices (id, tenant_id, source, status, checks, checked_at) 
   ('33333333-0000-4000-8000-0000000000f1', '33333333-0000-4000-8000-000000000001', 'upload', 'needs_review', '{"label":"Check coding"}', now()),
   ('33333333-0000-4000-8000-0000000000f2', '33333333-0000-4000-8000-000000000001', 'upload', 'flagged', '{"label":"Bank details differ"}', now()),
   ('33333333-0000-4000-8000-0000000000f3', '33333333-0000-4000-8000-000000000001', 'upload', 'ready', '{"label":"5 of 5 passed"}', now());
+insert into public.suppliers (id, tenant_id, xero_contact_id, name) values ('33333333-0000-4000-8000-0000000000e1', '33333333-0000-4000-8000-000000000001', 'x-d4', 'D4 Supplier Ltd');
+update public.invoices set supplier_id = '33333333-0000-4000-8000-0000000000e1', nominal_suggested = '5010' where tenant_id = '33333333-0000-4000-8000-000000000001';
+insert into public.invoices (id, tenant_id, source, status, checks, checked_at, supplier_id, nominal_suggested) values
+  ('33333333-0000-4000-8000-0000000000f4', '33333333-0000-4000-8000-000000000001', 'upload', 'ready', '{"label":"5 of 5 passed"}', now(), '33333333-0000-4000-8000-0000000000e1', '5010');
 select pass('the server can write any status and checks');
 
 select has_column('public', 'invoices', 'checked_at', 'invoices record when they were checked');
@@ -61,12 +65,12 @@ select throws_ok($$update public.invoices set status = 'flagged' where id = '333
 select throws_ok($$update public.invoices set status = 'posted' where id = '33333333-0000-4000-8000-0000000000f3'$$,
   '42501', null, 'a user cannot set posted');
 
--- Human decisions still work
+-- Human decisions go through the decision functions (migration 0025)
 select is(tests.rows_updated($$update public.invoices set nominal_suggested = '7400' where id = '33333333-0000-4000-8000-0000000000f1'$$), 1::bigint, 'a user can change the nominal code');
-select is(tests.rows_updated($$update public.invoices set approver_id = '33333333-0000-4000-8000-0000000000a1', approved_at = now(), status = 'approved' where id = '33333333-0000-4000-8000-0000000000f1'$$),
-  1::bigint, 'a needs-review invoice can be approved by a person');
-select is(tests.rows_updated($$update public.invoices set status = 'rejected' where id = '33333333-0000-4000-8000-0000000000f2'$$), 1::bigint, 'a flagged invoice can be rejected');
-select is(tests.rows_updated($$update public.invoices set status = 'needs_review' where id = '33333333-0000-4000-8000-0000000000f3'$$), 1::bigint, 'a ready invoice can be sent back to review');
+select throws_ok($$select public.approve_invoice('33333333-0000-4000-8000-0000000000f1')$$, '42501', 'You changed the coding of this invoice, so someone else must approve it.', 'whoever recoded an invoice cannot approve it');
+select lives_ok($$select public.approve_invoice('33333333-0000-4000-8000-0000000000f4', null, false)$$, 'a checked ready invoice can be approved by a person');
+select lives_ok($$select public.reject_invoice('33333333-0000-4000-8000-0000000000f2', 'Not ours')$$, 'a flagged invoice can be rejected, with a comment');
+select lives_ok($$select public.send_back_to_review('33333333-0000-4000-8000-0000000000f3', 'Check the VAT')$$, 'a ready invoice can be sent back to review, with a comment');
 
 reset role;
 select ok(not has_function_privilege('authenticated', 'public.invoices_protect_decided()', 'execute'), 'users cannot call the guard function directly');

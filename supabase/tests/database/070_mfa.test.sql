@@ -56,7 +56,7 @@ insert into public.invoices (id, tenant_id, source) values
 select set_config('request.jwt.claims', '{"sub":"eeeeeeee-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
 
-select is((select count(*) from public.invoices), 1::bigint, 'aal1 admin can still read invoices');
+select is((select count(*) from public.invoices), 0::bigint, 'aal1 admin cannot read invoices (two-step verification required)');
 select is((select count(*) from public.connections), 0::bigint, 'aal1 admin cannot read connections');
 select is((select count(*) from public.tenant_settings), 0::bigint, 'aal1 admin cannot read settings');
 select throws_ok(
@@ -87,7 +87,7 @@ select is(tests.rows_updated($$update public.invoices set status = 'rejected'$$)
 reset role;
 select set_config('request.jwt.claims', '{"sub":"eeeeeeee-0000-4000-8000-0000000000a3","role":"authenticated","aal":"aal1"}', true);
 set local role authenticated;
-select is((select count(*) from public.invoices), 1::bigint, 'aal1 viewer can read invoices');
+select is((select count(*) from public.invoices), 0::bigint, 'aal1 viewer cannot read invoices (viewers enrol too)');
 select is((select count(*) from public.connections), 0::bigint, 'aal1 viewer cannot read connections');
 select is((select count(*) from public.tenant_settings), 0::bigint, 'aal1 viewer cannot read settings');
 
