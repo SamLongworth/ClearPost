@@ -73,6 +73,9 @@ export type CaseResult = {
 export type RunSummary = ReturnType<typeof summarise>;
 
 /** Scores the checks stage against each case's expected route, status, checks, coding and supplier match. */
+const matchClass = (m: string | null) => (m === "exact" || m === "normalised" ? "name" : m);
+const sameMatch = (a: string | null, b: string | null) => matchClass(a) === matchClass(b);
+
 export function scoreStages(results: CaseResult[], cases: Case[]) {
   const byId = new Map(cases.map((c) => [c.id, c]));
   const judged = results.filter((r) => r.outcome && byId.has(r.id)).map((r) => ({ r, o: r.outcome as StatusResult, e: byId.get(r.id)!.expected }));
@@ -103,7 +106,9 @@ export function scoreStages(results: CaseResult[], cases: Case[]) {
     checks,
     nominal: { correct: coded.filter(nominalOk).length, total: coded.length },
     codingSource: { correct: assessed.filter((j) => j.o.codingSource === j.e.coding_source).length, total: assessed.length },
-    supplierMatch: { correct: assessed.filter((j) => j.o.supplierMatch === j.e.supplier_match).length, total: assessed.length },
+    // Exact and normalised are the same outcome (a pass on the right supplier): a template that prints the name in
+    // capitals is correctly matched by normalised name, while the oracle, built from mixed-case truth, says exact.
+    supplierMatch: { correct: assessed.filter((j) => sameMatch(j.o.supplierMatch, j.e.supplier_match)).length, total: assessed.length },
     mismatches,
     checkMismatches,
   };
