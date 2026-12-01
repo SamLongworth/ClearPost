@@ -221,6 +221,10 @@ function render(c: Canvas, spec: InvoiceRender, totalPages: number): void {
   const byRate = new Map<number, number>();
   for (const l of t.lines) byRate.set(l.vat_rate, (byRate.get(l.vat_rate) ?? 0) + l.vat);
   const rates = [...byRate.keys()].sort((a, b) => b - a);
+  // The printed VAT must be the case's VAT total, even when a case deliberately makes it disagree with the
+  // lines (totals-3): put any difference on the highest-rate row, so the document prints what the truth says.
+  const lineVat = [...byRate.values()].reduce((s, v) => s + v, 0);
+  if (rates.length > 0 && Math.abs(lineVat - t.vat) > 0.004) byRate.set(rates[0], Math.round(((byRate.get(rates[0]) ?? 0) + t.vat - lineVat) * 100) / 100);
   const totalsH = (2 + rates.length) * 16 + 90 + spec.extraNotes.length * 24;
   if (y + totalsH > 780) {
     footer();
