@@ -10,12 +10,13 @@ import { createFixtureProvider, loadFixtureIndex } from "@/lib/ai/fixture";
 import { MODEL_LABEL, usdToPence } from "@/lib/ai/pricing";
 import { PROMPT_VERSION } from "@/lib/ai/prompt";
 import type { ExtractionProvider } from "@/lib/ai/provider";
+import { lineRow, within } from "@/lib/ai/lines";
 import { redactBankText } from "@/lib/ai/redact";
 import { CONFIDENCE_FIELDS } from "@/lib/ai/schema";
-import type { Extraction, LineRaw } from "@/lib/ai/schema";
+import type { Extraction } from "@/lib/ai/schema";
 import { NoSpendGuard } from "@/lib/ai/spend";
 import type { SpendGuard } from "@/lib/ai/spend";
-import { MAX_AMOUNT, MAX_QUANTITY, MAX_VAT_RATE, describeProblems, isRealDate, lineBasis } from "@/lib/ai/validate";
+import { MAX_AMOUNT, describeProblems, isRealDate, lineBasis } from "@/lib/ai/validate";
 import type { LineBasis } from "@/lib/ai/validate";
 import { BANK_HASH_KEY_VERSION, bankHashKeyFromEnv, hashBank, normaliseBank } from "@/lib/crypto/bank";
 import { keyringFromEnv, seal } from "@/lib/crypto/secretBox";
@@ -23,6 +24,7 @@ import type { Keyring } from "@/lib/crypto/secretBox";
 import { sniffFile } from "@/lib/intake/sniff";
 import { PersistenceError } from "@/lib/jobs/errors";
 import { downloadFile } from "@/lib/storage/invoices";
+import { enqueueJob } from "@/lib/jobs/enqueue";
 import { createLedgerGuard } from "./spendLedger";
 
 /** Hard ceiling on paid model calls for one invoice, whatever happens: two full reads. */
@@ -38,7 +40,7 @@ export type ExtractJobDeps = {
   now?: () => Date;
 };
 
-export { PersistenceError };
+export { PersistenceError, lineRow };
 
 /** Postgres errors that will fail the same way however often they are retried (bad data, not a bad moment). */
 const PERMANENT_DB_CODES = new Set(["22001", "22003", "22007", "22008", "22021", "22P02", "22P05", "23502", "23514", "54000"]);
@@ -71,10 +73,8 @@ export type StoredExtraction = Omit<Extraction, "bank"> & {
   meta: { prompt_version: string; escalated: boolean; first_pass_problems: string[]; final_problems: string[]; line_basis: LineBasis; reason: string | null; final_model: string | null };
 };
 
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-const within = (v: number | null, max: number) => (v !== null && Math.abs(v) < max ? v : null);
 
-async function recordCalls(service: SupabaseClient, tenantId: string, invoiceId: string, calls: CallRecord[], rate: number): Promise<number> {
+export async function recordCalls(service: SupabaseClient, tenantId: string, invoiceId: string, calls: CallRecord[], rate: number): Promise<number> {
   // Calls that really happened (they used tokens) or may have been billed without a reply (estimated).
   // Fixture mode records nothing.
   const real = calls.filter((c) => c.usage.inputTokens + c.usage.outputTokens > 0 || c.costIsEstimate);
@@ -135,22 +135,6 @@ function storable(e: Extraction, outcome: ExtractionOutcome, reason: string | nu
   };
 }
 
-/** One line as stored: VAT-inclusive amounts are split into net and VAT so every stored line is net-based. */
-function lineRow(l: LineRaw, basis: LineBasis) {
-  const amount = within(l.net, MAX_AMOUNT);
-  const rate = l.vat_rate !== null && l.vat_rate >= 0 && l.vat_rate <= MAX_VAT_RATE ? l.vat_rate : null;
-  let net = amount;
-  let vat: number | null = null;
-  if (amount !== null && rate !== null) {
-    if (basis === "vat_inclusive") {
-      net = round2(amount / (1 + rate / 100));
-      vat = round2(amount - net);
-    } else {
-      vat = round2((amount * rate) / 100);
-    }
-  }
-  return { description: l.description, quantity: within(l.quantity, MAX_QUANTITY), unit_amount: within(l.unit_amount, MAX_AMOUNT), net, vat_rate: rate, vat };
-}
 
 /**
  * Stage 2 of the pipeline: read the document and store what it says. The model only transcribes. This
@@ -313,4 +297,7 @@ async function apply(
     lines: s.lines.length,
     line_basis: s.meta.line_basis,
   });
+
+  // Next stage: supplier matching, coding and the checks engine decide the real status.
+  await enqueueJob(service, { tenantId, type: "invoice.check", payload: { invoiceId }, idempotencyKey: `invoice.check:${invoiceId}` });
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { keepConnectionAlive, runXeroSync, safeErrorMessage } from "@/lib/xero/connection";
+import { defaultCheckDeps, runCheck } from "@/modules/ap/pipeline/check";
 import { defaultExtractDeps, runExtract } from "@/modules/ap/pipeline/extract";
 import { runIntake } from "@/modules/ap/pipeline/intake";
 import { recordSystemEvent } from "@/lib/audit";
@@ -27,6 +28,7 @@ const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<vo
   "xero.keepalive": (service, job) => keepConnectionAlive(service, String(job.payload.connectionId)),
   "invoice.intake": (service, job) => runIntake(service, String(job.payload.invoiceId), job.tenant_id),
   "invoice.extract": (service, job) => runExtract(service, String(job.payload.invoiceId), job.tenant_id, defaultExtractDeps(service)),
+  "invoice.check": (service, job) => runCheck(service, String(job.payload.invoiceId), job.tenant_id, defaultCheckDeps(service)),
 };
 
 export { enqueueJob };

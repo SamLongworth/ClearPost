@@ -4,8 +4,8 @@
 /** A database failure, carrying the Postgres error code only. */
 export class PersistenceError extends Error {
   public readonly code: string | null;
-  constructor(what: string, code: string | null | undefined) {
-    super(`Could not save ${what}${code ? ` (database code ${code})` : ""}.`);
+  constructor(what: string, code: string | null | undefined, action: "save" | "load" = "save") {
+    super(`Could not ${action} ${what}${code ? ` (database code ${code})` : ""}.`);
     this.name = "PersistenceError";
     this.code = code ?? null;
   }

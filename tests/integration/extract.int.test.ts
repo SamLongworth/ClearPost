@@ -284,8 +284,11 @@ describe("through the queue", () => {
     expect(inv.supplier_name_raw).toBe(caseOf("clean-09-stonebridge").truth!.supplier_name);
     expect(inv.page_count).toBe(1);
     expect(calls).toHaveLength(0); // fixture mode records no cost
-    expect(events.map((e) => e.event_type)).toEqual(expect.arrayContaining(["invoice.received", "invoice.extracted"]));
-    const { data: jobs } = await service.from("jobs").select("type, status").eq("tenant_id", QUEUE_TENANT).in("idempotency_key", [`int-extract:${id}`, `invoice.extract:${id}`]);
-    expect(jobs!.map((j) => `${j.type}:${j.status}`).sort()).toEqual(["invoice.extract:succeeded", "invoice.intake:succeeded"]);
+    expect(events.map((e) => e.event_type)).toEqual(expect.arrayContaining(["invoice.received", "invoice.extracted", "invoice.checked"]));
+    // The fresh tenant has no suppliers in Xero: the checks stage runs and leaves it for review as a new supplier.
+    expect(inv.checked_at).not.toBeNull();
+    expect(inv.checks.results.find((r: { check: string }) => r.check === "supplier")).toMatchObject({ result: "warn", label: "New supplier" });
+    const { data: jobs } = await service.from("jobs").select("type, status").eq("tenant_id", QUEUE_TENANT).in("idempotency_key", [`int-extract:${id}`, `invoice.extract:${id}`, `invoice.check:${id}`]);
+    expect(jobs!.map((j) => `${j.type}:${j.status}`).sort()).toEqual(["invoice.check:succeeded", "invoice.extract:succeeded", "invoice.intake:succeeded"]);
   });
 });
