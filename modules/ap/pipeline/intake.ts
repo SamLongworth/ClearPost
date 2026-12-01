@@ -1,0 +1,71 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { recordSystemEvent } from "@/lib/audit";
+import { sha256Hex } from "@/lib/intake/hash";
+import { sniffFile } from "@/lib/intake/sniff";
+import { downloadFile } from "@/lib/storage/invoices";
+import { DUPLICATE_CHECKS, decideIntake } from "./decide";
+
+type InvoiceRow = { id: string; tenant_id: string; status: string; file_path: string | null; file_sha256: string | null; received_at: string };
+
+/**
+ * Stage 1 of the pipeline: look at the stored file, hash it, short-circuit duplicates and
+ * unreadable files, and record the page count. No model is called here. A file that passes is
+ * left as `received` with its hash set; extraction (Day 3) picks it up from there.
+ * Safe to run twice: a row that already has a hash has been through intake.
+ */
+export async function runIntake(service: SupabaseClient, invoiceId: string, jobTenantId: string): Promise<void> {
+  const { data, error } = await service
+    .from("invoices")
+    .select("id, tenant_id, status, file_path, file_sha256, received_at")
+    .eq("id", invoiceId)
+    .maybeSingle();
+  if (error) throw new Error("Could not load the invoice.");
+  const inv = data as InvoiceRow | null;
+  if (!inv || inv.tenant_id !== jobTenantId) throw new Error("Invoice not found for this job.");
+  if (inv.file_sha256) return;
+
+  const event = (type: string, summary: string, extra: Record<string, string | number | boolean | null> = {}) =>
+    recordSystemEvent(service, { tenantId: inv.tenant_id, invoiceId: inv.id, type, detail: { summary, ...extra } });
+
+  if (!inv.file_path) {
+    await service.from("invoices").update({ status: "needs_review", error: "No file was stored for this invoice." }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
+    await event("invoice.unreadable", "No file was stored for this invoice");
+    return;
+  }
+
+  const bytes = await downloadFile(service, inv.file_path);
+  const sha = sha256Hex(bytes);
+
+  // Record the hash first, so two identical files arriving together resolve the same way: the later one is the duplicate.
+  const { error: hashError } = await service.from("invoices").update({ file_sha256: sha }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
+  if (hashError) throw new Error("Could not record the file hash.");
+
+  const { data: twins, error: twinError } = await service
+    .from("invoices")
+    .select("id, received_at")
+    .eq("tenant_id", inv.tenant_id)
+    .eq("file_sha256", sha)
+    .neq("id", inv.id)
+    .order("received_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (twinError) throw new Error("Could not look for duplicate files.");
+  const earlier = (twins ?? []).find((t) => t.received_at < inv.received_at || (t.received_at === inv.received_at && t.id < inv.id));
+
+  const decision = decideIntake(earlier?.id ?? null, await sniffFile(bytes));
+
+  switch (decision.outcome) {
+    case "duplicate":
+      await service.from("invoices").update({ status: "flagged", checks: DUPLICATE_CHECKS }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
+      await event("invoice.duplicate_detected", "Same file as an earlier invoice. It was not read again.", { duplicate_of: decision.duplicateOf });
+      return;
+    case "rejected":
+      await service.from("invoices").update({ status: "needs_review", error: decision.message }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
+      await event("invoice.unreadable", `File not accepted: ${decision.message}`, { reason: decision.reason });
+      return;
+    case "accepted":
+      await service.from("invoices").update({ page_count: decision.pages }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
+      await event("invoice.received", decision.pages === 1 ? "Invoice received. 1 page." : `Invoice received. ${decision.pages} pages.`, { pages: decision.pages });
+      return;
+  }
+}

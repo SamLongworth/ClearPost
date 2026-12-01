@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { keepConnectionAlive, runXeroSync, safeErrorMessage } from "@/lib/xero/connection";
+import { runIntake } from "@/modules/ap/pipeline/intake";
 import { decideFailure } from "./policy";
 
 export type Job = {
@@ -18,6 +19,7 @@ export const KEEPALIVE_AFTER_MS = 20 * 24 * 60 * 60_000;
 const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<void>> = {
   "xero.sync": (service, job) => runXeroSync(service, String(job.payload.connectionId)),
   "xero.keepalive": (service, job) => keepConnectionAlive(service, String(job.payload.connectionId)),
+  "invoice.intake": (service, job) => runIntake(service, String(job.payload.invoiceId), job.tenant_id),
 };
 
 /** Adds a job unless one with the same idempotency key already exists for the tenant. */
@@ -103,6 +105,26 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
       payload: { connectionId: c.id },
       idempotencyKey: `xero.sync:${c.id}:${bucket}`,
       runAfter: pausedUntil && pausedUntil > now ? pausedUntil : now,
+    });
+  }
+
+  // Safety net: an uploaded invoice whose intake job never ran (for example the server stopped
+  // between saving it and queueing the job) is queued again after ten minutes.
+  const stuckBefore = new Date(now.getTime() - 10 * 60_000).toISOString();
+  const { data: stuck } = await service
+    .from("invoices")
+    .select("id, tenant_id")
+    .eq("status", "received")
+    .is("file_sha256", null)
+    .not("file_path", "is", null)
+    .lt("created_at", stuckBefore)
+    .limit(100);
+  for (const inv of stuck ?? []) {
+    await enqueueJob(service, {
+      tenantId: inv.tenant_id,
+      type: "invoice.intake",
+      payload: { invoiceId: inv.id },
+      idempotencyKey: `invoice.intake:${inv.id}:retry:${Math.floor(now.getTime() / 3_600_000)}`,
     });
   }
 

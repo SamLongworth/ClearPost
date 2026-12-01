@@ -100,6 +100,16 @@ describe("eval expectations are internally consistent", () => {
     expect(usable.has("9999")).toBe(false);
   });
 
+  it("treats a future date as a warning up to a month ahead and a failure beyond that", () => {
+    const near = cases.find((c) => c.id === "date-1-future")!;
+    const far = cases.find((c) => c.id === "date-3-wrong-year")!;
+    expect(near.expected.checks!.sanity).toBe("warn");
+    expect(near.expected.status).toBe("needs_review");
+    expect(far.expected.checks!.sanity).toBe("fail");
+    expect(far.expected.status).toBe("flagged");
+    expect(cases.find((c) => c.id === "date-2-old")!.expected.checks!.sanity).toBe("warn");
+  });
+
   it("normalises bank formatting differences to the same value", () => {
     expect(normaliseBank({ sort_code: "99 01 04", account_number: "9001 0004" })).toBe(normaliseBank({ sort_code: "99-01-04", account_number: "90010004" }));
   });

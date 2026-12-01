@@ -5,12 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 import { ReviewQueue } from "@/modules/ap/components/ReviewQueue";
 import { computeKpis, parseChecks, type QueueRow } from "@/modules/ap/queue";
+import { DUPLICATE_CHECKS } from "@/modules/ap/pipeline/decide";
 import { OPEN_STATUSES, type InvoiceStatus } from "@/modules/ap/status";
 
 export const metadata: Metadata = { title: "Review queue" };
 
 const COLUMNS =
-  "id, supplier_name_raw, invoice_number, received_at, due_date, net, vat, gross, nominal_suggested, checks, confidence, status, approver_id, posted_at";
+  "id, supplier_name_raw, invoice_number, received_at, due_date, net, vat, gross, nominal_suggested, checks, confidence, status, approver_id, posted_at, error";
 
 type InvoiceRecord = {
   id: string;
@@ -27,7 +28,16 @@ type InvoiceRecord = {
   status: InvoiceStatus;
   approver_id: string | null;
   posted_at: string | null;
+  error: string | null;
 };
+
+/** What to show in the supplier column before a supplier has been read from the document. */
+function unnamedLabel(r: InvoiceRecord, checkLabel: string | null): string {
+  if (r.status === "received" || r.status === "extracting") return "Reading document";
+  if (checkLabel === DUPLICATE_CHECKS.label) return "Duplicate file, not read";
+  if (r.error) return "File not read";
+  return "Unknown supplier";
+}
 
 export default async function ReviewQueuePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await getShellContext();
@@ -58,10 +68,12 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
 
   const nameById = new Map(((names.data ?? []) as { user_id: string; full_name: string }[]).map((n) => [n.user_id, shortName(n.full_name)]));
   const toRow = (r: InvoiceRecord): QueueRow => {
-    const checks = parseChecks(r.checks);
+    const parsed = parseChecks(r.checks);
+    // A file that could not be read has no checks, so show why in the checks column instead.
+    const checks = parsed.results.length === 0 && r.error ? { results: ["warn" as const], label: r.error } : parsed;
     return {
       id: r.id,
-      supplier: r.supplier_name_raw ?? "Unknown supplier",
+      supplier: r.supplier_name_raw ?? unnamedLabel(r, checks.label),
       ref: r.invoice_number ?? "",
       receivedAt: r.received_at,
       dueDate: r.due_date,
@@ -98,6 +110,7 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
   return (
     <div className="flex flex-col gap-5 px-8 py-6">
       <ReviewQueue
+        canUpload={ctx.role !== "viewer"}
         rows={[...openRows, ...postedRows]}
         subtitle={`${plural(receivedInPeriod.count ?? 0, "invoice")} received in ${formatMonthLong(range.year, range.month)}. Amounts in GBP.`}
         kpis={

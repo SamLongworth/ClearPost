@@ -41,6 +41,9 @@ const AI_NOMINAL: Record<string, [string, string[]]> = {
   rhein: ["5020", ["7400"]],
 };
 
+/** An invoice dated more than this many days after today is treated as a typo and fails. */
+export const FUTURE_FAIL_DAYS = 31;
+
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -89,7 +92,9 @@ function oracle(t: Truth, world: SupplierDef | null, match: MatchMethod, dup: st
   if (t.currency !== "GBP") sanity = "warn";
   if (t.doc_type === "credit_note") sanity = "warn";
   if (t.vat === 0 && t.currency === "GBP" && world?.default_tax_type === "INPUT2" && t.doc_type === "invoice") sanity = "warn";
-  if (age < 0) sanity = "fail";
+  // Future-dated: a warning up to a month ahead; a failure beyond that (a typo such as the wrong year).
+  if (age < -FUTURE_FAIL_DAYS) sanity = "fail";
+  else if (age < 0 && sanity === "pass") sanity = "warn";
   return { duplicate: dup ? "fail" : "pass", supplier, totals: totalsOk ? "pass" : "fail", bank, sanity };
 }
 
@@ -362,7 +367,8 @@ export function buildCases(): CaseDef[] {
   mkInvoice({ id: "totals-3-vat-wrong", category: "totals", sup: S("northfield"), nLines: 2, mutate: (t) => { t.vat = r2(t.vat + 2.5); t.gross = r2(t.net + t.vat); }, notes: "VAT total does not equal the sum of the line VAT: totals check must fail." });
 
   // ---------------------------------------------------------------- N: dates (2)
-  mkInvoice({ id: "date-1-future", category: "dates", sup: S("stonebridge"), date: "2026-12-20", dueDays: 30, notes: "Dated after the eval date: sanity check must fail." });
+  mkInvoice({ id: "date-1-future", category: "dates", sup: S("stonebridge"), date: "2026-12-20", dueDays: 30, notes: "Dated 19 days after the eval date: a warning that sends it to review, not a failure." });
+  mkInvoice({ id: "date-3-wrong-year", category: "dates", sup: S("calder"), date: "2027-11-18", dueDays: 30, notes: "Dated a year ahead, clearly the wrong year: sanity check must fail." });
   mkInvoice({ id: "date-2-old", category: "dates", sup: S("pennine"), date: "2025-09-30", dueDays: 30, notes: "Over twelve months old: sanity warning." });
 
   // ---------------------------------------------------------------- O: VAT oddities (2)

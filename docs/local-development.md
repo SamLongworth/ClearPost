@@ -54,3 +54,13 @@ The database tests are a build gate. They prove that one tenant cannot read or w
 ## Sign-up and passwords
 
 Self sign-up is switched off (`enable_signup = false`). Operators create users and memberships in the database. Passwords must be at least 12 characters. TOTP is enabled; admins are sent to enrol before they can reach the app.
+
+## If the local API hangs
+
+After `supabase db reset` (or any restart of the database containers) the local gateway can keep stale addresses, so sign-in and the REST API hang while storage still answers. Restart this project's gateway:
+
+```powershell
+docker restart supabase_kong_clearpost
+```
+
+It only restarts Clearpost's own container; other Supabase projects on the machine are untouched.

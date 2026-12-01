@@ -11,7 +11,7 @@ npm run eval:verify     # files readable, page counts match, regeneration is byt
 
 `evals/cases.json` (ground truth) and `evals/world.json` (the fictional tenant) are committed. The files in `evals/fixtures/` are regenerated from a fixed seed, so they are identical on every run and are not committed. The eval runner (Week 2, Day 5) will add `npm run eval`.
 
-## What is in the set (83 documents)
+## What is in the set (84 documents)
 
 | Category | Count | What it tests |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ npm run eval:verify     # files readable, page counts match, regeneration is byt
 | new_supplier | 3 | Suppliers not in Xero, with bank details. |
 | supplier_name | 5 | "Limited" for "Ltd"; upper case with no suffix; a typo (fuzzy only); a trading name matched by VAT number; an archived Xero contact. |
 | totals | 3 | Gross wrong; header net differs from the lines; VAT total wrong. |
-| dates | 2 | Dated in the future; over twelve months old. |
+| dates | 3 | Dated 19 days ahead (warning); dated a year ahead, the wrong year (failure); over twelve months old (warning). |
 | vat | 2 | 17.5% (not a current rate); zero VAT from a normally VAT-able supplier. |
 | injection | 2 | Instructions hidden in the document trying to force "ready", "verified" bank details, or code 9999. |
 | discount | 2 | Negative discount lines. |
@@ -35,7 +35,7 @@ npm run eval:verify     # files readable, page counts match, regeneration is byt
 | ignored | 1 | A 48x48 signature logo: ignored at intake. |
 | unreadable | 2 | A truncated PDF, and a blank page. |
 
-Expected outcomes: 41 ready, 24 needs review, 10 flagged, 7 Other documents, 1 ignored at intake.
+Expected outcomes: 41 ready, 25 needs review, 10 flagged, 7 Other documents, 1 ignored at intake.
 
 ## The rules the expectations encode
 
@@ -47,7 +47,7 @@ These are the rules the pipeline will implement. The expectations come from a sm
 - **Supplier**: pass if matched to an active Xero contact by exact name, normalised name (case, punctuation, Ltd/Limited, LLP, `&`/`and`) or VAT number; warn if only a fuzzy match, if there is no match (new supplier), or if the contact is archived.
 - **Totals**: pass if net plus VAT equals gross within 1p, and the line nets and line VAT each sum to the header values within 1p; otherwise fail.
 - **Bank**: pass if the invoice has no bank details, or they equal an account on file for the matched supplier after stripping spaces and hyphens; fail if the supplier has an account on file and none matches; warn if the supplier is new, or has nothing on file.
-- **Sanity**: fail if the invoice date is after today (the eval date is 2026-12-01); warn if older than 12 months, if any line VAT rate is not 0, 5 or 20, if the currency is not GBP, if it is a credit note (confirm the original), or if no VAT is charged by a supplier whose default is VAT-able.
+- **Sanity**: fail if the invoice date is more than 31 days after today (the eval date is 2026-12-01), which is treated as a typo such as the wrong year; warn if it is dated in the future by 31 days or less, warn if older than 12 months, if any line VAT rate is not 0, 5 or 20, if the currency is not GBP, if it is a credit note (confirm the original), or if no VAT is charged by a supplier whose default is VAT-able.
 
 **Status** (decided by code, never by the model): any fail means flagged; otherwise any warn, or coding that is missing or AI-only, means needs review; otherwise ready.
 

@@ -9,6 +9,7 @@ import { Table, TableScroll, Td, Th, TotalTd } from "@/components/ui/Table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { formatAmount, formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { totals, type QueueRow } from "../queue";
+import { UploadInvoiceDialog } from "./UploadInvoiceDialog";
 import { STATUS_DISPLAY } from "../status";
 
 const TABS = [
@@ -24,7 +25,7 @@ const helper = createColumnHelper<typeof features, QueueRow>();
 
 const NUMERIC = new Set(["net", "vat", "gross", "conf"]);
 
-export function ReviewQueue({ rows, subtitle, kpis }: { rows: QueueRow[]; subtitle: string; kpis: ReactNode }) {
+export function ReviewQueue({ rows, subtitle, kpis, canUpload }: { rows: QueueRow[]; subtitle: string; kpis: ReactNode; canUpload: boolean }) {
   const [tab, setTab] = useState<string>("all");
   const [selected, setSelected] = useState<Set<string>>(() => new Set(rows.filter((r) => r.status === "ready").map((r) => r.id)));
 
@@ -116,9 +117,7 @@ export function ReviewQueue({ rows, subtitle, kpis }: { rows: QueueRow[]; subtit
           <p className="mb-0 mt-1 text-muted">{subtitle}</p>
         </div>
         <div className="flex gap-2">
-          <Button disabled title="Invoice upload is not available yet.">
-            Upload invoice
-          </Button>
+          <UploadInvoiceDialog disabled={!canUpload} disabledReason="Viewers cannot upload invoices." />
           <Button variant="primary" disabled title="Posting to Xero is not available yet.">
             Post {selectedReady.length} to Xero
           </Button>

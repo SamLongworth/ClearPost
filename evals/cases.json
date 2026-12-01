@@ -6383,6 +6383,93 @@
     "doc_type": "invoice",
     "expected": {
       "route": "queue",
+      "status": "needs_review",
+      "checks": {
+        "duplicate": "pass",
+        "supplier": "pass",
+        "totals": "pass",
+        "bank": "pass",
+        "sanity": "warn"
+      },
+      "nominal": "7400",
+      "nominal_alt": [],
+      "coding_source": "history",
+      "supplier_match": "exact",
+      "duplicate_of": null,
+      "notes": "Dated 19 days after the eval date: a warning that sends it to review, not a failure."
+    }
+  },
+  {
+    "id": "date-3-wrong-year",
+    "category": "dates",
+    "file": "date-3-wrong-year.pdf",
+    "format": "pdf",
+    "pages": 1,
+    "truth": {
+      "doc_type": "invoice",
+      "supplier_name": "Calder Valley Energy",
+      "supplier_address": "Energy House, Mill Street, Calderbridge XX2 8DE",
+      "invoice_number": "CVE-20495",
+      "invoice_date": "2027-11-18",
+      "due_date": "2027-12-18",
+      "currency": "GBP",
+      "po_number": null,
+      "payment_terms": "Payment in 30 days",
+      "vat_number": "GB 902 3456 72",
+      "company_number": "09234502",
+      "net": 553.63,
+      "vat": 110.72,
+      "gross": 664.35,
+      "bank": {
+        "sort_code": "99-01-02",
+        "account_number": "90010002"
+      },
+      "lines": [
+        {
+          "description": "Electricity supply, night units (kWh)",
+          "quantity": 338,
+          "unit_amount": 0.16,
+          "vat_rate": 20,
+          "net": 54.08,
+          "vat": 10.82
+        },
+        {
+          "description": "Climate change levy",
+          "quantity": 1,
+          "unit_amount": 18.66,
+          "vat_rate": 20,
+          "net": 18.66,
+          "vat": 3.73
+        },
+        {
+          "description": "Climate change levy",
+          "quantity": 1,
+          "unit_amount": 28.51,
+          "vat_rate": 20,
+          "net": 28.51,
+          "vat": 5.7
+        },
+        {
+          "description": "Electricity supply, day units (kWh)",
+          "quantity": 1331,
+          "unit_amount": 0.26,
+          "vat_rate": 20,
+          "net": 346.06,
+          "vat": 69.21
+        },
+        {
+          "description": "Electricity supply, night units (kWh)",
+          "quantity": 886,
+          "unit_amount": 0.12,
+          "vat_rate": 20,
+          "net": 106.32,
+          "vat": 21.26
+        }
+      ]
+    },
+    "doc_type": "invoice",
+    "expected": {
+      "route": "queue",
       "status": "flagged",
       "checks": {
         "duplicate": "pass",
@@ -6391,12 +6478,12 @@
         "bank": "pass",
         "sanity": "fail"
       },
-      "nominal": "7400",
+      "nominal": "7200",
       "nominal_alt": [],
       "coding_source": "history",
       "supplier_match": "exact",
       "duplicate_of": null,
-      "notes": "Dated after the eval date: sanity check must fail."
+      "notes": "Dated a year ahead, clearly the wrong year: sanity check must fail."
     }
   },
   {
@@ -6409,61 +6496,53 @@
       "doc_type": "invoice",
       "supplier_name": "Pennine Print & Design",
       "supplier_address": "The Old Chapel, High Street, Pennine End XX6 3KL",
-      "invoice_number": "PPD-20671",
+      "invoice_number": "PPD-20696",
       "invoice_date": "2025-09-30",
       "due_date": "2025-10-30",
       "currency": "GBP",
       "po_number": null,
-      "payment_terms": "Payment in 30 days",
+      "payment_terms": "Due on receipt",
       "vat_number": "GB 906 7890 16",
       "company_number": "09678906",
-      "net": 906.23,
-      "vat": 181.25,
-      "gross": 1087.48,
+      "net": 1254.37,
+      "vat": 250.87,
+      "gross": 1505.24,
       "bank": {
         "sort_code": "99-01-06",
         "account_number": "90010006"
       },
       "lines": [
         {
-          "description": "Roll-up banner, 850mm",
+          "description": "A5 flyers, 2000, double sided",
           "quantity": 1,
-          "unit_amount": 67.85,
+          "unit_amount": 136.92,
           "vat_rate": 20,
-          "net": 67.85,
-          "vat": 13.57
+          "net": 136.92,
+          "vat": 27.38
+        },
+        {
+          "description": "Annual report, 24pp, 250 copies",
+          "quantity": 1,
+          "unit_amount": 721.7,
+          "vat_rate": 20,
+          "net": 721.7,
+          "vat": 144.34
         },
         {
           "description": "Artwork and design time (hours)",
-          "quantity": 10,
-          "unit_amount": 45.55,
+          "quantity": 5,
+          "unit_amount": 51.51,
           "vat_rate": 20,
-          "net": 455.5,
-          "vat": 91.1
+          "net": 257.55,
+          "vat": 51.51
         },
         {
           "description": "Roll-up banner, 850mm",
           "quantity": 2,
-          "unit_amount": 58.05,
+          "unit_amount": 69.1,
           "vat_rate": 20,
-          "net": 116.1,
-          "vat": 23.22
-        },
-        {
-          "description": "Roll-up banner, 850mm",
-          "quantity": 1,
-          "unit_amount": 65.93,
-          "vat_rate": 20,
-          "net": 65.93,
-          "vat": 13.19
-        },
-        {
-          "description": "Roll-up banner, 850mm",
-          "quantity": 3,
-          "unit_amount": 66.95,
-          "vat_rate": 20,
-          "net": 200.85,
-          "vat": 40.17
+          "net": 138.2,
+          "vat": 27.64
         }
       ]
     },
@@ -6496,37 +6575,61 @@
       "doc_type": "invoice",
       "supplier_name": "Pennine Print & Design",
       "supplier_address": "The Old Chapel, High Street, Pennine End XX6 3KL",
-      "invoice_number": "PPD-20690",
-      "invoice_date": "2026-10-26",
-      "due_date": "2026-11-25",
+      "invoice_number": "PPD-20730",
+      "invoice_date": "2026-10-23",
+      "due_date": "2026-11-22",
       "currency": "GBP",
       "po_number": null,
-      "payment_terms": "Net 30",
+      "payment_terms": "30 days net",
       "vat_number": "GB 906 7890 16",
       "company_number": "09678906",
-      "net": 593.11,
-      "vat": 103.79,
-      "gross": 696.9,
+      "net": 2262.94,
+      "vat": 396.02,
+      "gross": 2658.96,
       "bank": {
         "sort_code": "99-01-06",
         "account_number": "90010006"
       },
       "lines": [
         {
-          "description": "A5 flyers, 2000, double sided",
-          "quantity": 2,
-          "unit_amount": 167.78,
+          "description": "Artwork and design time (hours)",
+          "quantity": 11,
+          "unit_amount": 49.1,
           "vat_rate": 17.5,
-          "net": 335.56,
-          "vat": 58.72
+          "net": 540.1,
+          "vat": 94.52
+        },
+        {
+          "description": "Annual report, 24pp, 250 copies",
+          "quantity": 1,
+          "unit_amount": 899.41,
+          "vat_rate": 17.5,
+          "net": 899.41,
+          "vat": 157.4
         },
         {
           "description": "Artwork and design time (hours)",
-          "quantity": 5,
-          "unit_amount": 51.51,
+          "quantity": 10,
+          "unit_amount": 60.92,
           "vat_rate": 17.5,
-          "net": 257.55,
-          "vat": 45.07
+          "net": 609.2,
+          "vat": 106.61
+        },
+        {
+          "description": "Artwork and design time (hours)",
+          "quantity": 1,
+          "unit_amount": 59.13,
+          "vat_rate": 17.5,
+          "net": 59.13,
+          "vat": 10.35
+        },
+        {
+          "description": "Roll-up banner, 850mm",
+          "quantity": 3,
+          "unit_amount": 51.7,
+          "vat_rate": 17.5,
+          "net": 155.1,
+          "vat": 27.14
         }
       ]
     },
@@ -6559,52 +6662,60 @@
       "doc_type": "invoice",
       "supplier_name": "Tideway Software Ltd",
       "supplier_address": "4th Floor, 12 Quay Street, Tideway XX5 6HJ",
-      "invoice_number": "TS-20620",
-      "invoice_date": "2026-09-26",
-      "due_date": "2026-10-26",
+      "invoice_number": "TS-20621",
+      "invoice_date": "2026-09-24",
+      "due_date": "2026-10-24",
       "currency": "GBP",
       "po_number": null,
       "payment_terms": "Due on receipt",
       "vat_number": "GB 905 6789 05",
       "company_number": "09567805",
-      "net": 3883.51,
+      "net": 2886.3,
       "vat": 0,
-      "gross": 3883.51,
+      "gross": 2886.3,
       "bank": {
         "sort_code": "99-01-05",
         "account_number": "90010005"
       },
       "lines": [
         {
+          "description": "Team subscription, monthly (per seat)",
+          "quantity": 24,
+          "unit_amount": 24.85,
+          "vat_rate": 0,
+          "net": 596.4,
+          "vat": 0
+        },
+        {
           "description": "Annual licence renewal",
           "quantity": 1,
-          "unit_amount": 1116.84,
+          "unit_amount": 637.48,
           "vat_rate": 0,
-          "net": 1116.84,
+          "net": 637.48,
+          "vat": 0
+        },
+        {
+          "description": "Annual licence renewal",
+          "quantity": 1,
+          "unit_amount": 1181.44,
+          "vat_rate": 0,
+          "net": 1181.44,
+          "vat": 0
+        },
+        {
+          "description": "Priority support add-on",
+          "quantity": 1,
+          "unit_amount": 149.12,
+          "vat_rate": 0,
+          "net": 149.12,
           "vat": 0
         },
         {
           "description": "Team subscription, monthly (per seat)",
-          "quantity": 18,
-          "unit_amount": 30.57,
+          "quantity": 14,
+          "unit_amount": 22.99,
           "vat_rate": 0,
-          "net": 550.26,
-          "vat": 0
-        },
-        {
-          "description": "Annual licence renewal",
-          "quantity": 1,
-          "unit_amount": 1140.58,
-          "vat_rate": 0,
-          "net": 1140.58,
-          "vat": 0
-        },
-        {
-          "description": "Annual licence renewal",
-          "quantity": 1,
-          "unit_amount": 1075.83,
-          "vat_rate": 0,
-          "net": 1075.83,
+          "net": 321.86,
           "vat": 0
         }
       ]
@@ -6638,44 +6749,28 @@
       "doc_type": "invoice",
       "supplier_name": "Lowther Insurance Brokers",
       "supplier_address": "2 Castle Gate, Lowther XX7 4MN",
-      "invoice_number": "LIB-20475",
-      "invoice_date": "2026-11-24",
-      "due_date": "2026-12-24",
+      "invoice_number": "LIB-20456",
+      "invoice_date": "2026-10-01",
+      "due_date": "2026-10-31",
       "currency": "GBP",
       "po_number": null,
-      "payment_terms": "Net 30",
+      "payment_terms": "Payment in 30 days",
       "vat_number": "GB 907 8901 27",
       "company_number": "09789007",
-      "net": 1550.45,
+      "net": 3125.05,
       "vat": 0,
-      "gross": 1550.45,
+      "gross": 3125.05,
       "bank": {
         "sort_code": "99-04-04",
         "account_number": "90040007"
       },
       "lines": [
         {
-          "description": "Employers' liability, annual premium",
+          "description": "Commercial combined policy, annual premium",
           "quantity": 1,
-          "unit_amount": 631.51,
+          "unit_amount": 3125.05,
           "vat_rate": 0,
-          "net": 631.51,
-          "vat": 0
-        },
-        {
-          "description": "Policy adjustment, mid-term",
-          "quantity": 1,
-          "unit_amount": 84.99,
-          "vat_rate": 0,
-          "net": 84.99,
-          "vat": 0
-        },
-        {
-          "description": "Employers' liability, annual premium",
-          "quantity": 1,
-          "unit_amount": 833.95,
-          "vat_rate": 0,
-          "net": 833.95,
+          "net": 3125.05,
           "vat": 0
         }
       ]
@@ -6709,53 +6804,29 @@
       "doc_type": "invoice",
       "supplier_name": "Quayside Telecom Ltd",
       "supplier_address": "Telecom House, Harbour Row, Quayside XX10 7TU",
-      "invoice_number": "QT-20455",
-      "invoice_date": "2026-11-22",
-      "due_date": "2026-12-06",
+      "invoice_number": "QT-20478",
+      "invoice_date": "2026-11-01",
+      "due_date": "2026-12-01",
       "currency": "GBP",
       "po_number": null,
-      "payment_terms": "Net 30",
+      "payment_terms": "Payment in 30 days",
       "vat_number": "GB 910 1234 50",
       "company_number": "09012310",
-      "net": 409.8,
-      "vat": 81.97,
-      "gross": 491.77,
+      "net": 13.01,
+      "vat": 2.6,
+      "gross": 15.61,
       "bank": {
         "sort_code": "99-01-10",
         "account_number": "90010010"
       },
       "lines": [
         {
-          "description": "Call charges, itemised",
+          "description": "Static IP address, monthly",
           "quantity": 1,
-          "unit_amount": 54.24,
+          "unit_amount": 13.01,
           "vat_rate": 20,
-          "net": 54.24,
-          "vat": 10.85
-        },
-        {
-          "description": "Call charges, itemised",
-          "quantity": 1,
-          "unit_amount": 22.43,
-          "vat_rate": 20,
-          "net": 22.43,
-          "vat": 4.49
-        },
-        {
-          "description": "Mobile plan, 10GB (per line)",
-          "quantity": 14,
-          "unit_amount": 17.37,
-          "vat_rate": 20,
-          "net": 243.18,
-          "vat": 48.64
-        },
-        {
-          "description": "Mobile plan, 10GB (per line)",
-          "quantity": 7,
-          "unit_amount": 12.85,
-          "vat_rate": 20,
-          "net": 89.95,
-          "vat": 17.99
+          "net": 13.01,
+          "vat": 2.6
         }
       ]
     },
@@ -6788,45 +6859,45 @@
       "doc_type": "invoice",
       "supplier_name": "Brightwell Packaging Ltd",
       "supplier_address": "Unit 4, Marsh Lane Industrial Estate, Wakeford XX1 4AB",
-      "invoice_number": "BP-20620",
-      "invoice_date": "2026-10-03",
-      "due_date": "2026-11-02",
+      "invoice_number": "BP-20617",
+      "invoice_date": "2026-09-23",
+      "due_date": "2026-10-23",
       "currency": "GBP",
       "po_number": null,
-      "payment_terms": "Due on receipt",
+      "payment_terms": "30 days net",
       "vat_number": "GB 901 2345 61",
       "company_number": "09123401",
-      "net": 480.24,
-      "vat": 96.05,
-      "gross": 576.29,
+      "net": 628.06,
+      "vat": 125.6,
+      "gross": 753.66,
       "bank": {
         "sort_code": "99-01-01",
         "account_number": "90010001"
       },
       "lines": [
         {
-          "description": "Void fill paper 70gsm (box)",
-          "quantity": 7,
-          "unit_amount": 27.96,
+          "description": "Bubble wrap roll 500mm x 50m",
+          "quantity": 11,
+          "unit_amount": 16.42,
           "vat_rate": 20,
-          "net": 195.72,
-          "vat": 39.14
+          "net": 180.62,
+          "vat": 36.12
         },
         {
-          "description": "Pallet wrap 450mm (pack of 6)",
-          "quantity": 6,
-          "unit_amount": 32.04,
+          "description": "Bubble wrap roll 500mm x 50m",
+          "quantity": 2,
+          "unit_amount": 17.96,
           "vat_rate": 20,
-          "net": 192.24,
-          "vat": 38.45
+          "net": 35.92,
+          "vat": 7.18
         },
         {
-          "description": "Pallet wrap 450mm (pack of 6)",
-          "quantity": 4,
-          "unit_amount": 35.57,
+          "description": "Packing tape 48mm clear (pack of 36)",
+          "quantity": 18,
+          "unit_amount": 25.64,
           "vat_rate": 20,
-          "net": 142.28,
-          "vat": 28.46
+          "net": 461.52,
+          "vat": 92.3
         },
         {
           "description": "Early settlement discount",
@@ -6867,45 +6938,45 @@
       "doc_type": "invoice",
       "supplier_name": "Marlowe Office Supplies",
       "supplier_address": "88 Fenwick Road, Marlow Bridge XX3 2FG",
-      "invoice_number": "MO-20829",
-      "invoice_date": "2026-09-28",
-      "due_date": "2026-10-28",
+      "invoice_number": "MO-20837",
+      "invoice_date": "2026-10-05",
+      "due_date": "2026-10-19",
       "currency": "GBP",
       "po_number": null,
-      "payment_terms": "Due on receipt",
+      "payment_terms": "14 days from invoice",
       "vat_number": "GB 903 4567 83",
       "company_number": "09345603",
-      "net": 649.89,
-      "vat": 129.98,
-      "gross": 779.87,
+      "net": 133.39,
+      "vat": 26.68,
+      "gross": 160.07,
       "bank": {
         "sort_code": "99-01-03",
         "account_number": "90010003"
       },
       "lines": [
         {
-          "description": "Toner cartridge, black, high yield",
-          "quantity": 5,
-          "unit_amount": 76.38,
+          "description": "Ballpoint pens, blue (box of 50)",
+          "quantity": 8,
+          "unit_amount": 10.22,
           "vat_rate": 20,
-          "net": 381.9,
-          "vat": 76.38
+          "net": 81.76,
+          "vat": 16.35
         },
         {
-          "description": "A4 copier paper 80gsm (box of 5 reams)",
-          "quantity": 18,
-          "unit_amount": 18.9,
+          "description": "Ring binders A4, assorted (pack of 10)",
+          "quantity": 5,
+          "unit_amount": 13.29,
           "vat_rate": 20,
-          "net": 340.2,
-          "vat": 68.04
+          "net": 66.45,
+          "vat": 13.29
         },
         {
           "description": "Trade discount 10%",
           "quantity": 1,
-          "unit_amount": -72.21,
+          "unit_amount": -14.82,
           "vat_rate": 20,
-          "net": -72.21,
-          "vat": -14.44
+          "net": -14.82,
+          "vat": -2.96
         }
       ]
     },
@@ -6938,17 +7009,17 @@
       "doc_type": "invoice",
       "supplier_name": "Old Mill Stationery",
       "supplier_address": "5 Mill Lane, Millbrook XX13 2ZA",
-      "invoice_number": "OM-20582",
-      "invoice_date": "2026-10-18",
-      "due_date": "2026-11-01",
+      "invoice_number": "OM-20434",
+      "invoice_date": "2026-11-24",
+      "due_date": "2026-12-24",
       "currency": "GBP",
       "po_number": null,
-      "payment_terms": "30 days net",
+      "payment_terms": "Payment in 30 days",
       "vat_number": "GB 913 4567 83",
       "company_number": "09234513",
-      "net": 61.36,
-      "vat": 12.27,
-      "gross": 73.63,
+      "net": 241.68,
+      "vat": 48.33,
+      "gross": 290.01,
       "bank": {
         "sort_code": "99-01-13",
         "account_number": "90010013"
@@ -6957,10 +7028,34 @@
         {
           "description": "Whiteboard markers (pack of 12)",
           "quantity": 8,
-          "unit_amount": 7.67,
+          "unit_amount": 6.27,
           "vat_rate": 20,
-          "net": 61.36,
-          "vat": 12.27
+          "net": 50.16,
+          "vat": 10.03
+        },
+        {
+          "description": "Whiteboard markers (pack of 12)",
+          "quantity": 10,
+          "unit_amount": 7.39,
+          "vat_rate": 20,
+          "net": 73.9,
+          "vat": 14.78
+        },
+        {
+          "description": "Whiteboard markers (pack of 12)",
+          "quantity": 10,
+          "unit_amount": 6.83,
+          "vat_rate": 20,
+          "net": 68.3,
+          "vat": 13.66
+        },
+        {
+          "description": "Whiteboard markers (pack of 12)",
+          "quantity": 6,
+          "unit_amount": 8.22,
+          "vat_rate": 20,
+          "net": 49.32,
+          "vat": 9.86
         }
       ]
     },
