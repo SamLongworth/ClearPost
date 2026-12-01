@@ -38,7 +38,7 @@ select ok(not has_table_privilege('service_role', 'public.invoice_events', 'trun
 select ok(has_table_privilege('service_role', 'public.invoice_events', 'insert'), 'service_role can insert system events');
 
 -- Approver
-select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-4000-8000-0000000000a2","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-4000-8000-0000000000a2","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 select is((select count(*) from public.invoice_events), 1::bigint, 'member can read their tenant events');
@@ -75,7 +75,7 @@ select throws_ok(
 
 -- Viewer
 reset role;
-select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-4000-8000-0000000000a3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-4000-8000-0000000000a3","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select throws_ok(
   $$select public.log_event('cccccccc-0000-4000-8000-000000000001', null, 'x', '{}')$$,
@@ -83,7 +83,7 @@ select throws_ok(
 
 -- Other tenant's user
 reset role;
-select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-4000-8000-0000000000b1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select is((select count(*) from public.invoice_events where tenant_id = 'cccccccc-0000-4000-8000-000000000001'), 0::bigint, 'another tenant cannot read these events');
 select throws_ok(

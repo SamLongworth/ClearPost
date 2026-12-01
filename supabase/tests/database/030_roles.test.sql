@@ -30,7 +30,7 @@ insert into public.invoices (id, tenant_id, source) values
   ('bbbbbbbb-0000-4000-8000-0000000000f1', 'bbbbbbbb-0000-4000-8000-000000000001', 'upload');
 
 -- Viewer
-select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-0000000000a3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-0000000000a3","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 select is((select count(*) from public.invoices), 1::bigint, 'viewer can read invoices');
@@ -50,7 +50,7 @@ select throws_ok(
 
 -- Approver
 reset role;
-select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-0000000000a2","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-0000000000a2","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 select lives_ok(
@@ -75,7 +75,7 @@ select is(
 
 -- Admin
 reset role;
-select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 select is((select count(*) from public.memberships), 3::bigint, 'admin sees all memberships of the tenant');

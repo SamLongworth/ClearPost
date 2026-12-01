@@ -10,11 +10,11 @@ insert into public.memberships (user_id, tenant_id, role) values
   ('dddddddd-0000-4000-8000-0000000000a1', 'dddddddd-0000-4000-8000-000000000001', 'admin');
 insert into public.connections (id, tenant_id, provider) values
   ('dddddddd-0000-4000-8000-0000000000c1', 'dddddddd-0000-4000-8000-000000000001', 'xero');
-insert into public.connection_secrets (connection_id, tenant_id, encrypted_tokens) values
-  ('dddddddd-0000-4000-8000-0000000000c1', 'dddddddd-0000-4000-8000-000000000001', 'ciphertext-placeholder');
+insert into public.connection_secrets (connection_id, tenant_id, encrypted_tokens, key_version) values
+  ('dddddddd-0000-4000-8000-0000000000c1', 'dddddddd-0000-4000-8000-000000000001', 'ciphertext-placeholder', 1);
 
 -- Even the tenant's own admin cannot touch the secrets table.
-select set_config('request.jwt.claims', '{"sub":"dddddddd-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"dddddddd-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 select throws_ok($$select * from public.connection_secrets$$, '42501', null, 'authenticated cannot select connection_secrets');
