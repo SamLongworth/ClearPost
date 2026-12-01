@@ -18,7 +18,8 @@
     "eval:verify": "node evals/generator/verify.ts",
     "eval:fixture": "node evals/run.ts --subset all",
     "eval:live": "node --env-file=.env.local evals/run.ts --live",
-    "eval:preflight": "node --env-file=.env.local evals/run.ts --preflight"
+    "eval:preflight": "node --env-file=.env.local evals/run.ts --preflight",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
@@ -35,6 +36,7 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",

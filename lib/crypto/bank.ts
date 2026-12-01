@@ -1,3 +1,4 @@
+import { AiConfigError } from "../ai/errors.ts";
 import { createHmac } from "node:crypto";
 
 /*
@@ -39,6 +40,7 @@ export function hashBank(key: string, hmacKey: Buffer): string {
 export function bankHashKeyFromEnv(env: Record<string, string | undefined> = process.env): Buffer {
   const raw = env.BANK_HASH_KEY?.trim();
   const key = raw ? Buffer.from(raw, "base64") : null;
-  if (!key || key.length !== 32) throw new Error("BANK_HASH_KEY is missing or is not 32 bytes of base64.");
+  // A configuration error: the job waits for it to be fixed (without using up attempts) and its message names the variable.
+  if (!key || key.length !== 32) throw new AiConfigError("BANK_HASH_KEY is missing or is not 32 bytes of base64. Generate one with: node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\"");
   return key;
 }
