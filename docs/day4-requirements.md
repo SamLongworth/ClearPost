@@ -9,7 +9,7 @@ exist yet. Day 4 is not done until each one is implemented and has a test.
 
 | Requirement | Where | Tests |
 | --- | --- | --- |
-| H4: printed but unstored bank details | `bankCheck` in `lib/checks/engine.ts`. Warn if printed but not stored, or `bad_bank`/`bank_in_text`. Warn if none printed (decision for item 3: absence is a warning, never a pass). Fail if a supplier's accounts on file don't match. | `tests/unit/checks.test.ts` ("H4"), `tests/integration/checks.int.test.ts` |
+| H4: printed but unstored bank details | `bankCheck` in `lib/checks/engine.ts`. Warn if printed but not stored, or `bad_bank`/`bank_in_text`. If none are printed: not applicable, or a warning when the same supplier printed bank details on an earlier invoice (decided by the founder on 2026-12-01 for item 3; absence is never a pass). Fail if a supplier's accounts on file don't match. | `tests/unit/checks.test.ts` ("H4"), `tests/integration/checks.int.test.ts` |
 | M3: model fields never drive status | `decideStatus` has no model-confidence input. A statement or other document is never ready and still runs every check. AI coding is never ready. `sign` fails sanity. | `tests/unit/checks.test.ts` ("M3"), integration "M3" |
 | M4: injection into the coding prompt | `lib/ai/coding.ts`: fixed instructions, untrusted data as delimited JSON (redacted, cleaned, length-limited), an enum of the tenant's own codes, and a code check of the reply. | `tests/unit/checks.test.ts` ("M4"), integration "M4" |
 | Currency can be empty | Sanity warns "No currency is shown". | unit "sanity" |

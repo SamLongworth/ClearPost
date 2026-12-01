@@ -122,10 +122,10 @@ export async function runCheck(service: SupabaseClient, invoiceId: string, jobTe
       service.from("invoice_lines").select("id, description, net, vat_rate, vat").eq("invoice_id", inv.id).eq("tenant_id", tenantId).order("line_no"), "invoice lines"),
     service.from("tenant_settings").select("auto_ready_confidence").eq("tenant_id", tenantId).maybeSingle(),
     service.from("invoice_bank_details").select("bank_hash, hash_key_version").eq("invoice_id", inv.id).eq("tenant_id", tenantId).maybeSingle(),
-    must<{ supplier_id: string; bank_hash: string; hash_key_version: number }[]>(
-      service.from("supplier_bank_accounts").select("supplier_id, bank_hash, hash_key_version").eq("tenant_id", tenantId).neq("status", "superseded").limit(50_000), "supplier bank accounts"),
-    must<{ id: string; supplier_id: string | null; supplier_name_raw: string | null; invoice_number: string | null; gross: number | string | null; invoice_date: string | null; doc_type: string | null }[]>(
-      service.from("invoices").select("id, supplier_id, supplier_name_raw, invoice_number, gross, invoice_date, doc_type").eq("tenant_id", tenantId).neq("id", inv.id).neq("status", "rejected").lt("created_at", inv.created_at).order("created_at", { ascending: false }).limit(2_000), "earlier invoices"),
+    must<{ supplier_id: string; bank_hash: string; hash_key_version: number; source: string }[]>(
+      service.from("supplier_bank_accounts").select("supplier_id, bank_hash, hash_key_version, source").eq("tenant_id", tenantId).neq("status", "superseded").limit(50_000), "supplier bank accounts"),
+    must<{ id: string; supplier_id: string | null; supplier_name_raw: string | null; invoice_number: string | null; gross: number | string | null; invoice_date: string | null; doc_type: string | null; bank_printed: unknown }[]>(
+      service.from("invoices").select("id, supplier_id, supplier_name_raw, invoice_number, gross, invoice_date, doc_type, bank_printed:extraction->bank_printed").eq("tenant_id", tenantId).neq("id", inv.id).neq("status", "rejected").lt("created_at", inv.created_at).order("created_at", { ascending: false }).limit(2_000), "earlier invoices"),
   ]);
   if (settings.error) throw new PersistenceError("tenant settings", settings.error.code, "load");
   if (invoiceBank.error) throw new PersistenceError("the bank details", invoiceBank.error.code, "load");
@@ -144,7 +144,9 @@ export async function runCheck(service: SupabaseClient, invoiceId: string, jobTe
     gross: num(e.gross),
     invoiceDate: e.invoice_date,
     docType: e.doc_type ?? "invoice",
+    bankPrinted: e.bank_printed === true,
   }));
+  const printedBank = new Set(supplierBanks.filter((b) => b.source === "invoice").map((b) => b.supplier_id));
 
   const facts: TenantFacts = {
     today: now.toISOString().slice(0, 10),
@@ -156,6 +158,7 @@ export async function runCheck(service: SupabaseClient, invoiceId: string, jobTe
     historyFor: (id) => historyRows.get(id) ?? [],
     bankOnFileFor: (id) => banks.get(id) ?? [],
     earlier,
+    supplierPrintedBank: (id) => printedBank.has(id),
   };
 
   const s = inv.extraction;

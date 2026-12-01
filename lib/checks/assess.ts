@@ -42,6 +42,8 @@ export type TenantFacts = {
   bankOnFileFor: (supplierId: string) => string[];
   /** Earlier invoices of this tenant (not this one, not rejected). */
   earlier: LedgerInvoice[];
+  /** The supplier has an account on file that came from one of its invoices (it printed bank details before). */
+  supplierPrintedBank?: (supplierId: string) => boolean;
 };
 
 export type Assessment = {
@@ -118,6 +120,7 @@ export async function assessInvoice(
       invoiceHash: options.invoiceHash,
       readProblem: inv.finalProblems.includes("bad_bank") || inv.finalProblems.includes("bank_in_text"),
       onFile: match.supplier ? t.bankOnFileFor(match.supplier.id) : null,
+      printedBefore: t.earlier.some((e) => e.supplierKey === supplierKey && e.bankPrinted === true) || (match.supplier ? (t.supplierPrintedBank?.(match.supplier.id) ?? false) : false),
     },
   });
   const decision = decideStatus(checks, inv.docType, coding, t.readyThreshold);

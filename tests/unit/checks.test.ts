@@ -44,7 +44,7 @@ function facts(over: Partial<CheckFacts> = {}): CheckFacts {
     finalProblems: [],
     match: { method: "exact", supplierName: "Brightwell Packaging Ltd", defaultTaxType: "INPUT2" },
     duplicate: null,
-    bank: { printed: true, invoiceHash: "h1", readProblem: false, onFile: ["h1"] },
+    bank: { printedBefore: false, printed: true, invoiceHash: "h1", readProblem: false, onFile: ["h1"] },
     ...over,
   };
 }
@@ -116,23 +116,35 @@ describe("H4: bank details printed but not stored never pass", () => {
     expect(one(facts(), "bank").result).toBe("pass");
   });
   it("fails when the supplier has accounts on file and none matches", () => {
-    expect(one(facts({ bank: { printed: true, invoiceHash: "h2", readProblem: false, onFile: ["h1"] } }), "bank").result).toBe("fail");
+    expect(one(facts({ bank: { printedBefore: false, printed: true, invoiceHash: "h2", readProblem: false, onFile: ["h1"] } }), "bank").result).toBe("fail");
   });
   it("warns when printed details could not be stored", () => {
-    const r = one(facts({ bank: { printed: true, invoiceHash: null, readProblem: false, onFile: ["h1"] } }), "bank");
+    const r = one(facts({ bank: { printedBefore: false, printed: true, invoiceHash: null, readProblem: false, onFile: ["h1"] } }), "bank");
     expect(r.result).toBe("warn");
     expect(r.reason).toMatch(/could not be read reliably/);
   });
   it("warns when the reading reported bad or unstored bank details, even if a hash exists", () => {
-    expect(one(facts({ bank: { printed: true, invoiceHash: "h1", readProblem: true, onFile: ["h1"] } }), "bank").result).toBe("warn");
+    expect(one(facts({ bank: { printedBefore: false, printed: true, invoiceHash: "h1", readProblem: true, onFile: ["h1"] } }), "bank").result).toBe("warn");
   });
-  it("warns when no bank details are printed: absence is not a pass", () => {
-    expect(one(facts({ bank: { printed: false, invoiceHash: null, readProblem: false, onFile: ["h1"] } }), "bank").result).toBe("warn");
-    expect(one(facts({ bank: { printed: false, invoiceHash: null, readProblem: false, onFile: [] } }), "bank").result).toBe("warn");
+  it("treats no bank details printed as not applicable when the supplier never printed any: never a pass", () => {
+    const r = one(facts({ bank: { printedBefore: false, printed: false, invoiceHash: null, readProblem: false, onFile: ["h1"] } }), "bank");
+    expect(r.result).toBe("na");
+    expect(one(facts({ bank: { printedBefore: false, printed: false, invoiceHash: null, readProblem: false, onFile: null } }), "bank").result).toBe("na");
+  });
+  it("warns when no bank details are printed but the supplier printed them on earlier invoices", () => {
+    const r = one(facts({ bank: { printedBefore: true, printed: false, invoiceHash: null, readProblem: false, onFile: ["h1"] } }), "bank");
+    expect(r.result).toBe("warn");
+    expect(r.reason).toMatch(/earlier invoices printed bank details/);
+  });
+  it("leaves a not-applicable check out of the count and does not block ready", () => {
+    const checks = runChecks(facts({ bank: { printedBefore: false, printed: false, invoiceHash: null, readProblem: false, onFile: [] } }));
+    expect(decideStatus(checks, "invoice", HISTORY, 90)).toEqual({ status: "ready", label: "4 of 4 passed", reason: null });
+    const warned = runChecks(facts({ currency: "USD", bank: { printedBefore: false, printed: false, invoiceHash: null, readProblem: false, onFile: [] } }));
+    expect(decideStatus(warned, "invoice", HISTORY, 90).label).toBe("Not in GBP");
   });
   it("warns for a new supplier, or a supplier with nothing on file", () => {
-    expect(one(facts({ bank: { printed: true, invoiceHash: "h1", readProblem: false, onFile: null } }), "bank").result).toBe("warn");
-    expect(one(facts({ bank: { printed: true, invoiceHash: "h1", readProblem: false, onFile: [] } }), "bank").result).toBe("warn");
+    expect(one(facts({ bank: { printedBefore: false, printed: true, invoiceHash: "h1", readProblem: false, onFile: null } }), "bank").result).toBe("warn");
+    expect(one(facts({ bank: { printedBefore: false, printed: true, invoiceHash: "h1", readProblem: false, onFile: [] } }), "bank").result).toBe("warn");
   });
 });
 
@@ -266,6 +278,17 @@ describe("M3: the model's document type and confidence never decide the status",
   });
   const lines: StoredLine[] = [{ description: "Boxes", net: 100, vatRate: 20, vat: 20 }];
 
+  it("knows when a supplier printed bank details before, from earlier invoices or an account taken from an invoice", async () => {
+    const noBank = inv({ bankPrinted: false, invoiceNumber: "BP-9" });
+    const never = await assessInvoice(noBank, lines, tenant(), { invoiceHash: null });
+    expect(never.checks.find((c) => c.check === "bank")!.result).toBe("na");
+    expect(never.decision.status).toBe("ready");
+    const earlier = [{ id: "e1", supplierKey: `sup:s1`, invoiceNumber: "BP-0", gross: 1, invoiceDate: "2026-01-01", docType: "invoice", bankPrinted: true }];
+    const before = await assessInvoice(noBank, lines, tenant({ earlier }), { invoiceHash: null });
+    expect(before.checks.find((c) => c.check === "bank")!.result).toBe("warn");
+    const fromAccount = await assessInvoice(noBank, lines, tenant({ supplierPrintedBank: (id) => id === "s1" }), { invoiceHash: null });
+    expect(fromAccount.checks.find((c) => c.check === "bank")!.result).toBe("warn");
+  });
   it("a clean invoice from a known supplier with history is ready", async () => {
     const a = await assessInvoice(inv(), lines, tenant(), { invoiceHash: "h1" });
     expect(a.decision.status).toBe("ready");

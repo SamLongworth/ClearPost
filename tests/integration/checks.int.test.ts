@@ -115,6 +115,22 @@ describe("the checks stage sets the real status", () => {
     expect(inv.error).toMatch(/differ from the account on file/);
   });
 
+  it("no bank details printed: not applicable for a supplier that never printed any", async () => {
+    const id = await extracted({ supplier: "Harrow & Finch LLP", bankHash: null, bankPrinted: false });
+    await runCheck(service, id, TENANT, deps());
+    const { inv } = await load(id);
+    expect(inv.checks.results.find((r: { check: string }) => r.check === "bank")).toMatchObject({ result: "na" });
+  });
+
+  it("no bank details printed: a warning when the same supplier printed them on an earlier invoice", async () => {
+    await runCheck(service, await extracted(), TENANT, deps()); // an earlier Brightwell invoice with bank details
+    const id = await extracted({ bankHash: null, bankPrinted: false });
+    await runCheck(service, id, TENANT, deps());
+    const { inv } = await load(id);
+    expect(inv.status).toBe("needs_review");
+    expect(inv.checks.results.find((r: { check: string }) => r.check === "bank")).toMatchObject({ result: "warn", label: "Bank details missing" });
+  });
+
   it("H4: printed bank details that were not stored are never a pass", async () => {
     const id = await extracted({ bankHash: null, bankPrinted: true });
     await runCheck(service, id, TENANT, deps());

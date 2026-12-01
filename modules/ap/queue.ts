@@ -26,7 +26,7 @@ export type Kpis = {
   postedWithoutEdits: number | null;
 };
 
-/** Reads the checks jsonb written by the checks engine: { results: [{check, result}], label }. */
+/** Reads the checks jsonb written by the checks engine: { results: [{check, result}], label }. Checks that do not apply (na) are left out. */
 export function parseChecks(raw: unknown): { results: CheckResult[]; label: string | null } {
   const obj = (raw ?? {}) as { results?: unknown; label?: unknown };
   const results = Array.isArray(obj.results)

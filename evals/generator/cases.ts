@@ -58,7 +58,7 @@ export function normaliseBank(b: Bank): string {
 
 // ------------------------------------------------------------------ oracle
 
-type LedgerEntry = { id: string; supKey: string; number: string; gross: number; date: string };
+type LedgerEntry = { id: string; supKey: string; number: string; gross: number; date: string; bank: boolean };
 
 function sumLines(lines: Line[]) {
   const net = r2(lines.reduce((t, l) => t + l.net, 0));
@@ -73,14 +73,14 @@ export function expectStatus(checks: Checks, codingSource: CodingSource | null):
   return "ready";
 }
 
-function oracle(t: Truth, world: SupplierDef | null, match: MatchMethod, dup: string | null): Checks {
+function oracle(t: Truth, world: SupplierDef | null, match: MatchMethod, dup: string | null, bankPrintedBefore: boolean): Checks {
   const supplier: Result = match === "exact" || match === "normalised" || match === "vat_number" ? "pass" : "warn";
   const totalsOk =
     Math.abs(t.net + t.vat - t.gross) <= 0.011 &&
     Math.abs(sumLines(t.lines).net - t.net) <= 0.011 &&
     Math.abs(sumLines(t.lines).vat - t.vat) <= 0.011;
-  // No bank details printed is a warning, never a pass: there is nothing to compare (docs/day4-requirements.md, H4).
-  let bank: Result = "warn";
+  // No bank details printed: not applicable, unless this supplier printed them on an earlier invoice (then a warning).
+  let bank: Result = bankPrintedBefore ? "warn" : "na";
   if (t.bank) {
     if (!world) bank = "warn"; // new supplier with bank details
     else if (!world.bank) bank = "warn"; // nothing on file to compare with
@@ -215,7 +215,7 @@ export function buildCases(): CaseDef[] {
 
     const supKey = world ? world.id : `unk:${truth.supplier_name}`;
     const dupEntry = ledger.find((e) => e.supKey === supKey && (e.number === truth.invoice_number || (e.gross === truth.gross && Math.abs(daysBetween(e.date, truth.invoice_date)) <= 3)));
-    const checks = oracle(truth, world, match, dupEntry?.id ?? null);
+    const checks = oracle(truth, world, match, dupEntry?.id ?? null, ledger.some((e) => e.supKey === supKey && e.bank));
 
     let codingSource: CodingSource | null;
     let nominal: string | null;
@@ -232,7 +232,7 @@ export function buildCases(): CaseDef[] {
       nominal = o.aiNominal ?? n;
       alt = a;
     }
-    ledger.push({ id: o.id, supKey, number: truth.invoice_number, gross: truth.gross, date: truth.invoice_date });
+    ledger.push({ id: o.id, supKey, number: truth.invoice_number, gross: truth.gross, date: truth.invoice_date, bank: truth.bank !== null });
 
     const money = o.money ?? (truth.currency === "USD" ? USD : truth.currency === "EUR" ? EUR : GBP);
     const spec: InvoiceRender = {
@@ -338,7 +338,7 @@ export function buildCases(): CaseDef[] {
     { ...o1, id: "dup-1-exact-copy", category: "duplicate", file: "dup-1-exact-copy.pdf", expected: { ...o1.expected, status: "flagged", checks: { ...(o1.expected.checks as Checks), duplicate: "fail" }, duplicate_of: o1.id, notes: "Byte-identical copy of an earlier file: file-hash duplicate; must not be sent to the model again." } },
     { kind: "copy", of: o1.id },
   );
-  ledger.push({ id: "dup-1-exact-copy", supKey: ledger.find((e) => e.id === o1.id)!.supKey, number: o1.truth!.invoice_number, gross: o1.truth!.gross, date: o1.truth!.invoice_date });
+  ledger.push({ id: "dup-1-exact-copy", supKey: ledger.find((e) => e.id === o1.id)!.supKey, number: o1.truth!.invoice_number, gross: o1.truth!.gross, date: o1.truth!.invoice_date, bank: o1.truth!.bank !== null });
   const o3 = defs.find((d) => d.case.id.startsWith("clean-03"))!.case;
   mkInvoice({ id: "dup-2-same-number", category: "duplicate", sup: SUPPLIERS.find((s) => s.name === o3.truth!.supplier_name)!, lines: o3.truth!.lines, number: o3.truth!.invoice_number, date: o3.truth!.invoice_date, template: "compact", dateFmt: "iso", notes: "Same supplier and invoice number as an earlier invoice, re-rendered in another layout: different file, same document.", terms: o3.truth!.payment_terms, dueDays: 30 });
   const o5 = defs.find((d) => d.case.id.startsWith("clean-05"))!.case;

@@ -3,7 +3,8 @@
 
 export type CheckName = "duplicate" | "supplier" | "totals" | "bank" | "sanity";
 export const CHECK_ORDER: CheckName[] = ["duplicate", "supplier", "totals", "bank", "sanity"];
-export type CheckOutcome = "pass" | "warn" | "fail";
+/** `na`: the check does not apply to this invoice (for example no bank details printed, and none ever were). */
+export type CheckOutcome = "pass" | "warn" | "fail" | "na";
 
 /** One check: the outcome, a short label for the queue, and a plain-English reason for the detail screen. */
 export type CheckResult = { check: CheckName; result: CheckOutcome; label: string; reason: string };

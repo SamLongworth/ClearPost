@@ -44,14 +44,16 @@ model never sets one.
 
 ## The five checks (`lib/checks/engine.ts`)
 
-Each check returns pass, warn or fail, with a short label for the queue and a plain-English reason.
+Each check returns pass, warn, fail or **not applicable** (`na`), with a short label for the queue and a plain-English reason. A not-applicable check is neither a pass nor a problem: it does not block ready, is left out of the "4 of 4 passed" count, and is not shown as a square in the queue.
 
 | Check | Pass | Warn | Fail |
 | --- | --- | --- | --- |
 | Duplicate | No match | | Same supplier and invoice number, or same supplier, total and a date within 3 days, as an earlier invoice |
 | Supplier | Exact, normalised or VAT-number match | Fuzzy match, archived contact, or new supplier | |
 | Totals | Net + VAT = gross within 1p, and the lines match | Some line amounts unreadable | Totals or line totals differ (line VAT allows half a penny per line for rounding), or net or total missing |
-| Bank | Details match an account on file | No bank details printed; printed but not read or stored reliably; new supplier; nothing on file | Supplier has accounts on file and none matches |
+| Bank | Details match an account on file | No bank details printed, but this supplier printed them on an earlier invoice (or has an account on file taken from an invoice); printed but not read or stored reliably; new supplier; nothing on file | Supplier has accounts on file and none matches |
+
+Bank, not applicable: no bank details are printed and the supplier has never printed any (for example a direct-debit supplier). Absence is never a pass.
 | Sanity | Date, rates and currency plausible | Dated up to 31 days ahead, older than 12 months, a VAT rate other than 0, 5 or 20%, not GBP or no currency, a credit note, no VAT from a VAT-able supplier, or problems left in the reading (including low confidence) | Dated more than 31 days ahead, or amounts with the wrong sign |
 
 ## Status

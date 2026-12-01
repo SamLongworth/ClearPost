@@ -16,8 +16,9 @@ import type { CheckOutcome, CheckResult, Coding, Decision, MatchMethod } from ".
   - Totals: net + VAT = gross within 1p; line nets sum to net within 1p; line VAT sums to VAT within
     1p, or half a penny per line for per-line rounding on long invoices.
   - Bank (requirement H4): fail if the supplier has accounts on file and none matches; warn if the
-    supplier is new or has nothing on file, if no bank details are printed (absence is never a pass),
-    or if they are printed but could not be read and stored reliably.
+    supplier is new or has nothing on file, or if details are printed but could not be read and stored
+    reliably. No bank details printed is not applicable (na), unless the supplier printed them on an
+    earlier invoice: then it is a warning. Absence is never a pass.
   - Sanity: fail if dated more than 31 days ahead or with amounts of the wrong sign; warn if dated
     ahead, older than 12 months, with a VAT rate other than 0, 5 or 20%, not in GBP or with no
     currency, a credit note, no VAT from a normally VAT-able supplier, or if the reading left problems.
@@ -36,13 +37,13 @@ const money = (n: number) => `£${Math.abs(n).toFixed(2)}`;
 
 // ------------------------------------------------------------------ duplicates
 
-export type LedgerInvoice = { id: string; supplierKey: string; invoiceNumber: string | null; gross: number | null; invoiceDate: string | null; docType: string };
+export type LedgerInvoice = { id: string; supplierKey: string; invoiceNumber: string | null; gross: number | null; invoiceDate: string | null; docType: string; bankPrinted?: boolean };
 export type DuplicateHit = { id: string; how: "number" | "amount_and_date" };
 
 const normNumber = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** The earlier invoice this one duplicates, if any. `earlier` must not include this invoice. */
-export function findDuplicate(inv: Omit<LedgerInvoice, "id">, earlier: LedgerInvoice[]): DuplicateHit | null {
+export function findDuplicate(inv: Omit<LedgerInvoice, "id" | "bankPrinted">, earlier: LedgerInvoice[]): DuplicateHit | null {
   const same = earlier.filter((e) => e.supplierKey === inv.supplierKey && e.docType === inv.docType);
   if (inv.invoiceNumber) {
     const n = normNumber(inv.invoiceNumber);
@@ -69,6 +70,8 @@ export type BankFacts = {
   readProblem: boolean;
   /** Keyed hashes of the matched supplier's accounts on file (not superseded); null when no supplier is matched. */
   onFile: string[] | null;
+  /** This supplier printed bank details on an earlier invoice. */
+  printedBefore: boolean;
 };
 
 export type CheckFacts = {
@@ -136,7 +139,11 @@ function bankCheck(f: CheckFacts): CheckResult {
   if (b.readProblem || (b.printed && b.invoiceHash === null)) {
     return r("bank", "warn", "Check bank details", "Bank details are printed but could not be read reliably. Check them against the document before paying.");
   }
-  if (!b.printed) return r("bank", "warn", "No bank details", "No bank details are printed on this invoice, so there is nothing to compare. Confirm how to pay before paying.");
+  if (!b.printed) {
+    return b.printedBefore
+      ? r("bank", "warn", "Bank details missing", "This supplier's earlier invoices printed bank details, but this one does not. Confirm how to pay before paying.")
+      : r("bank", "na", "No bank details", "No bank details are printed, and this supplier has not printed any before. Nothing to compare.");
+  }
   if (b.onFile === null) return r("bank", "warn", "New bank details", "New supplier with bank details. Confirm them independently before paying.");
   if (b.onFile.length === 0) return r("bank", "warn", "New bank details", "There are no bank details on file for this supplier to compare with. Confirm them independently.");
   if (b.invoiceHash !== null && b.onFile.includes(b.invoiceHash)) return r("bank", "pass", "Bank details match", "The bank details match the account on file for this supplier.");
@@ -191,9 +198,10 @@ export function decideStatus(checks: CheckResult[], docType: CheckFacts["docType
   const warned = checks.filter((c) => c.result === "warn");
   if (failed.length) return { status: "flagged", label: failed.length === 1 ? failed[0].label : `${failed.length} checks failed`, reason: failed.map((c) => c.reason).join(" ") };
   if (docType === "statement" || docType === "other") return { status: "needs_review", label: "Not an invoice", reason: "This looks like a statement or other document, not an invoice." };
-  if (warned.length) return { status: "needs_review", label: warned.length === 1 ? warned[0].label : `${checks.length - warned.length} of ${checks.length} passed`, reason: warned.map((c) => c.reason).join(" ") };
+  const applicable = checks.filter((c) => c.result !== "na").length;
+  if (warned.length) return { status: "needs_review", label: warned.length === 1 ? warned[0].label : `${applicable - warned.length} of ${applicable} passed`, reason: warned.map((c) => c.reason).join(" ") };
   if (!coding) return { status: "needs_review", label: "Coding needed", reason: "No nominal code could be suggested. Choose one." };
   if (coding.source === "ai") return { status: "needs_review", label: "Check coding", reason: "The nominal code was suggested by the AI from your chart of accounts. Confirm it." };
   if (coding.confidence < readyThreshold) return { status: "needs_review", label: "Check coding", reason: "The coding suggestion is below your confidence threshold. Confirm it." };
-  return { status: "ready", label: `${checks.length} of ${checks.length} passed`, reason: null };
+  return { status: "ready", label: `${applicable} of ${applicable} passed`, reason: null };
 }

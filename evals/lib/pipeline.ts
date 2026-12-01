@@ -97,7 +97,7 @@ export function createEvalPipeline(world: World, opts: { coding: CodingProvider;
           }
         },
       });
-      ledger.push({ id: c.id, supplierKey: a.supplierKey, invoiceNumber: stored.invoiceNumber, gross: stored.gross, invoiceDate: stored.invoiceDate, docType: stored.docType });
+      ledger.push({ id: c.id, supplierKey: a.supplierKey, invoiceNumber: stored.invoiceNumber, gross: stored.gross, invoiceDate: stored.invoiceDate, docType: stored.docType, bankPrinted: stored.bankPrinted });
       return {
         route,
         status: a.decision.status,

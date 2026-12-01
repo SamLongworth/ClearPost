@@ -2,7 +2,7 @@
 // suppliers, addresses, VAT and company numbers and bank details are invented and
 // not intended to match any real business or account.
 
-export type Result = "pass" | "warn" | "fail";
+export type Result = "pass" | "warn" | "fail" | "na";
 export type DocType = "invoice" | "credit_note" | "statement" | "other";
 export type Route = "queue" | "other_documents" | "ignored_at_intake";
 export type Status = "ready" | "needs_review" | "flagged";
