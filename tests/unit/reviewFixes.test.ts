@@ -6,10 +6,10 @@ import { appLiveConfig, liveConfig } from "../../lib/ai/config";
 import { AiConfigError, AiRequestError, AiTransientError, SpendCapError } from "../../lib/ai/errors";
 import { ExtractionInterrupted, extractDocument, mayHaveBeenBilled } from "../../lib/ai/extract";
 import { MAX_OUTPUT_TOKENS, costUsd, estimateCallUsd } from "../../lib/ai/pricing";
-import { SYSTEM_PROMPT } from "../../lib/ai/prompt";
+import { PROMPT_VERSION, SYSTEM_PROMPT } from "../../lib/ai/prompt";
 import type { ExtractionProvider } from "../../lib/ai/provider";
 import { REDACTED, containsBankText, redactBankText } from "../../lib/ai/redact";
-import { parseExtraction } from "../../lib/ai/schema";
+import { EXTRACTION_SCHEMA, MAX_SCHEMA_UNIONS, countSchemaUnions, parseExtraction } from "../../lib/ai/schema";
 import type { Extraction } from "../../lib/ai/schema";
 import { RunSpendGuard } from "../../lib/ai/spend";
 import { lineBasis, validateExtraction } from "../../lib/ai/validate";
@@ -314,6 +314,61 @@ describe("values that cannot be real or stored", () => {
     const p = parseExtraction({ doc_type: "invoice", supplier_name: "Acme\u0000 Ltd\u0007", invoice_number: "A\uD800B", lines: [], confidence: {} });
     expect(p.ok && p.value.supplier_name).toBe("Acme Ltd");
     expect(p.ok && p.value.invoice_number).toBe("AB");
+  });
+});
+
+describe("the schema stays within the API's union limit", () => {
+  it(`has at most ${MAX_SCHEMA_UNIONS} union-typed parameters, with margin`, () => {
+    const n = countSchemaUnions(EXTRACTION_SCHEMA);
+    expect(n).toBeLessThanOrEqual(MAX_SCHEMA_UNIONS);
+    expect(n).toBe(7); // header net, vat, gross + line quantity, unit_amount, net, vat_rate: update deliberately
+  });
+  it("counts every kind of union the API counts", () => {
+    expect(countSchemaUnions({ anyOf: [{ type: "string" }, { type: "null" }] })).toBe(1);
+    expect(countSchemaUnions({ type: ["string", "null"] })).toBe(1);
+    expect(countSchemaUnions({ type: "string", enum: ["a", null] })).toBe(1);
+    expect(countSchemaUnions({ const: null })).toBe(1);
+    expect(countSchemaUnions({ type: "string", enum: ["invoice", "other"] })).toBe(0);
+    expect(countSchemaUnions({ type: "object", properties: { a: { anyOf: [{ type: "number" }, { type: "null" }] }, b: { type: "array", items: { type: ["integer", "null"] } } } })).toBe(2);
+  });
+  it("leaves dates without a format, so an empty string is allowed", () => {
+    expect(EXTRACTION_SCHEMA.properties).toMatchObject({ invoice_date: { type: "string" }, due_date: { type: "string" } });
+    expect(JSON.stringify(EXTRACTION_SCHEMA)).not.toContain('"format"');
+  });
+});
+
+describe("an empty string never becomes a guessed value", () => {
+  const blank = {
+    doc_type: "invoice", supplier_name: "", supplier_address: "", vat_number: "", company_number: "", invoice_number: "", invoice_date: "", due_date: "",
+    currency: "", po_number: "", payment_terms: "", net: null, vat: null, gross: null, bank: { sort_code: "", account_number: "", iban: "" }, lines: [], confidence: {},
+  };
+  it("parses every empty field to null, with no default currency and no bank details", () => {
+    const p = parseExtraction(blank);
+    expect(p.ok).toBe(true);
+    if (!p.ok) return;
+    const { confidence, lines, doc_type, ...rest } = p.value;
+    expect(doc_type).toBe("invoice");
+    expect(lines).toEqual([]);
+    expect(Object.values(confidence).every((c) => c === 0)).toBe(true);
+    for (const [k, v] of Object.entries(rest)) expect(v, k).toBeNull();
+  });
+  it("keeps whitespace-only currency empty", () => {
+    const p = parseExtraction({ ...blank, currency: "   " });
+    expect(p.ok && p.value.currency).toBeNull();
+  });
+  it("keeps partial bank details as printed, with the missing part empty", () => {
+    const p = parseExtraction({ ...blank, bank: { sort_code: "20-45-17", account_number: "", iban: "" } });
+    expect(p.ok && p.value.bank).toEqual({ sort_code: "20-45-17", account_number: null, iban: null });
+  });
+  it("still accepts null from a model that sends it", () => {
+    const p = parseExtraction({ ...blank, currency: null, invoice_date: null, bank: null });
+    expect(p.ok && [p.value.currency, p.value.invoice_date, p.value.bank]).toEqual([null, null, null]);
+  });
+  it("tells the model to leave fields empty rather than infer them, currency included", () => {
+    expect(SYSTEM_PROMPT).toContain("Leaving a field empty is always better than guessing");
+    expect(SYSTEM_PROMPT).toContain("If it does not, currency is \"\"");
+    expect(SYSTEM_PROMPT).toContain("Do not assume a currency");
+    expect(PROMPT_VERSION).toBe("2026-12-04.2");
   });
 });
 

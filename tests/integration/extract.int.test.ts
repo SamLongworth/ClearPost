@@ -265,13 +265,17 @@ describe("configuration", () => {
 
 describe("through the queue", () => {
   it("takes an upload from intake to extracted fields using the worker, with no model call in fixture mode", async () => {
+    // A brand-new tenant every run: the generated file is identical each time, so in a reused tenant intake
+    // would rightly flag it as a duplicate of an earlier run's upload and never extract it.
+    const QUEUE_TENANT = randomUUID();
+    expect((await service.from("tenants").insert({ id: QUEUE_TENANT, name: "Queue Test Ltd", slug: `int-queue-${QUEUE_TENANT.slice(0, 8)}` })).error).toBeNull();
     const id = randomUUID();
     const bytes = new Uint8Array(readFileSync(join(dir, caseOf("clean-09-stonebridge").file)));
-    const path = invoicePath(TENANT, id);
+    const path = invoicePath(QUEUE_TENANT, id);
     expect((await service.storage.from(INVOICE_BUCKET).upload(path, bytes, { contentType: "application/pdf" })).error).toBeNull();
     stored.push(path);
-    expect((await service.from("invoices").insert({ id, tenant_id: TENANT, source: "upload", status: "received", file_path: path })).error).toBeNull();
-    await enqueueJob(service, { tenantId: TENANT, type: "invoice.intake", payload: { invoiceId: id }, idempotencyKey: `int-extract:${id}` });
+    expect((await service.from("invoices").insert({ id, tenant_id: QUEUE_TENANT, source: "upload", status: "received", file_path: path })).error).toBeNull();
+    await enqueueJob(service, { tenantId: QUEUE_TENANT, type: "invoice.intake", payload: { invoiceId: id }, idempotencyKey: `int-extract:${id}` });
     await runWorker(service, { workerId: "int-extract", budgetMs: 20_000 });
 
     const { inv, calls, events } = await load(id);
@@ -281,7 +285,7 @@ describe("through the queue", () => {
     expect(inv.page_count).toBe(1);
     expect(calls).toHaveLength(0); // fixture mode records no cost
     expect(events.map((e) => e.event_type)).toEqual(expect.arrayContaining(["invoice.received", "invoice.extracted"]));
-    const { data: jobs } = await service.from("jobs").select("type, status").eq("tenant_id", TENANT).in("idempotency_key", [`int-extract:${id}`, `invoice.extract:${id}`]);
+    const { data: jobs } = await service.from("jobs").select("type, status").eq("tenant_id", QUEUE_TENANT).in("idempotency_key", [`int-extract:${id}`, `invoice.extract:${id}`]);
     expect(jobs!.map((j) => `${j.type}:${j.status}`).sort()).toEqual(["invoice.extract:succeeded", "invoice.intake:succeeded"]);
   });
 });

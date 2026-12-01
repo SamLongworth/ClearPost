@@ -213,6 +213,10 @@ describe("H6, M2, M7: what is stored", () => {
     const id = await waiting("clean-02-calder");
     await runExtract(service, id, TENANT, deps(fixture({ transform: (_c, raw) => ({ ...raw, currency: null }) })));
     expect((await load(id)).inv.currency).toBeNull();
+    // The live schema sends "" for a currency that is not printed: it must be stored empty too, never GBP.
+    const blankId = await waiting("clean-02-calder");
+    await runExtract(service, blankId, TENANT, deps(fixture({ transform: (_c, raw) => ({ ...raw, currency: "" }) })));
+    expect((await load(blankId)).inv.currency).toBeNull();
     const { data, error } = await service.from("invoices").insert({ id: randomUUID(), tenant_id: TENANT, source: "upload", status: "received" }).select("currency").single();
     expect(error).toBeNull();
     expect(data!.currency).toBeNull();

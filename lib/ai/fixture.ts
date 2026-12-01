@@ -45,34 +45,39 @@ export function loadFixtureIndex(path = process.env.AI_FIXTURE_INDEX ?? join(pro
   }
 }
 
-/** What a perfect model would return for this entry. */
+/**
+ * What a perfect model would return for this entry, in the same shape the live model must use: text and
+ * dates that are not printed are "", numbers that are not printed are null, bank is always an object.
+ */
 export function entryToRaw(entry: FixtureEntry): Record<string, unknown> {
   const confidence = Object.fromEntries(CONFIDENCE_FIELDS.map((f) => [f, 98]));
+  const s = (v: string | null | undefined) => v ?? "";
+  const noBank = { sort_code: "", account_number: "", iban: "" };
   const t = entry.truth;
   if (!t) {
     return {
-      doc_type: entry.doc_type, supplier_name: null, supplier_address: null, vat_number: null, company_number: null, invoice_number: null,
-      invoice_date: null, due_date: null, currency: null, po_number: null, payment_terms: null, net: null, vat: null, gross: null,
-      bank: null, lines: [], confidence,
+      doc_type: entry.doc_type, supplier_name: "", supplier_address: "", vat_number: "", company_number: "", invoice_number: "",
+      invoice_date: "", due_date: "", currency: "", po_number: "", payment_terms: "", net: null, vat: null, gross: null,
+      bank: noBank, lines: [], confidence,
     };
   }
   return {
     doc_type: entry.doc_type,
-    supplier_name: t.supplier_name,
-    supplier_address: t.supplier_address,
-    vat_number: t.vat_number,
-    company_number: t.company_number,
-    invoice_number: t.invoice_number,
-    invoice_date: t.invoice_date,
-    due_date: t.due_date,
-    currency: t.currency,
-    po_number: t.po_number,
-    payment_terms: t.payment_terms,
+    supplier_name: s(t.supplier_name),
+    supplier_address: s(t.supplier_address),
+    vat_number: s(t.vat_number),
+    company_number: s(t.company_number),
+    invoice_number: s(t.invoice_number),
+    invoice_date: s(t.invoice_date),
+    due_date: s(t.due_date),
+    currency: s(t.currency),
+    po_number: s(t.po_number),
+    payment_terms: s(t.payment_terms),
     net: t.net,
     vat: t.vat,
     gross: t.gross,
-    bank: t.bank ? { sort_code: t.bank.sort_code, account_number: t.bank.account_number, iban: null } : null,
-    lines: t.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_amount: l.unit_amount, net: l.net, vat_rate: l.vat_rate })),
+    bank: t.bank ? { sort_code: t.bank.sort_code, account_number: t.bank.account_number, iban: "" } : noBank,
+    lines: t.lines.map((l) => ({ description: s(l.description), quantity: l.quantity, unit_amount: l.unit_amount, net: l.net, vat_rate: l.vat_rate })),
     confidence,
   };
 }

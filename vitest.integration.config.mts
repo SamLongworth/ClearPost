@@ -9,5 +9,12 @@ export default defineConfig({
       "server-only": path.resolve(import.meta.dirname, "tests/stubs/server-only.ts"),
     },
   },
-  test: { include: ["tests/integration/**/*.int.test.ts"], environment: "node", fileParallelism: false, testTimeout: 30_000 },
+  test: {
+    include: ["tests/integration/**/*.int.test.ts"],
+    environment: "node",
+    fileParallelism: false,
+    testTimeout: 30_000,
+    // Clears jobs left queued by test tenants, before and after the run.
+    globalSetup: ["tests/integration/globalSetup.ts"],
+  },
 });

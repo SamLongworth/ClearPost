@@ -35,12 +35,18 @@ export type Extraction = {
 
 // ---------------------------------------------------------------- JSON Schema sent to the model
 // (Structured outputs support a subset: anyOf for nullable, additionalProperties false, no numeric or length limits.)
+//
+// The API limits a schema to 16 parameters with union types (anyOf, type arrays, nullable enums), because
+// each one multiplies the cost of compiling the schema. So only NUMBERS are nullable here (null = not
+// printed). Text and dates are plain strings where "" means not printed, and bank is always an object with
+// "" for missing parts. Dates carry no `format`, so "" stays allowed; code checks every date. The parser
+// turns "" back into null and never fills in a value. A test fails if the union count passes the limit.
 
 type Schema = Record<string, unknown>;
+export const MAX_SCHEMA_UNIONS = 16;
 const nullable = (s: Schema): Schema => ({ anyOf: [s, { type: "null" }] });
-const str = nullable({ type: "string" });
+const str: Schema = { type: "string" };
 const num = nullable({ type: "number" });
-const date = nullable({ type: "string", format: "date" });
 
 const obj = (properties: Record<string, Schema>): Schema => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 
@@ -51,18 +57,35 @@ export const EXTRACTION_SCHEMA: Schema = obj({
   vat_number: str,
   company_number: str,
   invoice_number: str,
-  invoice_date: date,
-  due_date: date,
+  invoice_date: str,
+  due_date: str,
   currency: str,
   po_number: str,
   payment_terms: str,
   net: num,
   vat: num,
   gross: num,
-  bank: nullable(obj({ sort_code: str, account_number: str, iban: str })),
+  bank: obj({ sort_code: str, account_number: str, iban: str }),
   lines: { type: "array", items: obj({ description: str, quantity: num, unit_amount: num, net: num, vat_rate: num }) },
   confidence: obj(Object.fromEntries(CONFIDENCE_FIELDS.map((f) => [f, { type: "integer" }]))),
 });
+
+/**
+ * Counts every parameter that is a union in the API's sense: an anyOf/oneOf, a `type` given as an array,
+ * or an enum or const that allows null. Each is counted once wherever it appears (a union inside array
+ * items counts once, as in the schema).
+ */
+export function countSchemaUnions(node: unknown): number {
+  if (Array.isArray(node)) return node.reduce((t: number, n) => t + countSchemaUnions(n), 0);
+  if (typeof node !== "object" || node === null) return 0;
+  const o = node as Record<string, unknown>;
+  let own = 0;
+  if (Array.isArray(o.anyOf) || Array.isArray(o.oneOf)) own = 1;
+  else if (Array.isArray(o.type)) own = 1;
+  else if (Array.isArray(o.enum) && o.enum.includes(null)) own = 1;
+  else if ("const" in o && o.const === null) own = 1;
+  return own + Object.values(o).reduce((t: number, v) => t + countSchemaUnions(v), 0);
+}
 
 // ---------------------------------------------------------------- strict parsing
 
