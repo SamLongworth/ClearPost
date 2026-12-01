@@ -22,7 +22,7 @@ import type { Problem } from "./validate.ts";
 */
 
 export type CallRecord = {
-  purpose: "extract" | "extract_escalated";
+  purpose: "extract" | "extract_escalated" | "coding";
   model: ModelId;
   usage: Usage;
   latencyMs: number;

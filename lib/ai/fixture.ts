@@ -33,7 +33,8 @@ type TruthLike = {
   lines: { description: string; quantity: number; unit_amount: number; vat_rate: number; net: number; vat: number }[];
 };
 
-export type FixtureEntry = { id: string; doc_type: DocType; truth: TruthLike | null };
+/** `nominal` is the code a perfect coding model would choose for this document (AI-coded cases only). */
+export type FixtureEntry = { id: string; doc_type: DocType; truth: TruthLike | null; nominal?: string | null };
 export type FixtureIndex = Record<string, FixtureEntry>;
 
 export function loadFixtureIndex(path = process.env.AI_FIXTURE_INDEX ?? join(process.cwd(), "evals", "fixtures", "index.json")): FixtureIndex {
