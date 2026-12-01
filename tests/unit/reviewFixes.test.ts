@@ -388,7 +388,12 @@ describe("an empty string never becomes a guessed value", () => {
     expect(SYSTEM_PROMPT).toContain("Leaving a field empty is always better than guessing");
     expect(SYSTEM_PROMPT).toContain("If it does not, currency is \"\"");
     expect(SYSTEM_PROMPT).toContain("Do not assume a currency");
-    expect(PROMPT_VERSION).toBe("2026-12-04.2");
+    expect(PROMPT_VERSION).toBe("2026-12-04.3");
+  });
+  it("tells the model to copy the printed VAT even when it does not match the rate, and never calculate", () => {
+    expect(SYSTEM_PROMPT).toContain("Never calculate an amount");
+    expect(SYSTEM_PROMPT).toContain("still copy the printed VAT, net and gross unchanged");
+    expect(SYSTEM_PROMPT).toContain("Do not work out VAT from a rate");
   });
 });
 
