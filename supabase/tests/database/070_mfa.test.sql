@@ -104,7 +104,7 @@ set local role authenticated;
 select lives_ok(
   $$insert into public.invoices (tenant_id, source) values ('eeeeeeee-0000-4000-8000-000000000001', 'upload')$$,
   'aal2 approver can insert invoices');
-select is(tests.rows_updated($$update public.invoices set status = 'needs_review' where id = 'eeeeeeee-0000-4000-8000-0000000000f1'$$),
+select is(tests.rows_updated($$update public.invoices set nominal_suggested = '7400' where id = 'eeeeeeee-0000-4000-8000-0000000000f1'$$),
   1::bigint, 'aal2 approver can update invoices');
 select lives_ok(
   $$select public.log_event('eeeeeeee-0000-4000-8000-000000000001', null, 'x', '{}')$$,

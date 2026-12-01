@@ -68,15 +68,33 @@ Every invoice, ready or not, still needs a person to approve it. The model's own
 type never make an invoice more likely to be ready (requirement M3): low confidence only adds a warning,
 and a document read as a statement still has its duplicate, supplier and bank checks run.
 
-## Protection in the database (migration 0023)
+## Protection in the database (migrations 0023 and 0024)
 
 The trigger `invoices_protect_decided` stops signed-in users writing what the system decides:
-- checks, the reading, the supplier match, the coding source, confidence and reason, the checked time,
-  cost and model;
+- checks, the reading, the supplier match, the coding source, confidence and reason, the reason shown for
+  the status, the checked time, cost and model;
 - a system status (`ready`, `flagged`, `extracting`, `posted` and so on).
 
-Users can still change the nominal code and make the human decisions: needs review, approve (only from
-ready or needs review, never from flagged) and reject. The server (service role) is not affected.
+The only status changes a person can make:
+
+| From | To | When |
+| --- | --- | --- |
+| `ready` or `needs_review` | `approved` | Only once the checks have run (`checked_at` is set). A flagged invoice can never be approved. |
+| `ready` | `needs_review` | Sending it back to review. |
+| Anything not approved, posting, posted or rejected | `rejected` | |
+
+Editing what the checks looked at on a `ready` invoice automatically sends it back to `needs_review`. That
+covers the supplier, number, dates, currency, amounts, document type and VAT number.
+
+`log_event` refuses the event types the system writes (`invoice.checked`, `invoice.extracted` and so on),
+so an audit entry from the system cannot be forged.
+
+`supabase/tests/database/130_status_bypass.test.sql` attempts each known bypass as an approver and as an
+admin. It also pins the list of functions users can call, so a new one fails the test until it is reviewed.
+
+Two things admins are allowed to change on purpose: the ready threshold (`tenant_settings`) and coding rules.
+Both only influence future decisions made by code. AI coding can never be ready, and only active expense
+accounts can ever be suggested. The server (service role) is not affected by any of this.
 
 ## Evals
 

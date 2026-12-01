@@ -26,8 +26,8 @@ insert into public.memberships (user_id, tenant_id, role) values
   ('bbbbbbbb-0000-4000-8000-0000000000a1', 'bbbbbbbb-0000-4000-8000-000000000001', 'admin'),
   ('bbbbbbbb-0000-4000-8000-0000000000a2', 'bbbbbbbb-0000-4000-8000-000000000001', 'approver'),
   ('bbbbbbbb-0000-4000-8000-0000000000a3', 'bbbbbbbb-0000-4000-8000-000000000001', 'viewer');
-insert into public.invoices (id, tenant_id, source) values
-  ('bbbbbbbb-0000-4000-8000-0000000000f1', 'bbbbbbbb-0000-4000-8000-000000000001', 'upload');
+insert into public.invoices (id, tenant_id, source, status, checked_at) values
+  ('bbbbbbbb-0000-4000-8000-0000000000f1', 'bbbbbbbb-0000-4000-8000-000000000001', 'upload', 'ready', now()); -- as the server: a checked invoice, ready for approval
 
 -- Viewer
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-0000000000a3","role":"authenticated","aal":"aal2"}', true);
@@ -57,7 +57,7 @@ select lives_ok(
   $$insert into public.invoices (tenant_id, source) values ('bbbbbbbb-0000-4000-8000-000000000001', 'upload')$$,
   'approver can insert an invoice');
 select is(
-  tests.rows_updated($$update public.invoices set status = 'needs_review' where id = 'bbbbbbbb-0000-4000-8000-0000000000f1'$$),
+  tests.rows_updated($$update public.invoices set nominal_suggested = '7400' where id = 'bbbbbbbb-0000-4000-8000-0000000000f1'$$),
   1::bigint, 'approver can update an invoice');
 select lives_ok(
   $$update public.invoices set approver_id = 'bbbbbbbb-0000-4000-8000-0000000000a2', approved_at = now(), status = 'approved'
