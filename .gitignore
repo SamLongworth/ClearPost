@@ -13,3 +13,5 @@ supabase/.temp/
 .vercel/
 .DS_Store
 .supabase-start.log
+evals/fixtures/
+evals/reports/
