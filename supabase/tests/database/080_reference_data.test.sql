@@ -1,4 +1,4 @@
--- suppliers, nominal_accounts, tax_rates, tracking_options: isolation, read-only, hidden bank columns.
+-- suppliers, nominal_accounts, tax_rates, tracking_options: isolation and read-only.
 begin;
 create extension if not exists pgtap with schema extensions;
 select * from no_plan();
@@ -13,9 +13,9 @@ insert into public.memberships (user_id, tenant_id, role) values
   ('ffffffff-0000-4000-8000-0000000000a1', 'ffffffff-0000-4000-8000-000000000001', 'admin'),
   ('ffffffff-0000-4000-8000-0000000000b1', 'ffffffff-0000-4000-8000-000000000002', 'admin');
 
-insert into public.suppliers (id, tenant_id, xero_contact_id, name, bank_account_encrypted, bank_account_key_version, bank_account_hash) values
-  ('ffffffff-0000-4000-8000-00000000005a', 'ffffffff-0000-4000-8000-000000000001', 'c-a', 'Supplier A', 'cipher', 1, 'hash'),
-  ('ffffffff-0000-4000-8000-00000000005b', 'ffffffff-0000-4000-8000-000000000002', 'c-b', 'Supplier B', null, null, null);
+insert into public.suppliers (id, tenant_id, xero_contact_id, name) values
+  ('ffffffff-0000-4000-8000-00000000005a', 'ffffffff-0000-4000-8000-000000000001', 'c-a', 'Supplier A'),
+  ('ffffffff-0000-4000-8000-00000000005b', 'ffffffff-0000-4000-8000-000000000002', 'c-b', 'Supplier B');
 insert into public.nominal_accounts (tenant_id, xero_account_id, code, name) values
   ('ffffffff-0000-4000-8000-000000000001', 'acc-a', '7300', 'Premises A'),
   ('ffffffff-0000-4000-8000-000000000002', 'acc-b', '7300', 'Premises B');
@@ -42,9 +42,9 @@ select is((select count(*) from public.tracking_options), 1::bigint, 'A sees onl
 select is((select count(*) from public.suppliers where tenant_id = 'ffffffff-0000-4000-8000-000000000002'), 0::bigint, 'A cannot read B suppliers');
 
 select lives_ok($$select id, name, default_nominal from public.suppliers$$, 'A can read supplier display columns');
-select throws_ok($$select bank_account_encrypted from public.suppliers$$, '42501', null, 'bank ciphertext is not readable');
-select throws_ok($$select bank_account_hash from public.suppliers$$, '42501', null, 'bank hash is not readable');
-select throws_ok($$select * from public.suppliers$$, '42501', null, 'select * on suppliers is refused (bank columns hidden)');
+select lives_ok($$select * from public.suppliers$$, 'suppliers hold no secret columns, so select * is allowed');
+select ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'suppliers' and column_name like 'bank%'),
+  'suppliers has no bank columns (they live in supplier_bank_accounts)');
 
 select throws_ok($$insert into public.suppliers (tenant_id, xero_contact_id, name) values ('ffffffff-0000-4000-8000-000000000001', 'x', 'x')$$,
   '42501', null, 'users cannot create suppliers');
