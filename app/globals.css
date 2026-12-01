@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/*
+  Design tokens (PROJECT_BRIEF.md section 8). Define once here; components read
+  the utilities below (bg-surface, text-muted, rounded-panel ...), never raw hex.
+*/
+@theme {
+  --color-page: #f6f7f8;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #fafbfc;
+  --color-line: #e2e5e9;
+  --color-line-strong: #cbd1d8;
+  --color-divider: #eef0f3;
+  --color-ink: #14181f;
+  --color-ink-secondary: #3a4350;
+  --color-muted: #5b6572;
+  --color-accent: #23407a;
+  --color-accent-hover: #16294f;
+  --color-accent-tint: #eef1f7;
+  --color-disabled: #dde1e7; /* from the canvas (disabled primary action); not in brief section 8 */
+
+  --color-ready-bg: #e6f2ec;
+  --color-ready-fg: #17603b;
+  --color-review-bg: #fbf0dc;
+  --color-review-fg: #7a4a00;
+  --color-flagged-bg: #fbe6e4;
+  --color-flagged-fg: #9b1c13;
+
+  --color-check-pass: #1e7a4c;
+  --color-check-warn: #c9831a;
+  --color-check-fail: #b3261e;
+
+  --radius-chip: 2px;
+  --radius-control: 3px;
+  --radius-panel: 4px;
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --text-base: 13px;
+  --text-small: 12px;
+}
+
+:root {
+  --h-topbar: 56px;
+  --h-contextbar: 44px;
+  --h-row: 44px;
+  --h-button: 36px;
+  --h-button-sm: 32px;
+  --h-select: 28px;
+}
+
+html {
+  background: var(--color-page);
+}
+
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums; /* numerals are always tabular */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* In the base layer so Tailwind utilities (text-white on a link button) still win. */
+@layer base {
+  a {
+    color: var(--color-accent);
+  }
+  a:hover {
+    color: var(--color-accent-hover);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  button {
+    font: inherit;
+  }
+}
