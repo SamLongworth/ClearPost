@@ -1,0 +1,226 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
+import { formatActivityTime, shortName } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import { getShellContext } from "@/lib/tenancy/context";
+import { CodingForm } from "@/modules/ap/components/CodingForm";
+import { CODING_EDITABLE, approvalState, auditLine, detailChecks, extractedFields, queuePosition, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
+import { OPEN_STATUSES, STATUS_DISPLAY, type InvoiceStatus } from "@/modules/ap/status";
+
+export const metadata: Metadata = { title: "Invoice" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RESULT_TONE = { pass: "ready", warn: "review", fail: "flagged", na: "neutral" } as const;
+
+type Row = DetailInvoice & {
+  id: string;
+  error: string | null;
+  checks: unknown;
+  file_path: string | null;
+  nominal_suggested: string | null;
+  tax_type_suggested: string | null;
+  tracking_suggested: { category?: string; option?: string } | null;
+  coding_reason: string | null;
+};
+
+export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const ctx = await getShellContext();
+  const supabase = await createClient();
+
+  // Everything is read through the signed-in user's session: row-level security decides what they see.
+  const [{ data }, events, bank, chart, rates, tracking, queue, names] = await Promise.all([
+    supabase
+      .from("invoices")
+      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason")
+      .eq("id", id)
+      .eq("tenant_id", ctx.tenant.id)
+      .maybeSingle(),
+    supabase.from("invoice_events").select("created_at, event_type, actor_type, actor_id, detail").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).order("id"),
+    supabase.from("invoice_bank_details").select("display").eq("invoice_id", id).maybeSingle(),
+    supabase.from("nominal_accounts").select("code, name, class, status").eq("tenant_id", ctx.tenant.id).eq("status", "ACTIVE").eq("class", "EXPENSE").order("code"),
+    supabase.from("tax_rates").select("tax_type, name, status, can_apply_to_expenses").eq("tenant_id", ctx.tenant.id).eq("status", "ACTIVE"),
+    supabase.from("tracking_options").select("id, category_name, option_name, option_status").eq("tenant_id", ctx.tenant.id).eq("option_status", "ACTIVE").order("option_name"),
+    supabase.from("invoices").select("id").eq("tenant_id", ctx.tenant.id).in("status", OPEN_STATUSES).order("received_at", { ascending: false }).limit(500),
+    supabase.rpc("tenant_member_names", { p_tenant: ctx.tenant.id }),
+  ]);
+  const inv = data as Row | null;
+  if (!inv) notFound();
+
+  const status = inv.status as InvoiceStatus;
+  const { checks, label } = detailChecks(inv.checks);
+  const fields = extractedFields(inv, bank.data?.display ?? null);
+  const approval = approvalState(status, checks);
+  const pos = queuePosition(((queue.data ?? []) as { id: string }[]).map((q) => q.id), id);
+  const nameById = new Map(((names.data ?? []) as { user_id: string; full_name: string }[]).map((n) => [n.user_id, shortName(n.full_name)]));
+  const audit = ((events.data ?? []) as (AuditEvent & { actor_id: string | null })[]).map((e) => ({
+    when: formatActivityTime(e.created_at),
+    what: auditLine(e),
+    who: e.actor_type === "user" && e.actor_id ? (nameById.get(e.actor_id) ?? "A user") : "Clearpost",
+  }));
+  const bankFailed = checks.some((c) => c.check === "bank" && c.result === "fail");
+  const ref = inv.invoice_number ?? "No number";
+  // The current code is always shown, even if it is not (or no longer) an active expense account in the chart.
+  const nominalOptions = ((chart.data ?? []) as { code: string | null; name: string }[]).filter((a) => a.code).map((a) => ({ value: a.code as string, label: `${a.code} ${a.name}` }));
+  if (inv.nominal_suggested && !nominalOptions.some((o) => o.value === inv.nominal_suggested)) {
+    nominalOptions.unshift({ value: inv.nominal_suggested, label: `${inv.nominal_suggested} (not an active expense account in your chart)` });
+  }
+  const currentCostCentre =inv.tracking_suggested?.option ? ((tracking.data ?? []).find((t) => t.option_name === inv.tracking_suggested?.option)?.id ?? null) : null;
+
+  return (
+    <div className="flex flex-col">
+      <nav aria-label="Invoice" className="flex min-h-14 flex-wrap items-center gap-3.5 border-b border-line bg-surface px-8">
+        <Link href="/review-queue" className="font-medium">
+          Review queue
+        </Link>
+        <span className="text-muted" aria-hidden="true">
+          /
+        </span>
+        <span className="font-mono text-[12px]">{ref}</span>
+        <span className="text-ink-secondary">{inv.supplier_name_raw ?? "Unknown supplier"}</span>
+        <Chip tone={STATUS_DISPLAY[status].tone}>{STATUS_DISPLAY[status].label}</Chip>
+        <div className="ml-auto flex items-center gap-2">
+          {pos.index > 0 && <span className="mr-2 text-muted">{`${pos.index} of ${pos.total}`}</span>}
+          {pos.prev ? (
+            <Link href={`/review-queue/${pos.prev}`} aria-label="Previous invoice" className="inline-flex size-8 items-center justify-center rounded-control border border-line-strong bg-surface text-ink no-underline">
+              &#8249;
+            </Link>
+          ) : (
+            <Button size="sm" aria-label="Previous invoice" disabled className="w-8 px-0">
+              &#8249;
+            </Button>
+          )}
+          {pos.next ? (
+            <Link href={`/review-queue/${pos.next}`} aria-label="Next invoice" className="inline-flex size-8 items-center justify-center rounded-control border border-line-strong bg-surface text-ink no-underline">
+              &#8250;
+            </Link>
+          ) : (
+            <Button size="sm" aria-label="Next invoice" disabled className="w-8 px-0">
+              &#8250;
+            </Button>
+          )}
+        </div>
+      </nav>
+
+      <div className="flex flex-wrap items-start gap-6 px-8 py-6">
+        <section aria-label="Invoice document" className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
+          <div className="flex justify-center rounded-panel border border-line bg-[#E9ECEF] p-7">
+            {inv.file_path ? (
+              <iframe
+                src={`/api/invoices/${inv.id}/file`}
+                title={`Invoice document ${ref}`}
+                className="h-[820px] w-full max-w-[620px] border border-[#D5DAE0] bg-surface"
+              />
+            ) : (
+              <p className="m-0 text-muted">No document stored for this invoice.</p>
+            )}
+          </div>
+          <section aria-label="Audit trail" className="rounded-panel border border-line bg-surface p-4">
+            <h2 className="m-0 mb-2.5 text-[13px] font-semibold">Audit trail</h2>
+            {audit.length === 0 ? (
+              <p className="m-0 text-muted">No events yet.</p>
+            ) : (
+              <ol className="m-0 flex list-none flex-col p-0">
+                {audit.map((a, i) => (
+                  <li key={i} className="flex gap-3.5 border-t border-divider py-1.5">
+                    <span className="flex-[0_0_96px] tabular-nums text-muted">{a.when}</span>
+                    <span className="flex-1">{a.what}</span>
+                    <span className="text-[12px] text-muted">{a.who}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </section>
+
+        <section aria-label="Extracted data and actions" className="flex min-w-[300px] flex-[0_1_440px] flex-col gap-4">
+          {status === "flagged" && (
+            <div role="alert" className="rounded-panel border border-[#E5B3AD] bg-flagged-bg px-3.5 py-3">
+              <div className="font-semibold text-flagged-fg">{label ?? "Flagged"}</div>
+              {inv.error && <div className="mt-1 leading-normal text-ink-secondary">{inv.error}</div>}
+            </div>
+          )}
+          {status === "needs_review" && inv.error && (
+            <div role="status" className="rounded-panel border border-[#E8CF9E] bg-review-bg px-3.5 py-3">
+              <div className="font-semibold text-review-fg">{label ?? "Needs review"}</div>
+              <div className="mt-1 leading-normal text-ink-secondary">{inv.error}</div>
+            </div>
+          )}
+
+          <section aria-label="Extracted fields" className="rounded-panel border border-line bg-surface">
+            <h2 className="m-0 border-b border-line px-4 py-3 text-[13px] font-semibold">Extracted fields</h2>
+            <dl className="m-0">
+              {fields.map((f) => (
+                <div key={f.label} className="flex items-center gap-3 border-t border-divider px-4 py-2 first:border-t-0">
+                  <dt className="flex-[0_0_112px] text-muted">{f.label}</dt>
+                  <dd className="m-0 flex-1 font-medium tabular-nums">{f.value}</dd>
+                  {f.conf !== null && (
+                    <span className="text-[12px] tabular-nums text-muted" title="How sure the reading was (advisory; it never decides the status)">
+                      {f.conf}%
+                    </span>
+                  )}
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <CodingForm
+            invoiceId={inv.id}
+            editable={ctx.role !== "viewer" && CODING_EDITABLE.includes(status)}
+            nominal={inv.nominal_suggested}
+            nominals={nominalOptions}
+            reason={inv.coding_reason ?? (inv.nominal_suggested ? "No reason was recorded for this code." : null)}
+            taxType={inv.tax_type_suggested}
+            taxTypes={((rates.data ?? []) as { tax_type: string; name: string; can_apply_to_expenses: boolean | null }[]).filter((r) => r.can_apply_to_expenses !== false).map((r) => ({ value: r.tax_type, label: r.name }))}
+            costCentre={currentCostCentre}
+            costCentres={((tracking.data ?? []) as { id: string; category_name: string; option_name: string }[]).map((t) => ({ value: t.id, label: `${t.option_name} (${t.category_name})` }))}
+          />
+
+          <section aria-label="Checks" className="rounded-panel border border-line bg-surface">
+            <h2 className="m-0 border-b border-line px-4 py-3 text-[13px] font-semibold">Checks</h2>
+            {checks.length === 0 ? (
+              <p className="m-0 px-4 py-3 text-muted">{status === "received" || status === "extracting" ? "The checks run once the document has been read." : "No checks have run."}</p>
+            ) : (
+              <ul className="m-0 list-none p-0">
+                {checks.map((c) => (
+                  <li key={c.check} className="flex flex-col gap-1 border-t border-divider px-4 py-2 first:border-t-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <span>{c.title}</span>
+                      <Chip tone={RESULT_TONE[c.result]}>{c.resultLabel}</Chip>
+                    </div>
+                    {c.result !== "pass" && c.reason && <span className="text-[12px] leading-normal text-muted">{c.reason}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <div className="flex flex-col gap-2">
+            <Button variant="primary" disabled={approval.blocked} className="h-10">
+              Approve and post draft bill to Xero
+            </Button>
+            <p className="m-0 text-[12px] text-muted">{approval.explanation}</p>
+            <div className="flex gap-2">
+              <Button className="flex-1" disabled>
+                Hold and contact supplier
+              </Button>
+              {bankFailed && (
+                <Button className="flex-1" disabled>
+                  Mark bank details verified
+                </Button>
+              )}
+              <Button variant="danger" disabled>
+                Reject
+              </Button>
+            </div>
+            <p className="m-0 text-[12px] text-muted">Hold, verify and reject are added with approvals.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

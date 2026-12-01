@@ -1,0 +1,101 @@
+// View model for the invoice detail screen: pure functions over what the database holds, unit tested.
+import { formatAmount, formatDate } from "@/lib/format";
+import type { InvoiceStatus } from "./status";
+
+export type DetailCheck = { check: string; title: string; result: "pass" | "warn" | "fail" | "na"; resultLabel: string; reason: string };
+
+const CHECK_TITLES: Record<string, string> = {
+  duplicate: "Duplicate invoice",
+  supplier: "Supplier matched in Xero",
+  totals: "Net plus VAT equals gross",
+  bank: "Bank details match supplier record",
+  sanity: "Date, VAT rate and currency",
+};
+const RESULT_LABEL = { pass: "Passed", warn: "Check", fail: "Failed", na: "Not applicable" } as const;
+
+/** The checks as stored by the checks engine, in a fixed order, with plain-English titles. */
+export function detailChecks(raw: unknown): { checks: DetailCheck[]; label: string | null } {
+  const obj = (raw ?? {}) as { results?: unknown; label?: unknown };
+  const list = Array.isArray(obj.results) ? obj.results : [];
+  const checks = list
+    .map((r) => r as { check?: unknown; result?: unknown; reason?: unknown })
+    .filter((r): r is { check: string; result: DetailCheck["result"]; reason?: unknown } => typeof r.check === "string" && ["pass", "warn", "fail", "na"].includes(r.result as string))
+    .map((r) => ({ check: r.check, title: CHECK_TITLES[r.check] ?? r.check, result: r.result, resultLabel: RESULT_LABEL[r.result], reason: typeof r.reason === "string" ? r.reason : "" }));
+  return { checks, label: typeof obj.label === "string" ? obj.label : null };
+}
+
+export type DetailInvoice = {
+  status: InvoiceStatus;
+  supplier_name_raw: string | null;
+  invoice_number: string | null;
+  invoice_date: string | null;
+  due_date: string | null;
+  currency: string | null;
+  net: number | string | null;
+  vat: number | string | null;
+  gross: number | string | null;
+  extraction: { confidence?: Record<string, number> } | null;
+};
+
+export type ExtractedField = { label: string; value: string; conf: number | null };
+
+/** The extracted fields with the model's per-field confidence (advisory only, shown small). */
+export function extractedFields(inv: DetailInvoice, bankDisplay: string | null): ExtractedField[] {
+  const conf = inv.extraction?.confidence ?? {};
+  const c = (k: string) => (typeof conf[k] === "number" ? conf[k] : null);
+  const money = (v: number | string | null) => (v === null || v === undefined ? "Not read" : formatAmount(v));
+  const fields: ExtractedField[] = [
+    { label: "Supplier", value: inv.supplier_name_raw ?? "Not read", conf: c("supplier_name") },
+    { label: "Invoice number", value: inv.invoice_number ?? "Not read", conf: c("invoice_number") },
+    { label: "Invoice date", value: inv.invoice_date ? formatDate(inv.invoice_date) : "Not read", conf: c("invoice_date") },
+    { label: "Due date", value: inv.due_date ? formatDate(inv.due_date) : "Not shown", conf: c("due_date") },
+    { label: "Net", value: money(inv.net), conf: c("net") },
+    { label: "VAT", value: money(inv.vat), conf: c("vat") },
+    { label: "Gross", value: money(inv.gross), conf: c("gross") },
+  ];
+  if (inv.currency !== "GBP") fields.push({ label: "Currency", value: inv.currency ?? "Not shown", conf: null });
+  fields.push({ label: "Bank details", value: bankDisplay ?? "None printed", conf: null });
+  return fields;
+}
+
+/** Whether the primary action could be used, and the one-line explanation shown under it. */
+export function approvalState(status: InvoiceStatus, checks: DetailCheck[]): { blocked: boolean; explanation: string } {
+  const failed = checks.filter((c) => c.result === "fail");
+  if (status === "flagged" || failed.length) {
+    const what = failed.map((c) => c.title.toLowerCase());
+    return { blocked: true, explanation: what.length ? `Approval is blocked until this is resolved: ${what.join("; ")}.` : "Approval is blocked while the invoice is flagged." };
+  }
+  if (status === "received" || status === "extracting") return { blocked: true, explanation: "The document is still being read." };
+  if (status === "approved" || status === "posting" || status === "posted") return { blocked: true, explanation: "This invoice has already been approved." };
+  if (status === "rejected") return { blocked: true, explanation: "This invoice was rejected." };
+  return { blocked: true, explanation: "Approving and posting to Xero is not available yet." };
+}
+
+export type AuditEvent = { created_at: string; event_type: string; actor_type: string; detail: { summary?: unknown } | null };
+
+const EVENT_TEXT: Record<string, string> = {
+  "invoice.uploaded": "Uploaded",
+  "invoice.received": "Received",
+  "invoice.extracted": "Fields read from the document",
+  "invoice.extraction_failed": "Could not be read",
+  "invoice.checked": "Checks run",
+  "invoice.duplicate_detected": "Same file as an earlier invoice",
+  "invoice.unreadable": "File could not be read",
+  "invoice.coding_changed": "Coding changed",
+};
+
+/** One audit-trail line: our own summary text, which never contains invoice contents. */
+export function auditLine(e: AuditEvent): string {
+  const summary = typeof e.detail?.summary === "string" ? e.detail.summary : null;
+  return summary ?? EVENT_TEXT[e.event_type] ?? e.event_type;
+}
+
+/** Previous and next invoice in the queue order, and this one's position ("4 of 42"). */
+export function queuePosition(ids: string[], id: string): { index: number; total: number; prev: string | null; next: string | null } {
+  const i = ids.indexOf(id);
+  if (i < 0) return { index: 0, total: ids.length, prev: null, next: null };
+  return { index: i + 1, total: ids.length, prev: i > 0 ? ids[i - 1] : null, next: i < ids.length - 1 ? ids[i + 1] : null };
+}
+
+/** Coding can be changed until an invoice is approved, posted or rejected. */
+export const CODING_EDITABLE: InvoiceStatus[] = ["needs_review", "ready", "flagged"];

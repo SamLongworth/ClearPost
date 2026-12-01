@@ -1,6 +1,7 @@
 "use client";
 
 import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-table";
+import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { CheckIndicator } from "@/components/ui/CheckIndicator";
@@ -55,7 +56,15 @@ export function ReviewQueue({ rows, subtitle, kpis, canUpload }: { rows: QueueRo
             />
           ),
         }),
-        helper.display({ id: "supplier", header: "Supplier", cell: ({ row }) => <span className="font-medium">{row.original.supplier}</span> }),
+        helper.display({
+          id: "supplier",
+          header: "Supplier",
+          cell: ({ row }) => (
+            <Link href={`/review-queue/${row.original.id}`} className="font-medium text-ink hover:text-accent">
+              {row.original.supplier}
+            </Link>
+          ),
+        }),
         helper.display({ id: "ref", header: "Invoice", cell: ({ row }) => row.original.ref }),
         helper.display({ id: "received", header: "Received", cell: ({ row }) => formatDateTime(row.original.receivedAt) }),
         helper.display({ id: "due", header: "Due", cell: ({ row }) => (row.original.dueDate ? formatDate(row.original.dueDate) : "-") }),

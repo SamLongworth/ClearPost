@@ -66,20 +66,21 @@ insert into public.connections (id, tenant_id, provider, external_org_id, extern
 
 -- checks: four indicators (duplicate, supplier, totals, bank) plus a plain-English label.
 -- The checks engine (Week 2) writes this same shape.
-create temporary table seed_checks (k text primary key, checks jsonb) on commit drop;
+-- The same shape the checks engine writes (lib/checks/engine.ts): five checks, each with a reason.
+create temporary table seed_checks (k text primary key, checks jsonb, reason text, coding_reason text) on commit drop;
 insert into seed_checks values
-  ('ok',        '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"pass"}],"label":"4 of 4 passed"}'),
-  ('bank',      '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"fail"}],"label":"Bank details differ"}'),
-  ('dup',       '{"results":[{"check":"duplicate","result":"fail"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"pass"}],"label":"Matches BP-20481"}'),
-  ('coding',    '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"warn"}],"label":"Coding unclear"}'),
-  ('vat',       '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"warn"}],"label":"Confirm VAT exempt"}'),
-  ('credit',    '{"results":[{"check":"duplicate","result":"pass"},{"check":"supplier","result":"pass"},{"check":"totals","result":"pass"},{"check":"bank","result":"warn"}],"label":"Credit note, confirm original"}');
+  ('ok',     '{"results":[{"check":"duplicate","result":"pass","label":"","reason":"No earlier invoice from this supplier has the same number, or the same amount and date."},{"check":"supplier","result":"pass","label":"","reason":"Matched to the supplier in Xero."},{"check":"totals","result":"pass","label":"","reason":"Net plus VAT equals the total, and the lines match."},{"check":"bank","result":"pass","label":"","reason":"The bank details match the account on file for this supplier."},{"check":"sanity","result":"pass","label":"","reason":"The date, VAT rates and currency are plausible."}],"label":"5 of 5 passed"}', null, 'This supplier''s bills are usually coded to this account (12 of 12).'),
+  ('bank',   '{"results":[{"check":"duplicate","result":"pass","label":"","reason":"No earlier invoice from this supplier has the same number, or the same amount and date."},{"check":"supplier","result":"pass","label":"","reason":"Matched to the supplier in Xero."},{"check":"totals","result":"pass","label":"","reason":"Net plus VAT equals the total, and the lines match."},{"check":"bank","result":"fail","label":"Bank details differ","reason":"The bank details differ from the account on file for this supplier. Confirm with the supplier by phone, using a number you already hold, before paying."},{"check":"sanity","result":"pass","label":"","reason":"The date, VAT rates and currency are plausible."}],"label":"Bank details differ"}', 'The bank details differ from the account on file for this supplier. Confirm with the supplier by phone, using a number you already hold, before paying.', 'This supplier''s bills are usually coded to this account (14 of 14).'),
+  ('dup',    '{"results":[{"check":"duplicate","result":"fail","label":"Possible duplicate","reason":"An earlier invoice from this supplier has the same total and a date within 3 days."},{"check":"supplier","result":"pass","label":"","reason":"Matched to the supplier in Xero."},{"check":"totals","result":"pass","label":"","reason":"Net plus VAT equals the total, and the lines match."},{"check":"bank","result":"pass","label":"","reason":"The bank details match the account on file for this supplier."},{"check":"sanity","result":"pass","label":"","reason":"The date, VAT rates and currency are plausible."}],"label":"Matches BP-20481"}', 'An earlier invoice from this supplier has the same total and a date within 3 days.', 'This supplier''s bills are usually coded to this account (12 of 12).'),
+  ('coding', '{"results":[{"check":"duplicate","result":"pass","label":"","reason":"No earlier invoice from this supplier has the same number, or the same amount and date."},{"check":"supplier","result":"pass","label":"","reason":"Matched to the supplier in Xero."},{"check":"totals","result":"pass","label":"","reason":"Net plus VAT equals the total, and the lines match."},{"check":"bank","result":"pass","label":"","reason":"The bank details match the account on file for this supplier."},{"check":"sanity","result":"pass","label":"","reason":"The date, VAT rates and currency are plausible."}],"label":"Coding unclear"}', 'The coding suggestion is below your confidence threshold. Confirm it.', 'This supplier''s bills have been coded to several accounts; this is the most common (3 of 5).'),
+  ('vat',    '{"results":[{"check":"duplicate","result":"pass","label":"","reason":"No earlier invoice from this supplier has the same number, or the same amount and date."},{"check":"supplier","result":"pass","label":"","reason":"Matched to the supplier in Xero."},{"check":"totals","result":"pass","label":"","reason":"Net plus VAT equals the total, and the lines match."},{"check":"bank","result":"pass","label":"","reason":"The bank details match the account on file for this supplier."},{"check":"sanity","result":"warn","label":"Check details","reason":"No VAT is charged, but this supplier normally charges VAT."}],"label":"Confirm VAT exempt"}', 'No VAT is charged, but this supplier normally charges VAT.', 'This supplier''s bills are usually coded to this account (12 of 12).'),
+  ('credit', '{"results":[{"check":"duplicate","result":"pass","label":"","reason":"No earlier invoice from this supplier has the same number, or the same amount and date."},{"check":"supplier","result":"pass","label":"","reason":"Matched to the supplier in Xero."},{"check":"totals","result":"pass","label":"","reason":"Net plus VAT equals the total, and the lines match."},{"check":"bank","result":"pass","label":"","reason":"The bank details match the account on file for this supplier."},{"check":"sanity","result":"warn","label":"Credit note","reason":"Credit note: confirm which invoice it relates to."}],"label":"Credit note, confirm original"}', 'Credit note: confirm which invoice it relates to.', 'This supplier''s bills are usually coded to this account (12 of 12).');
 
 -- Open invoices, relative to today so the demo always looks current.
 -- These are the nine rows of the approved review-queue design.
 insert into public.invoices (
   id, tenant_id, source, received_at, doc_type, status, supplier_name_raw, invoice_number,
-  invoice_date, due_date, net, vat, gross, nominal_suggested, confidence, checks
+  invoice_date, due_date, net, vat, gross, nominal_suggested, confidence, checks, error, coding_reason, currency, checked_at
 )
 select v.id::uuid, '00000000-0000-4000-8000-000000000001', v.source::public.invoice_source,
        date_trunc('day', now()) - (v.days_ago || ' days')::interval + v.at::time,
@@ -87,7 +88,8 @@ select v.id::uuid, '00000000-0000-4000-8000-000000000001', v.source::public.invo
        (date_trunc('day', now()) - (v.days_ago || ' days')::interval)::date,
        case when v.due_in is null then null
             else (date_trunc('day', now()) - (v.days_ago || ' days')::interval + (v.due_in || ' days')::interval)::date end,
-       v.net, v.vat, v.gross, v.code, v.conf, c.checks
+       v.net, v.vat, v.gross, v.code, v.conf, c.checks, c.reason, c.coding_reason, 'GBP',
+       date_trunc('day', now()) - (v.days_ago || ' days')::interval + v.at::time + interval '1 minute'
 from (values
   ('10000000-0000-4000-8000-000000000001', 'email',  3, '16:02:31', 'invoice',     'ready',        'Brightwell Packaging Ltd',      'BP-20481',  30, 1240.00, 248.00, 1488.00, '5010', 98, 'ok'),
   ('10000000-0000-4000-8000-000000000002', 'email',  3, '14:41:09', 'invoice',     'ready',        'Calder Valley Energy',          'CVE-77310',  9,  862.40,  43.12,  905.52, '7200', 96, 'ok'),
@@ -105,7 +107,7 @@ join seed_checks c on c.k = v.check_key;
 insert into public.invoices (
   tenant_id, source, received_at, doc_type, status, supplier_name_raw, invoice_number,
   invoice_date, due_date, net, vat, gross, nominal_suggested, confidence, checks,
-  approver_id, approved_at, xero_invoice_id, posted_at
+  approver_id, approved_at, xero_invoice_id, posted_at, currency, checked_at
 )
 select '00000000-0000-4000-8000-000000000001', 'email',
        ts - interval '2 hours', 'invoice', 'posted', s.name, s.prefix || '-' || (30000 + g)::text,
@@ -113,7 +115,7 @@ select '00000000-0000-4000-8000-000000000001', 'email',
        s.net + g, round((s.net + g) * 0.2, 2), round((s.net + g) * 1.2, 2), s.code, 92 + (g % 7),
        (select checks from seed_checks where k = 'ok'),
        case when g % 3 = 0 then '00000000-0000-4000-8000-0000000000a2'::uuid else '00000000-0000-4000-8000-0000000000a1'::uuid end,
-       ts, 'sample-' || g, ts + interval '5 minutes'
+       ts, 'sample-' || g, ts + interval '5 minutes', 'GBP', ts - interval '119 minutes'
 from generate_series(1, 36) as g
 cross join lateral (select now() - ((g * 26) || ' hours')::interval as ts) t
 cross join lateral (
@@ -130,11 +132,11 @@ cross join lateral (
 -- One invoice for the other tenant, so isolation is visible in the UI and in tests.
 insert into public.invoices (
   id, tenant_id, source, received_at, status, supplier_name_raw, invoice_number,
-  invoice_date, due_date, net, vat, gross, nominal_suggested, confidence, checks
+  invoice_date, due_date, net, vat, gross, nominal_suggested, confidence, checks, currency, checked_at
 ) values
   ('10000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-000000000002', 'upload', now() - interval '4 days', 'ready',
    'Northgate Couriers', 'NC-1001', (now() - interval '4 days')::date, (now() + interval '26 days')::date, 100.00, 20.00, 120.00, '7400', 95,
-   (select checks from seed_checks where k = 'ok'));
+   (select checks from seed_checks where k = 'ok'), 'GBP', now() - interval '4 days');
 
 -- Two posted invoices were edited before approval (feeds "Posted without edits").
 insert into public.invoice_events (tenant_id, invoice_id, actor_type, actor_id, event_type, detail, created_at)
