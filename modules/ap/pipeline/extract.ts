@@ -94,6 +94,8 @@ async function recordCalls(service: SupabaseClient, tenantId: string, invoiceId:
     cost_pence: usdToPence(c.costUsd, rate),
     outcome: c.outcome,
     cost_is_estimate: c.costIsEstimate,
+    response_model: c.responseModel,
+    stop_reason: c.stopReason,
   }));
   const tickets = real.map((c) => c.ticketId).filter((t): t is string => t !== null);
   if (tickets.length > 0) {

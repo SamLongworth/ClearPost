@@ -58,6 +58,18 @@ select is(public.ai_record_calls(
   array[(select id from t_res where name = 'a1'), (select id from t_res where name = 'a2')]), 1, 'ai_record_calls inserts the rows');
 select is((select count(*) from public.ai_spend_reservations where tenant_id = '22222222-0000-4000-8000-000000000001'), 0::bigint, 'recorded calls release their reservations');
 select ok((select cost_is_estimate from public.ai_calls where tenant_id = '22222222-0000-4000-8000-000000000001'), 'an estimated cost is recorded as an estimate');
+select ok((select response_model is null and stop_reason is null from public.ai_calls where tenant_id = '22222222-0000-4000-8000-000000000001'), 'a call with no reply has no reply model or stop reason');
+
+-- Migration 0022: the model that answered and its stop reason are recorded as sent.
+select has_column('public', 'ai_calls', 'response_model', 'ai_calls records the model that answered');
+select has_column('public', 'ai_calls', 'stop_reason', 'ai_calls records the stop reason');
+select is(public.ai_record_calls(
+  jsonb_build_array(jsonb_build_object('tenant_id', '22222222-0000-4000-8000-000000000002', 'invoice_id', null, 'purpose', 'extract', 'model', 'claude-haiku-5-5',
+    'input_tokens', 10, 'output_tokens', 5, 'cache_read_tokens', 0, 'cache_write_tokens', 0, 'latency_ms', 1, 'cost_usd', 0, 'usd_gbp_rate', 0.79,
+    'cost_pence', 0, 'outcome', 'ok', 'response_model', 'claude-haiku-5-5', 'stop_reason', 'end_turn')), '{}'), 1, 'ai_record_calls accepts reply model and stop reason');
+select ok((select response_model = 'claude-haiku-5-5' and stop_reason = 'end_turn' from public.ai_calls where tenant_id = '22222222-0000-4000-8000-000000000002' and outcome = 'ok'), 'reply model and stop reason are stored');
+select throws_ok($$insert into public.ai_calls (tenant_id, purpose, model, input_tokens, output_tokens, latency_ms, cost_usd, usd_gbp_rate, cost_pence, outcome, stop_reason)
+  values ('22222222-0000-4000-8000-000000000002', 'extract', 'm', 0, 0, 0, 0, 0.79, 0, 'ok', repeat('x', 40))$$, '23514', null, 'an oversized stop reason is refused');
 insert into t_res select 'a4', reservation_id, blocked_by from public.ai_reserve_spend('22222222-0000-4000-8000-000000000001', 0.4, 1000000, 1);
 insert into t_res select 'a5', reservation_id, blocked_by from public.ai_reserve_spend('22222222-0000-4000-8000-000000000001', 0.4, 1000000, 1);
 select ok((select id is not null from t_res where name = 'a4'), 'after recording $0.50, $0.40 more fits under $1');

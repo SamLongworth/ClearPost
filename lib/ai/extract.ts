@@ -33,6 +33,9 @@ export type CallRecord = {
   problems: Problem[];
   /** The spending reservation this call holds until it is recorded (database guard only). */
   ticketId: string | null;
+  /** The model that actually answered and its stop reason as sent; null when no reply came back. */
+  responseModel: string | null;
+  stopReason: string | null;
 };
 
 export type ExtractionOutcome = {
@@ -47,6 +50,8 @@ export type ExtractionOutcome = {
   declined: boolean;
   /** Fields outside the schema in ANY reply (both passes), e.g. a decision an injected document asked for. */
   unknownKeys: string[];
+  /** The first pass's reading when it was not accepted (for evals and diagnosis); null otherwise. Never stored. */
+  firstPassExtraction: Extraction | null;
 };
 
 /** Thrown when a call could not be made or failed, carrying the calls already made so their cost is recorded. */
@@ -94,7 +99,7 @@ export async function extractDocument(input: ExtractInput, deps: ExtractDeps): P
       const billed = mayHaveBeenBilled(deps.provider, err);
       await deps.guard.settle(ticket, billed ? estimate : 0);
       if (billed) {
-        calls.push({ purpose, model: pass.model, usage: ZERO_USAGE, latencyMs: 0, costUsd: estimate, costIsEstimate: true, outcome: "error", problems: [], ticketId: ticket.id });
+        calls.push({ purpose, model: pass.model, usage: ZERO_USAGE, latencyMs: 0, costUsd: estimate, costIsEstimate: true, outcome: "error", problems: [], ticketId: ticket.id, responseModel: null, stopReason: null });
       }
       throw new ExtractionInterrupted(calls, err);
     }
@@ -119,13 +124,13 @@ export async function extractDocument(input: ExtractInput, deps: ExtractDeps): P
       }
     }
     if (outcome !== "refusal" && problems.length > 0) outcome = "invalid";
-    calls.push({ purpose, model: pass.model, usage: result.usage, latencyMs: result.latencyMs, costUsd: cost, costIsEstimate: false, outcome, problems, ticketId: ticket.id });
+    calls.push({ purpose, model: pass.model, usage: result.usage, latencyMs: result.latencyMs, costUsd: cost, costIsEstimate: false, outcome, problems, ticketId: ticket.id, responseModel: result.responseModel ?? null, stopReason: result.rawStopReason ?? result.stopReason });
     return { extraction, problems };
   }
 
   const first = await attempt(FIRST_PASS, "extract");
   if (first.extraction && first.problems.length === 0) {
-    return { extraction: first.extraction, problems: [], calls, escalated: false, firstPassProblems: [], finalModel: FIRST_PASS.model, declined: false, unknownKeys: [...unknown] };
+    return { extraction: first.extraction, problems: [], calls, escalated: false, firstPassProblems: [], finalModel: FIRST_PASS.model, declined: false, unknownKeys: [...unknown], firstPassExtraction: null };
   }
 
   const second = await attempt(SECOND_PASS, "extract_escalated");
@@ -134,5 +139,5 @@ export async function extractDocument(input: ExtractInput, deps: ExtractDeps): P
   const problems = useSecond ? second.problems : first.problems;
   const finalModel = extraction ? (useSecond ? SECOND_PASS.model : FIRST_PASS.model) : null;
   const declined = extraction === null && calls.some((c) => c.outcome === "refusal");
-  return { extraction, problems, calls, escalated: true, firstPassProblems: first.problems, finalModel, declined, unknownKeys: [...unknown] };
+  return { extraction, problems, calls, escalated: true, firstPassProblems: first.problems, finalModel, declined, unknownKeys: [...unknown], firstPassExtraction: first.extraction };
 }

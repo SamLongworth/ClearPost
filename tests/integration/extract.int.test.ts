@@ -133,7 +133,7 @@ describe("reading an invoice", () => {
 
     // Cost: one Haiku call, in pence at the configured rate.
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ purpose: "extract", model: "claude-haiku-5-5", outcome: "ok", input_tokens: 4000, output_tokens: 900 });
+    expect(calls[0]).toMatchObject({ purpose: "extract", model: "claude-haiku-5-5", outcome: "ok", input_tokens: 4000, output_tokens: 900, response_model: "claude-haiku-5-5", stop_reason: "end_turn" });
     expect(Number(calls[0].cost_pence)).toBeCloseTo(usdToPence(Number(calls[0].cost_usd), RATE), 4);
     expect(Number(inv.cost_pence)).toBeCloseTo(Number(calls[0].cost_pence), 4);
 

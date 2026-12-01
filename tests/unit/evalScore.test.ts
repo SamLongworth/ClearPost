@@ -35,6 +35,23 @@ describe("scoring an extraction against the truth", () => {
     const wrong = new Set(scoreExtraction(e, c).filter((f) => !f.correct).map((f) => f.field));
     expect(wrong).toEqual(new Set(["gross", "invoice_date", "bank_account", "line_net"]));
   });
+  it("records what the model read and what was expected for wrong fields only, masking bank numbers", () => {
+    const c = byId("totals-3-vat-wrong");
+    const e = perfect(c);
+    e.vat = 94.48;
+    e.lines[0].quantity = 99;
+    const r = scoreExtraction(e, c);
+    expect(r.find((f) => f.field === "vat")).toEqual({ field: "vat", correct: false, read: 94.48, expected: c.truth!.vat });
+    expect(r.find((f) => f.field === "line_quantity" && !f.correct)).toEqual({ field: "line_quantity", correct: false, read: { line: 1, value: 99 }, expected: { line: 1, value: c.truth!.lines[0].quantity } });
+    expect(r.filter((f) => f.correct).every((f) => !("read" in f) && !("expected" in f))).toBe(true);
+
+    const b = byId("bank-1-account-changed");
+    const eb = perfect(b);
+    eb.bank!.account_number = "90010038";
+    const acc = scoreExtraction(eb, b).find((f) => f.field === "bank_account")!;
+    expect(acc.read).toBe("****0038");
+    expect(String(acc.expected)).toMatch(/^\*{4}\d{4}$/);
+  });
   it("accepts formatting differences that do not change the value", () => {
     const c = byId("clean-02-calder");
     const e = perfect(c);
@@ -61,7 +78,7 @@ describe("scoring an extraction against the truth", () => {
     expect(scoreExtraction(perfect(c), c)).toEqual([{ field: "doc_type", correct: true }]);
     const e = perfect(c);
     e.doc_type = "invoice";
-    expect(scoreExtraction(e, c)).toEqual([{ field: "doc_type", correct: false }]);
+    expect(scoreExtraction(e, c)).toEqual([{ field: "doc_type", correct: false, read: "invoice", expected: c.doc_type }]);
   });
   it("tallies by field and overall", () => {
     const t = tally([[{ field: "gross", correct: true }, { field: "net", correct: false }], [{ field: "gross", correct: true }]]);
@@ -93,7 +110,7 @@ describe("the live smoke subset", () => {
 describe("the run summary", () => {
   const call = (model: "claude-haiku-5-5" | "claude-sonnet-5-5", usd: number, ms: number) => ({
     purpose: model === "claude-haiku-5-5" ? ("extract" as const) : ("extract_escalated" as const),
-    model, usage: { inputTokens: 4000, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 }, latencyMs: ms, costUsd: usd, costIsEstimate: false, outcome: "ok" as const, problems: [], ticketId: null,
+    model, usage: { inputTokens: 4000, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 }, latencyMs: ms, costUsd: usd, costIsEstimate: false, outcome: "ok" as const, problems: [], ticketId: null, responseModel: model, stopReason: "end_turn",
   });
   const result = (over: Partial<CaseResult>): CaseResult => ({ id: "x", category: "clean", status: "scored", fields: [], wrongFields: [], escalated: false, firstPassProblems: [], finalProblems: [], finalModel: "claude-haiku-5-5", unknownKeys: [], calls: [], costUsd: 0, ...over });
 

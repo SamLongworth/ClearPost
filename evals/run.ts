@@ -60,6 +60,8 @@ export type CaseResult = {
   unknownKeys: string[];
   calls: CallRecord[];
   costUsd: number;
+  /** For an escalated case: the first pass's wrong fields, with what it read (null if it read nothing). */
+  firstPassWrong?: FieldResult[] | null;
 };
 
 export type RunSummary = ReturnType<typeof summarise>;
@@ -145,6 +147,7 @@ async function runCases(cases: Case[], provider: ExtractionProvider, guard: Spen
       throw err;
     }
     const fields = scoreExtraction(outcome.extraction, c);
+    const firstPassWrong = outcome.escalated ? (outcome.firstPassExtraction ? scoreExtraction(outcome.firstPassExtraction, c).filter((f) => !f.correct) : null) : undefined;
     results.push({
       id: c.id,
       category: c.category,
@@ -158,8 +161,17 @@ async function runCases(cases: Case[], provider: ExtractionProvider, guard: Spen
       unknownKeys: outcome.unknownKeys,
       calls: outcome.calls,
       costUsd: outcome.calls.reduce((t, k) => t + k.costUsd, 0),
+      firstPassWrong,
     });
-    process.stdout.write(`  ${c.id.padEnd(34)} ${results[results.length - 1].wrongFields.length === 0 ? "ok" : "WRONG: " + results[results.length - 1].wrongFields.join(", ")}${outcome.escalated ? "  [escalated]" : ""}\n`);
+    const wrong = fields.filter((f) => !f.correct);
+    const show = (list: FieldResult[]) => list.map((f) => `${f.field} (read ${JSON.stringify(f.read)}, expected ${JSON.stringify(f.expected)})`).join("; ");
+    const pad = "".padEnd(34);
+    process.stdout.write(`  ${c.id.padEnd(34)} ${wrong.length === 0 ? "ok" : "WRONG: " + show(wrong)}${outcome.escalated ? "  [escalated]" : ""}\n`);
+    if (outcome.escalated && firstPassWrong?.length) process.stdout.write(`  ${pad} first pass wrong: ${show(firstPassWrong)}\n`);
+    for (const k of outcome.calls) {
+      if (k.responseModel !== null && k.responseModel !== k.model) process.stdout.write(`  ${pad} NOTE: asked for ${k.model}, answered by ${k.responseModel}\n`);
+    }
+    if (outcome.escalated) process.stdout.write(`  ${pad} replies: ${outcome.calls.map((k) => `${k.responseModel ?? "no reply"} stop=${k.stopReason ?? "-"} in ${k.usage.inputTokens} / out ${k.usage.outputTokens}`).join(" | ")}\n`);
   }
   return { results, abortedBy };
 }

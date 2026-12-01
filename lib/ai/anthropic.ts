@@ -85,6 +85,8 @@ export function createAnthropicProvider(apiKey: string, options: { fetch?: typeo
           cacheWriteTokens: response.usage.cache_creation_input_tokens ?? 0,
         },
         latencyMs: Date.now() - started,
+        responseModel: typeof response.model === "string" ? response.model.slice(0, 64) : null,
+        rawStopReason: typeof stop === "string" ? stop.slice(0, 32) : null,
       };
     },
   };

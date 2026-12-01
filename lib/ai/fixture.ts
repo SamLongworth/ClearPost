@@ -97,10 +97,10 @@ export function createFixtureProvider(index: FixtureIndex | (() => FixtureIndex)
       cached ??= (index as () => FixtureIndex)();
       const entry = cached[sha256Hex(call.bytes)];
       const usage = options.usage?.(call) ?? ZERO_USAGE;
-      if (!entry) return { rawJson: null, stopReason: "end_turn", usage, latencyMs: 0 };
+      if (!entry) return { rawJson: null, stopReason: "end_turn", usage, latencyMs: 0, responseModel: call.model, rawStopReason: "end_turn" };
       const raw = entryToRaw(entry);
       const out = options.transform ? options.transform(call, raw, entry) : raw;
-      return { rawJson: out, stopReason: "end_turn", usage, latencyMs: 0 };
+      return { rawJson: out, stopReason: "end_turn", usage, latencyMs: 0, responseModel: call.model, rawStopReason: "end_turn" };
     },
   };
 }

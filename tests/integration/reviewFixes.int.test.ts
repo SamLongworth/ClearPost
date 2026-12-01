@@ -186,7 +186,7 @@ describe("H2 and M5: provider failures", () => {
     await expect(runExtract(service, id, TENANT, deps(failing(new AiTransientError("timeout", true))))).rejects.toBeInstanceOf(AiTransientError);
     const { inv, calls } = await load(id);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ outcome: "error", cost_is_estimate: true, input_tokens: 0 });
+    expect(calls[0]).toMatchObject({ outcome: "error", cost_is_estimate: true, input_tokens: 0, response_model: null, stop_reason: null });
     expect(Number(calls[0].cost_usd)).toBeCloseTo(estimateCallUsd("claude-haiku-5-5", { pages: 1, isImage: false }), 5);
     expect(inv.status).toBe("extracting"); // the job is retried
   });

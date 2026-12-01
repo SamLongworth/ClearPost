@@ -99,6 +99,26 @@ describe("H2: the SDK never retries on its own", () => {
     expect(r.usage).toMatchObject({ inputTokens: 1200, outputTokens: 300 });
     expect(f.requests[0].body.max_tokens).toBe(MAX_OUTPUT_TOKENS);
   });
+
+  it("reports which model actually answered and the stop reason exactly as sent", async () => {
+    const f = fakeFetch([{ status: 200, body: { ...okBody, model: "claude-haiku-5-5", stop_reason: "end_turn" } }]);
+    const r = await createAnthropicProvider("test-key", { fetch: f.fn }).extract(call);
+    expect(r.responseModel).toBe("claude-haiku-5-5");
+    expect(r.rawStopReason).toBe("end_turn");
+  });
+
+  it("carries the reply's model and stop reason into each call record, and null for a call with no reply", async () => {
+    const answered: ExtractionProvider = {
+      name: "anthropic",
+      extract: async () => ({ rawJson: { doc_type: "other", supplier_name: "X", confidence: { supplier_name: 100 } }, stopReason: "end_turn", usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 }, latencyMs: 1, responseModel: "claude-haiku-5-5", rawStopReason: "end_turn" }),
+    };
+    const input = { bytes: new Uint8Array([1]), mime: "application/pdf" as const, pages: 1 };
+    const ok = await extractDocument(input, { provider: answered, guard: new RunSpendGuard(5) });
+    expect(ok.calls[0]).toMatchObject({ responseModel: "claude-haiku-5-5", stopReason: "end_turn" });
+    const silent: ExtractionProvider = { name: "anthropic", extract: async () => Promise.reject(new AiTransientError("timeout", true)) };
+    const err = await extractDocument(input, { provider: silent, guard: new RunSpendGuard(5) }).catch((e) => e);
+    expect(err.calls[0]).toMatchObject({ responseModel: null, stopReason: null, costIsEstimate: true });
+  });
 });
 
 describe("H2: every attempt goes through the spending guard and a possibly-billed failure is recorded", () => {

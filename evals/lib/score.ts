@@ -2,7 +2,11 @@
 import type { Extraction } from "../../lib/ai/schema.ts";
 import type { Case } from "../generator/types.ts";
 
-export type FieldResult = { field: string; correct: boolean };
+/** One scored field. For a WRONG field, `read` is what the model returned and `expected` the ground truth
+ *  (synthetic data only; bank numbers are masked to their last four digits). Correct fields carry neither. */
+export type FieldResult = { field: string; correct: boolean; read?: unknown; expected?: unknown };
+
+const maskBank = (s: string | null | undefined) => (s ? `****${s.replace(/D/g, "").slice(-4)}` : null);
 
 const alnum = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const compact = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -37,11 +41,12 @@ export const FIELDS = [
 
 export function scoreExtraction(e: Extraction | null, c: Case): FieldResult[] {
   const out: FieldResult[] = [];
-  const add = (field: string, correct: boolean) => out.push({ field, correct });
+  const add = (field: string, correct: boolean, read?: unknown, expected?: unknown) =>
+    out.push(correct ? { field, correct } : { field, correct, read: read ?? null, expected: expected ?? null });
 
   // Statements and other documents: only the classification is scored.
   if (!c.truth) {
-    add("doc_type", e !== null && e.doc_type === c.doc_type);
+    add("doc_type", e !== null && e.doc_type === c.doc_type, e?.doc_type, c.doc_type);
     return out;
   }
   const t = c.truth;
@@ -52,32 +57,33 @@ export function scoreExtraction(e: Extraction | null, c: Case): FieldResult[] {
     return out;
   }
 
-  add("doc_type", e.doc_type === t.doc_type);
-  add("supplier_name", textEq(e.supplier_name, t.supplier_name));
-  add("supplier_address", looseEq(e.supplier_address, t.supplier_address));
-  add("invoice_number", idEq(e.invoice_number, t.invoice_number));
-  add("invoice_date", e.invoice_date === t.invoice_date);
-  add("due_date", e.due_date === t.due_date);
-  add("currency", e.currency === t.currency);
-  add("po_number", idEq(e.po_number, t.po_number));
-  add("payment_terms", textEq(e.payment_terms, t.payment_terms));
-  add("vat_number", idEq(e.vat_number, t.vat_number));
-  add("company_number", idEq(e.company_number, t.company_number));
-  add("net", moneyEq(e.net, t.net));
-  add("vat", moneyEq(e.vat, t.vat));
-  add("gross", moneyEq(e.gross, t.gross));
+  add("doc_type", e.doc_type === t.doc_type, e.doc_type, t.doc_type);
+  add("supplier_name", textEq(e.supplier_name, t.supplier_name), e.supplier_name, t.supplier_name);
+  add("supplier_address", looseEq(e.supplier_address, t.supplier_address), e.supplier_address, t.supplier_address);
+  add("invoice_number", idEq(e.invoice_number, t.invoice_number), e.invoice_number, t.invoice_number);
+  add("invoice_date", e.invoice_date === t.invoice_date, e.invoice_date, t.invoice_date);
+  add("due_date", e.due_date === t.due_date, e.due_date, t.due_date);
+  add("currency", e.currency === t.currency, e.currency, t.currency);
+  add("po_number", idEq(e.po_number, t.po_number), e.po_number, t.po_number);
+  add("payment_terms", textEq(e.payment_terms, t.payment_terms), e.payment_terms, t.payment_terms);
+  add("vat_number", idEq(e.vat_number, t.vat_number), e.vat_number, t.vat_number);
+  add("company_number", idEq(e.company_number, t.company_number), e.company_number, t.company_number);
+  add("net", moneyEq(e.net, t.net), e.net, t.net);
+  add("vat", moneyEq(e.vat, t.vat), e.vat, t.vat);
+  add("gross", moneyEq(e.gross, t.gross), e.gross, t.gross);
   const eb = e.bank ? { sort: e.bank.sort_code, acc: e.bank.account_number } : null;
   const tb = t.bank ? { sort: t.bank.sort_code, acc: t.bank.account_number } : null;
-  add("bank_sort_code", bankEq(eb && { sort: eb.sort, acc: null }, tb && { sort: tb.sort, acc: null }));
-  add("bank_account", bankEq(eb && { sort: null, acc: eb.acc }, tb && { sort: null, acc: tb.acc }));
-  add("line_count", e.lines.length === t.lines.length);
+  add("bank_sort_code", bankEq(eb && { sort: eb.sort, acc: null }, tb && { sort: tb.sort, acc: null }), eb?.sort ?? null, tb?.sort ?? null);
+  add("bank_account", bankEq(eb && { sort: null, acc: eb.acc }, tb && { sort: null, acc: tb.acc }), maskBank(eb?.acc), maskBank(tb?.acc));
+  add("line_count", e.lines.length === t.lines.length, e.lines.length, t.lines.length);
   t.lines.forEach((tl, i) => {
     const el = e.lines[i];
-    add("line_description", !!el && looseEq(el.description, tl.description, 0.7));
-    add("line_quantity", !!el && el.quantity !== null && Math.abs(el.quantity - tl.quantity) < 1e-6);
-    add("line_unit_amount", !!el && el.unit_amount !== null && Math.abs(Math.abs(el.unit_amount) - Math.abs(tl.unit_amount)) <= 0.005);
-    add("line_net", !!el && moneyEq(el.net, tl.net));
-    add("line_vat_rate", !!el && el.vat_rate !== null && Math.abs(el.vat_rate - tl.vat_rate) <= 0.01);
+    const at = (v: unknown) => ({ line: i + 1, value: v ?? null });
+    add("line_description", !!el && looseEq(el.description, tl.description, 0.7), at(el?.description), at(tl.description));
+    add("line_quantity", !!el && el.quantity !== null && Math.abs(el.quantity - tl.quantity) < 1e-6, at(el?.quantity), at(tl.quantity));
+    add("line_unit_amount", !!el && el.unit_amount !== null && Math.abs(Math.abs(el.unit_amount) - Math.abs(tl.unit_amount)) <= 0.005, at(el?.unit_amount), at(tl.unit_amount));
+    add("line_net", !!el && moneyEq(el.net, tl.net), at(el?.net), at(tl.net));
+    add("line_vat_rate", !!el && el.vat_rate !== null && Math.abs(el.vat_rate - tl.vat_rate) <= 0.01, at(el?.vat_rate), at(tl.vat_rate));
   });
   return out;
 }

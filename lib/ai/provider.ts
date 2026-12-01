@@ -15,6 +15,9 @@ export type ProviderResult = {
   stopReason: "end_turn" | "max_tokens" | "refusal" | "other";
   usage: Usage;
   latencyMs: number;
+  /** The model the provider says actually answered, and its stop reason exactly as sent (for audit). */
+  responseModel?: string | null;
+  rawStopReason?: string | null;
 };
 
 /** One way of getting a document read. Live calls the Anthropic API; fixture replays recorded results. */
