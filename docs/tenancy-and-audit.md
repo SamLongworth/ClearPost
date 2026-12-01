@@ -34,6 +34,18 @@ Encrypted Xero tokens live in `connection_secrets`, apart from `connections`. RL
 2. `alter default privileges` in migration 0008 removes automatic grants for `anon` and `authenticated`; grant back only what the policies use.
 3. Add a pgTAP isolation test. Test 010 fails the build if a public table has RLS off or lacks `tenant_id`.
 
-## Not enforced in the database yet
+## Two-step verification (MFA) in the database
 
-- Mandatory MFA for admins is enforced in the app (`lib/tenancy/context.ts`). The database trusts the session. A database-level `aal2` rule can be added if you want it as a second line.
+`public.is_aal2()` reads the `aal` claim of the session's JWT. Restrictive policies (ANDed with the normal ones) require it for:
+
+- every user write: invoice insert/update, tenant_settings update, and `log_event()`;
+- every read of `connections` and `tenant_settings`, for all roles.
+
+A user who has only entered a password (aal1) can still read invoices, suppliers and the audit log, but sees no connections or settings and cannot change anything. The app sends admins and approvers to enrol or verify before they reach any page; viewers may enrol voluntarily. Test 070 fails the build if a new user write policy is added without a matching restrictive aal2 policy.
+
+## Reference data and jobs
+
+- `suppliers`, `nominal_accounts`, `tax_rates`, `tracking_options`: members read, only the service role writes (sync). `suppliers` bank columns are not granted to any client role, so `select *` on suppliers is refused; select named columns.
+- `invoices.supplier_id` must point at a supplier in the same tenant (composite foreign key).
+- `jobs`: service role only. `claim_jobs()` hands each due job to one worker (`for update skip locked`) and reclaims jobs whose worker died after 10 minutes.
+- `tenant_member_names(tenant)`: members get id and display name of people in their own tenant, nothing else from `auth.users`.

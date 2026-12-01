@@ -1,79 +1,85 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
+import { Notice } from "@/components/ui/Notice";
 import { Panel, PanelHeader } from "@/components/ui/Panel";
-import { formatActivityTime } from "@/lib/format";
+import { formatActivityTime, formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { getShellContext, type Role } from "@/lib/tenancy/context";
 import { MODULES } from "@/lib/tenancy/modules";
+import { XERO_MESSAGES } from "@/lib/xero/messages";
 
 export const metadata: Metadata = { title: "Overview" };
 
 const AWAITING = ["needs_review", "ready", "flagged"];
 
-const PROVIDERS = [
-  { provider: "xero", name: "Xero" },
-  { provider: "mailbox", name: "Invoice mailbox" },
-  { provider: "sage", name: "Sage" },
-] as const;
+type ConnRow = { provider: string; external_org_name: string | null; status: string; last_synced_at: string | null };
 
-type ConnectionView = { name: string; detail: string; tone: ChipTone; state: string; action: string };
+function XeroAction({ row, role }: { row: ConnRow | undefined; role: Role }) {
+  const connected = row && row.status !== "disconnected" && row.status !== "revoked";
+  const connectForm = (label: string) =>
+    role === "admin" ? (
+      <form action="/api/xero/connect" method="post">
+        <Button type="submit" size="sm" className="px-3" variant={label === "Reconnect" ? "primary" : "secondary"}>
+          {label}
+        </Button>
+      </form>
+    ) : (
+      <Button size="sm" className="px-3" disabled title="Only an admin can connect Xero.">
+        {label}
+      </Button>
+    );
+  if (!connected) return connectForm("Connect");
+  return (
+    <div className="flex gap-2">
+      {row.status === "needs_reauth" ? connectForm("Reconnect") : null}
+      <ButtonLink href="/connections/xero" size="sm" className="px-3">
+        Manage
+      </ButtonLink>
+    </div>
+  );
+}
 
-function describeConnection(
-  provider: (typeof PROVIDERS)[number]["provider"],
-  row: { external_org_name: string | null; status: string } | undefined,
-): Omit<ConnectionView, "name"> {
+function xeroState(row: ConnRow | undefined): { detail: string; tone: ChipTone; state: string } {
   if (!row || row.status === "disconnected" || row.status === "revoked") {
-    const detail =
-      provider === "sage"
-        ? "No Sage organisation linked to this account."
-        : provider === "xero"
-          ? "No Xero organisation linked to this account."
-          : "No invoice mailbox is forwarding to Clearpost yet.";
-    return { detail, tone: "review", state: "Not connected", action: "Connect" };
+    return { detail: "No Xero organisation linked to this account.", tone: "review", state: "Not connected" };
   }
   if (row.status === "needs_reauth") {
     return {
-      detail: `${row.external_org_name ?? "Connection"}. Sign in to Xero again to continue syncing.`,
+      detail: `${row.external_org_name ?? "Xero"}. Authorisation expired. An admin needs to reconnect.`,
       tone: "flagged",
       state: "Needs reconnecting",
-      action: "Manage",
     };
   }
-  if (provider === "mailbox") {
-    return {
-      detail: `${row.external_org_name ?? "Mailbox"}. Forwarding to Clearpost.`,
-      tone: "ready",
-      state: "Receiving",
-      action: "Manage",
-    };
-  }
-  return { detail: row.external_org_name ?? "", tone: "ready", state: "Connected", action: "Manage" };
+  const synced = row.last_synced_at ? `Last synced ${formatDateTime(row.last_synced_at)}.` : "First sync in progress.";
+  return { detail: `${row.external_org_name ?? "Xero"}. ${synced}`, tone: "ready", state: "Connected" };
 }
 
-export default async function OverviewPage() {
+export default async function OverviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await getShellContext();
   const supabase = await createClient();
+  const params = await searchParams;
+  const flash = typeof params.xero === "string" ? XERO_MESSAGES[params.xero] : undefined;
 
   const [entitlements, connections, events, awaiting] = await Promise.all([
     supabase.from("module_entitlements").select("module_key, status").eq("tenant_id", ctx.tenant.id),
-    supabase.from("connections").select("provider, external_org_name, status").eq("tenant_id", ctx.tenant.id),
+    // Returns no rows without two-step verification (database policy).
+    supabase.from("connections").select("provider, external_org_name, status, last_synced_at").eq("tenant_id", ctx.tenant.id),
     supabase
       .from("invoice_events")
       .select("id, event_type, detail, created_at")
       .eq("tenant_id", ctx.tenant.id)
       .order("created_at", { ascending: false })
       .limit(6),
-    supabase
-      .from("invoices")
-      .select("id", { count: "exact", head: true })
-      .eq("tenant_id", ctx.tenant.id)
-      .in("status", AWAITING),
+    supabase.from("invoices").select("id", { count: "exact", head: true }).eq("tenant_id", ctx.tenant.id).in("status", AWAITING),
   ]);
 
   const entitlementByKey = new Map((entitlements.data ?? []).map((e) => [e.module_key, e.status]));
-  const connectionByProvider = new Map((connections.data ?? []).map((c) => [c.provider, c]));
+  const byProvider = new Map(((connections.data ?? []) as ConnRow[]).map((c) => [c.provider, c]));
   const awaitingCount = awaiting.count ?? 0;
+  const xero = xeroState(byProvider.get("xero"));
+  const mailbox = byProvider.get("mailbox");
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-7 px-8 py-6">
@@ -81,6 +87,8 @@ export default async function OverviewPage() {
         <h1 className="m-0 text-[22px] font-semibold tracking-[-0.015em]">{ctx.tenant.name}</h1>
         <p className="mb-0 mt-1 text-muted">Your finance automation modules, connections and recent activity.</p>
       </div>
+
+      {flash ? <Notice tone={flash.tone}>{flash.text}</Notice> : null}
 
       <section aria-labelledby="modules-heading">
         <h2 id="modules-heading" className="mb-3 mt-0 text-[13px] font-semibold">
@@ -119,23 +127,48 @@ export default async function OverviewPage() {
       <div className="flex flex-wrap items-start gap-4">
         <Panel label="Connections" className="min-w-0 flex-[1_1_440px]">
           <PanelHeader>Connections</PanelHeader>
-          <ul className="m-0 list-none p-0">
-            {PROVIDERS.map((p) => {
-              const v = describeConnection(p.provider, connectionByProvider.get(p.provider));
-              return (
-                <li key={p.provider} className="flex items-center gap-3 border-t border-divider px-4 py-3 first:border-t-0">
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium">{p.name}</div>
-                    <div className="mt-0.5 text-[12px] text-muted">{v.detail}</div>
+          {!ctx.aal2 ? (
+            <p className="m-0 px-4 py-3 text-muted">
+              Connection details are shown after two-step verification. <Link href="/mfa">Set it up now</Link>.
+            </p>
+          ) : (
+            <ul className="m-0 list-none p-0">
+              <li className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">Xero</div>
+                  <div className="mt-0.5 text-[12px] text-muted">{xero.detail}</div>
+                </div>
+                <Chip tone={xero.tone}>{xero.state}</Chip>
+                <XeroAction row={byProvider.get("xero")} role={ctx.role} />
+              </li>
+              <li className="flex items-center gap-3 border-t border-divider px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">Invoice mailbox</div>
+                  <div className="mt-0.5 text-[12px] text-muted">
+                    {mailbox && mailbox.status === "connected"
+                      ? `${mailbox.external_org_name ?? "Mailbox"}. Forwarding to Clearpost.`
+                      : "No invoice mailbox is forwarding to Clearpost yet."}
                   </div>
-                  <Chip tone={v.tone}>{v.state}</Chip>
-                  <Button size="sm" className="px-3" disabled title="Available once the connection screens are built.">
-                    {v.action}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+                </div>
+                <Chip tone={mailbox?.status === "connected" ? "ready" : "review"}>
+                  {mailbox?.status === "connected" ? "Receiving" : "Not connected"}
+                </Chip>
+                <Button size="sm" className="px-3" disabled title="Mailbox settings arrive with invoice intake.">
+                  Manage
+                </Button>
+              </li>
+              <li className="flex items-center gap-3 border-t border-divider px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">Sage</div>
+                  <div className="mt-0.5 text-[12px] text-muted">No Sage organisation linked to this account.</div>
+                </div>
+                <Chip tone="review">Not connected</Chip>
+                <Button size="sm" className="px-3" disabled title="Sage support arrives in a later release.">
+                  Connect
+                </Button>
+              </li>
+            </ul>
+          )}
         </Panel>
 
         <Panel label="Recent activity" className="min-w-0 flex-[1_1_440px]">

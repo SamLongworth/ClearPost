@@ -11,7 +11,8 @@
     "test": "vitest run",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
-    "db:test": "supabase test db"
+    "db:test": "supabase test db",
+    "test:int": "node scripts/test-integration.mjs"
   },
   "dependencies": {
     "@radix-ui/react-tabs": "^1.2.1",

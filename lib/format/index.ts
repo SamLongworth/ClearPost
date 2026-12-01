@@ -52,6 +52,44 @@ export function formatActivityTime(input: Date | string, now: Date = new Date())
   return `${p.day} ${MONTHS[p.month - 1]} ${hm}`;
 }
 
+/** The UTC instant of midnight in Europe/London on the given day (handles BST). */
+export function londonMidnight(year: number, month1to12: number, day: number): Date {
+  const guess = Date.UTC(year, month1to12 - 1, day);
+  const p = parts(new Date(guess));
+  const londonAsUtc = Date.UTC(p.year, p.month - 1, p.day, +p.hh, +p.mm, +p.ss);
+  return new Date(guess - (londonAsUtc - guess));
+}
+
+/** [start, end) of a "YYYY-MM" period in Europe/London, or null if malformed. */
+export function periodRange(period: string): { start: Date; end: Date; year: number; month: number } | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(period);
+  if (!m) return null;
+  const year = +m[1];
+  const month = +m[2];
+  if (month < 1 || month > 12) return null;
+  const start = londonMidnight(year, month, 1);
+  const end = month === 12 ? londonMidnight(year + 1, 1, 1) : londonMidnight(year, month + 1, 1);
+  return { start, end, year, month };
+}
+
+/** Today's date (YYYY-MM-DD) in Europe/London. */
+export function londonToday(now: Date = new Date()): string {
+  const p = parts(now);
+  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+}
+
+const FULL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export function formatMonthLong(year: number, month1to12: number): string {
+  return `${FULL_MONTHS[month1to12 - 1]} ${year}`;
+}
+
+/** "S. Longworth" from "Sam Longworth". */
+export function shortName(full: string): string {
+  const words = full.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return full.trim();
+  return `${words[0][0].toUpperCase()}. ${words[words.length - 1]}`;
+}
+
 /** "Nov 2026". */
 export function formatMonth(year: number, month1to12: number): string {
   return `${MONTHS[month1to12 - 1]} ${year}`;

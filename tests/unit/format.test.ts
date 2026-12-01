@@ -7,7 +7,9 @@ import {
   formatMoney,
   formatSyncTime,
   initials,
+  periodRange,
   recentMonths,
+  shortName,
 } from "@/lib/format";
 
 describe("dates (Europe/London)", () => {
@@ -56,6 +58,22 @@ describe("amounts", () => {
   it("adds the pound sign for headings and KPIs", () => {
     expect(formatMoney(14862.4)).toBe("£14,862.40");
     expect(formatMoney(-82.5)).toBe("(£82.50)");
+  });
+});
+
+describe("periods", () => {
+  it("gives London month boundaries, including British Summer Time", () => {
+    const nov = periodRange("2026-11")!;
+    expect(nov.start.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+    expect(nov.end.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    const jul = periodRange("2026-07")!;
+    expect(jul.start.toISOString()).toBe("2026-06-30T23:00:00.000Z");
+    expect(periodRange("2026-13")).toBeNull();
+    expect(periodRange("nope")).toBeNull();
+  });
+  it("shortens names for the approver column", () => {
+    expect(shortName("Sam Longworth")).toBe("S. Longworth");
+    expect(shortName("viewer")).toBe("viewer");
   });
 });
 

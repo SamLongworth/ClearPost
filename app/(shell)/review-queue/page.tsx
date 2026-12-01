@@ -1,8 +1,124 @@
 import type { Metadata } from "next";
-import { PagePlaceholder } from "@/components/shell/PagePlaceholder";
+import { KpiStrip } from "@/components/ui/KpiStrip";
+import { formatMoney, formatMonth, formatMonthLong, londonToday, periodRange, recentMonths, shortName } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import { getShellContext } from "@/lib/tenancy/context";
+import { ReviewQueue } from "@/modules/ap/components/ReviewQueue";
+import { computeKpis, parseChecks, type QueueRow } from "@/modules/ap/queue";
+import { OPEN_STATUSES, type InvoiceStatus } from "@/modules/ap/status";
 
 export const metadata: Metadata = { title: "Review queue" };
 
-export default function Page() {
-  return <PagePlaceholder title="Review queue" note="This screen is built in Week 1, Day 5." />;
+const COLUMNS =
+  "id, supplier_name_raw, invoice_number, received_at, due_date, net, vat, gross, nominal_suggested, checks, confidence, status, approver_id, posted_at";
+
+type InvoiceRecord = {
+  id: string;
+  supplier_name_raw: string | null;
+  invoice_number: string | null;
+  received_at: string;
+  due_date: string | null;
+  net: string | number | null;
+  vat: string | number | null;
+  gross: string | number | null;
+  nominal_suggested: string | null;
+  checks: unknown;
+  confidence: number | null;
+  status: InvoiceStatus;
+  approver_id: string | null;
+  posted_at: string | null;
+};
+
+export default async function ReviewQueuePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const ctx = await getShellContext();
+  const supabase = await createClient();
+  const params = await searchParams;
+  const defaultPeriod = recentMonths(1)[0].value;
+  const range = periodRange(typeof params.period === "string" ? params.period : defaultPeriod) ?? periodRange(defaultPeriod)!;
+
+  const [open, posted, receivedInPeriod, names] = await Promise.all([
+    supabase.from("invoices").select(COLUMNS).eq("tenant_id", ctx.tenant.id).in("status", OPEN_STATUSES).order("received_at", { ascending: false }).limit(500),
+    supabase
+      .from("invoices")
+      .select(COLUMNS)
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("status", "posted")
+      .gte("posted_at", range.start.toISOString())
+      .lt("posted_at", range.end.toISOString())
+      .order("received_at", { ascending: false })
+      .limit(1000),
+    supabase
+      .from("invoices")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", ctx.tenant.id)
+      .gte("received_at", range.start.toISOString())
+      .lt("received_at", range.end.toISOString()),
+    supabase.rpc("tenant_member_names", { p_tenant: ctx.tenant.id }),
+  ]);
+
+  const nameById = new Map(((names.data ?? []) as { user_id: string; full_name: string }[]).map((n) => [n.user_id, shortName(n.full_name)]));
+  const toRow = (r: InvoiceRecord): QueueRow => {
+    const checks = parseChecks(r.checks);
+    return {
+      id: r.id,
+      supplier: r.supplier_name_raw ?? "Unknown supplier",
+      ref: r.invoice_number ?? "",
+      receivedAt: r.received_at,
+      dueDate: r.due_date,
+      net: Number(r.net ?? 0),
+      vat: Number(r.vat ?? 0),
+      gross: Number(r.gross ?? 0),
+      nominal: r.nominal_suggested,
+      checks: checks.results,
+      checkLabel: checks.label,
+      confidence: r.confidence,
+      approver: r.approver_id ? (nameById.get(r.approver_id) ?? null) : null,
+      status: r.status,
+      postedAt: r.posted_at,
+    };
+  };
+  const openRows = ((open.data ?? []) as InvoiceRecord[]).map(toRow);
+  const postedRows = ((posted.data ?? []) as InvoiceRecord[]).map(toRow);
+
+  let edited = new Set<string>();
+  if (postedRows.length) {
+    const { data } = await supabase
+      .from("invoice_events")
+      .select("invoice_id")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("event_type", "invoice.field_edited")
+      .in("invoice_id", postedRows.map((r) => r.id));
+    edited = new Set((data ?? []).map((e) => e.invoice_id as string));
+  }
+
+  const kpis = computeKpis(openRows, postedRows, edited, londonToday());
+  const monthShort = formatMonth(range.year, range.month).split(" ")[0];
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+  return (
+    <div className="flex flex-col gap-5 px-8 py-6">
+      <ReviewQueue
+        rows={[...openRows, ...postedRows]}
+        subtitle={`${plural(receivedInPeriod.count ?? 0, "invoice")} received in ${formatMonthLong(range.year, range.month)}. Amounts in GBP.`}
+        kpis={
+          <KpiStrip
+            items={[
+              {
+                label: "Awaiting approval",
+                value: formatMoney(kpis.awaiting.gross),
+                note: `${plural(kpis.awaiting.count, "invoice")}, ${kpis.awaiting.flagged} flagged`,
+              },
+              { label: "Due in the next 7 days", value: formatMoney(kpis.dueSoon.gross), note: plural(kpis.dueSoon.count, "invoice") },
+              { label: `Posted to Xero in ${monthShort}`, value: formatMoney(kpis.posted.gross), note: plural(kpis.posted.count, "invoice") },
+              {
+                label: "Posted without edits",
+                value: kpis.postedWithoutEdits === null ? "No data" : `${kpis.postedWithoutEdits.toFixed(1)}%`,
+                note: "Target 95%",
+              },
+            ]}
+          />
+        }
+      />
+    </div>
+  );
 }

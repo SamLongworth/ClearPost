@@ -90,13 +90,13 @@ select v.id::uuid, '00000000-0000-4000-8000-000000000001', v.source::public.invo
        v.net, v.vat, v.gross, v.code, v.conf, c.checks
 from (values
   ('10000000-0000-4000-8000-000000000001', 'email',  3, '16:02:31', 'invoice',     'ready',        'Brightwell Packaging Ltd',      'BP-20481',  30, 1240.00, 248.00, 1488.00, '5010', 98, 'ok'),
-  ('10000000-0000-4000-8000-000000000002', 'email',  3, '14:41:09', 'invoice',     'ready',        'Calder Valley Energy',          'CVE-77310', 14,  862.40,  43.12,  905.52, '7200', 96, 'ok'),
+  ('10000000-0000-4000-8000-000000000002', 'email',  3, '14:41:09', 'invoice',     'ready',        'Calder Valley Energy',          'CVE-77310',  9,  862.40,  43.12,  905.52, '7200', 96, 'ok'),
   ('10000000-0000-4000-8000-000000000003', 'upload', 4, '17:15:48', 'invoice',     'ready',        'Marlowe Office Supplies',       'MO-5521',   30,  214.90,  42.98,  257.88, '7500', 91, 'ok'),
-  ('10000000-0000-4000-8000-000000000004', 'email',  4, '09:12:04', 'invoice',     'flagged',      'Ashgrove Facilities Management','AFM-0198',  14, 3600.00, 720.00, 4320.00, '7300', 74, 'bank'),
+  ('10000000-0000-4000-8000-000000000004', 'email',  4, '09:12:04', 'invoice',     'flagged',      'Ashgrove Facilities Management','AFM-0198',  10, 3600.00, 720.00, 4320.00, '7300', 74, 'bank'),
   ('10000000-0000-4000-8000-000000000005', 'email',  5, '12:30:22', 'invoice',     'ready',        'Tideway Software Ltd',          'TS-90214',  30,  480.00,  96.00,  576.00, '7600', 97, 'ok'),
   ('10000000-0000-4000-8000-000000000006', 'email',  5, '10:05:57', 'invoice',     'needs_review', 'Pennine Print & Design',        'PPD-3317',  30,  725.00, 145.00,  870.00, '7510', 68, 'coding'),
   ('10000000-0000-4000-8000-000000000007', 'email',  6, '15:48:13', 'invoice',     'flagged',      'Brightwell Packaging Ltd',      'BP-20476',  30, 1240.00, 248.00, 1488.00, '5010', 99, 'dup'),
-  ('10000000-0000-4000-8000-000000000008', 'email',  6, '09:27:40', 'invoice',     'needs_review', 'Lowther Insurance Brokers',     'LIB-4402',  14, 2115.60,   0.00, 2115.60, '7700', 93, 'vat'),
+  ('10000000-0000-4000-8000-000000000008', 'email',  6, '09:27:40', 'invoice',     'needs_review', 'Lowther Insurance Brokers',     'LIB-4402',  10, 2115.60,   0.00, 2115.60, '7700', 93, 'vat'),
   ('10000000-0000-4000-8000-000000000009', 'upload', 7, '11:19:02', 'credit_note', 'needs_review', 'Marlowe Office Supplies',       'CN-0312', null, -82.50, -16.50,  -99.00, '7500', 90, 'credit')
 ) as v(id, source, days_ago, at, doc_type, status, supplier, ref, due_in, net, vat, gross, code, conf, check_key)
 join seed_checks c on c.k = v.check_key;

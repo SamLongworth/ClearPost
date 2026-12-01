@@ -43,8 +43,11 @@ Both tenants are marked `is_sample`, which shows the "Sample data" marker in the
 npm run typecheck
 npm run lint
 npm test            # Vitest unit tests
-npm run db:test     # pgTAP: RLS and audit-log tests against the local database
+npm run db:test     # pgTAP: RLS, MFA and audit-log tests against the local database
+npm run test:int    # sync, tokens and jobs against the local database, Xero mocked
 ```
+
+New migrations are written locally and tested with `npx supabase db reset`. The founder pushes them to the hosted project (`supabase db push --dry-run`, then the real push). Never push from a development session.
 
 The database tests are a build gate. They prove that one tenant cannot read or write another's rows on every table, that role limits hold, that `invoice_events` cannot be altered, and that `connection_secrets` cannot be reached by any client role.
 

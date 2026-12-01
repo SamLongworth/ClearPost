@@ -12,6 +12,6 @@ const tones: Record<ChipTone, string> = {
 /** Status chip. It always carries text; colour never stands alone. */
 export function Chip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
   return (
-    <span className={`inline-block rounded-chip px-2 py-0.5 text-[12px] font-medium ${tones[tone]}`}>{children}</span>
+    <span className={`inline-block whitespace-nowrap rounded-chip px-2 py-0.5 text-[12px] font-medium ${tones[tone]}`}>{children}</span>
   );
 }
