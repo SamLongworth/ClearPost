@@ -53,7 +53,8 @@ select set_eq(
         'release_hold', 'send_back_to_review', 'tenant_approvers', 'tenant_member_names', 'verify_bank_details', 'why_cannot_approve', 'acknowledge_xero_bank_change',
         -- department approval (phase 2)
         'is_staff', 'request_department_approval', 'cancel_department_request', 'department_approve', 'department_reject',
-        'portal_requests', 'portal_invoice', 'portal_document_path', 'tenant_budget_holders', 'authorize_budget_holder_invite', 'remove_budget_holder'],
+        'portal_requests', 'portal_invoice', 'portal_document_path', 'tenant_budget_holders', 'authorize_budget_holder_invite', 'remove_budget_holder',
+        'rename_department', 'set_budget_holder_department'],
   'users can call only the reviewed functions (role checks, member names, log_event, the decision functions)');
 select is((select count(*) from information_schema.views where table_schema = 'public'), 0::bigint, 'the app exposes no views');
 
