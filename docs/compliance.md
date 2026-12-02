@@ -70,7 +70,7 @@ Xero cannot make an invoice pass.
 
 | Data | Retention | Status |
 | --- | --- | --- |
-| Invoice files | Deleted `retention_days` after the invoice is posted or rejected (default 7, per-tenant setting) | Job built in Week 3 |
+| Invoice files | Deleted `retention_days` after the invoice is posted or rejected (default 7, per-tenant setting) | Not built yet: Week 4, stage A (docs/week4-plan.md) |
 | Extracted fields and audit trail | Kept while the client is a customer | Decide the end-of-contract period (see section 5) |
 | Encrypted bank details | Kept while the supplier relationship exists, because change detection needs them | Decide deletion rules |
 | Xero tokens | Deleted on disconnect | Built |
