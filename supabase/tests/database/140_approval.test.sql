@@ -185,7 +185,7 @@ select throws_ok($$select public.hold_invoice('55555555-0000-4000-8000-000000000
 select lives_ok($$select public.hold_invoice('55555555-0000-4000-8000-0000000000f1', 'Waiting for a corrected invoice')$$, 'hold with a note -> ALLOWED');
 select throws_ok($$select public.hold_invoice('55555555-0000-4000-8000-0000000000f1', 'again')$$, '42501', null, 'hold twice -> REFUSED');
 select lives_ok($$select public.release_hold('55555555-0000-4000-8000-0000000000f1')$$, 'release the hold -> ALLOWED');
-select throws_ok($$select public.send_back_to_review('55555555-0000-4000-8000-0000000000fb', 'x')$$, '42501', 'Only a ready invoice can be sent back to review.',
+select throws_ok($$select public.send_back_to_review('55555555-0000-4000-8000-0000000000fb', 'x')$$, '42501', 'Only a ready invoice, or one whose posting failed, can be sent back to review.',
   'send back an invoice that is not ready -> REFUSED');
 
 -- ================================================================== the audit and approval records cannot be forged
