@@ -15,6 +15,11 @@ export default async function Page() {
           <Link href="/settings/errors">Errors</Link>: invoices that could not be posted to Xero, and background jobs that stopped.
         </p>
       )}
+      {ctx.role === "admin" && (
+        <p className="m-0 mt-1">
+          <Link href="/settings/budget-holders">Budget holders</Link>: invite people outside the accounts team to approve invoices for their department.
+        </p>
+      )}
     </div>
   );
 }

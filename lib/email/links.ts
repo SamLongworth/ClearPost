@@ -40,6 +40,21 @@ export const portalLink = (base: string, requestId: string) => link(base, "porta
 /** The requester's link: the invoice in the AP app. */
 export const invoiceLink = (base: string, invoiceId: string) => link(base, "review-queue", invoiceId);
 
+/**
+ * An invitation's one-time link. Unlike every other email link it carries a token (Supabase's hashed invite
+ * token), so the outbox keeps it only until the invitation is accepted. It opens a page with an Accept button;
+ * only pressing the button uses the token, so a mail scanner opening the link cannot use it up.
+ */
+export function invitationLink(base: string, tokenHash: string): string {
+  if (!/^[0-9a-f]{40,128}$/.test(tokenHash)) throw new EmailConfigError("An invitation needs a valid token.");
+  return `${base}/auth/accept?token_hash=${tokenHash}&type=invite`;
+}
+
+export function isInvitationLink(value: string, base: string): boolean {
+  const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^${escaped}/auth/accept\\?token_hash=[0-9a-f]{40,128}&type=invite$`).test(value);
+}
+
 /** True only for a link this module builds: an id-only page path, nothing else. */
 export function isOpenOnlyLink(value: string, base: string): boolean {
   const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

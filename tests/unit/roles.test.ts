@@ -159,10 +159,16 @@ describe("server actions refuse an unknown role first", () => {
 describe("the shell never admits an unknown role", () => {
   it("a membership with a role the app does not know is sent to /no-access, never treated as an AP role", async () => {
     const { getShellContext } = await vi.importActual<typeof import("@/lib/tenancy/context")>("@/lib/tenancy/context");
-    for (const r of ["budget_holder", "owner", "", null]) {
+    for (const r of ["owner", "ADMIN", "", null]) {
       membershipRole = r;
       await expect(getShellContext(), String(r)).rejects.toThrow("redirect:/no-access");
     }
+  });
+
+  it("a budget holder is sent to the portal, never into the AP app", async () => {
+    const { getShellContext } = await vi.importActual<typeof import("@/lib/tenancy/context")>("@/lib/tenancy/context");
+    membershipRole = "budget_holder";
+    await expect(getShellContext()).rejects.toThrow("redirect:/portal");
   });
 
   it("a known role without a second factor in this session is sent to /mfa, whatever Xero or Supabase says is next", async () => {

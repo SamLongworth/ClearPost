@@ -46,3 +46,9 @@ export async function writeE2eInvoice(): Promise<{ pdfPath: string; indexPath: s
   writeFileSync(indexPath, JSON.stringify({ [sha]: { id: number, doc_type: "invoice", truth, nominal: null } }));
   return { pdfPath, indexPath, number, supplier, gross: gross.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) };
 }
+
+/** Runs the test server's queued jobs now, as the cron does in production (/api/worker, test secret). */
+export async function runQueuedJobs(): Promise<void> {
+  const res = await fetch(`${BASE_URL}/api/worker`, { headers: { authorization: `Bearer ${process.env.E2E_CRON_SECRET}` } });
+  if (!res.ok) throw new Error(`The worker did not run (${res.status}).`);
+}

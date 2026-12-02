@@ -2,9 +2,9 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { isStaffRole, requiresSecondFactor, type StaffRole } from "@/lib/auth/roles";
+import { isBudgetHolder, isStaffRole, requiresSecondFactor, type StaffRole } from "@/lib/auth/roles";
 
-/** Only the AP roles reach the shell (lib/auth/roles.ts); any other role is sent to /no-access. */
+/** Only the AP roles reach the shell (lib/auth/roles.ts). Budget holders are sent to /portal; any other role to /no-access. */
 export type Role = StaffRole;
 
 export type ShellContext = {
@@ -44,7 +44,11 @@ export const getShellContext = cache(async (): Promise<ShellContext> => {
 
   // One tenant per user in v1. A tenant switcher can choose among `rows` later.
   const active = rows[0];
-  if (!active) redirect("/no-access");
+  if (!active) {
+    // Budget holders use the portal, never the AP app. Any other role still has no access.
+    if ((memberships ?? []).some((m) => isBudgetHolder(m.role))) redirect("/portal");
+    redirect("/no-access");
+  }
 
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const needsSecondFactor =

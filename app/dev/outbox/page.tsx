@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { devToolsEnabled } from "@/lib/devTools";
 import { createServiceClient } from "@/lib/supabase/service";
+import { getShellContext } from "@/lib/tenancy/context";
 
 export const metadata: Metadata = { title: "Outbox (development)" };
 export const dynamic = "force-dynamic";
@@ -9,12 +10,14 @@ export const dynamic = "force-dynamic";
 type Row = { id: string; created_at: string; template: string; to_address: string; subject: string; body_text: string; state: string };
 
 /**
- * Development only: every email the app has "sent", as the recipient would see it (the outbox transport
- * sends nothing). Outside development this page does not exist: the proxy answers 404 for /dev/*, and this
+ * Development only, and AP staff only: every email the app has "sent", as the recipient would see it (the
+ * outbox transport sends nothing). Outside development this page does not exist: the proxy answers 404 for /dev/*, and this
  * page calls notFound() itself before touching the database (lib/devTools.ts).
  */
 export default async function OutboxPage() {
   if (!devToolsEnabled()) notFound();
+  // AP staff only, even in development: budget holders are sent to the portal, signed-out visitors to sign in.
+  await getShellContext();
   const { data } = await createServiceClient()
     .from("email_outbox")
     .select("id, created_at, template, to_address, subject, body_text, state")

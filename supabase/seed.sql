@@ -13,7 +13,8 @@ end
 $guard$;
 
 -- Dev-only password for every seeded user. These accounts exist only in local databases.
--- Users: admin@, approver@, viewer@ hartley-webb.example.test, and admin@other-co.example.test.
+-- Users: admin@, approver@, viewer@, budget@ hartley-webb.example.test, and admin@other-co.example.test.
+-- budget@ is a budget holder (department approval portal), in the Marketing department.
 
 insert into auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -36,6 +37,10 @@ insert into auth.users (
   ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'admin@other-co.example.test', crypt('clearpost-dev-only-1', gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{"full_name":"Tom Ellery"}', now(), now(),
+   '', '', '', '', '', '', '', ''),
+  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'budget@hartley-webb.example.test', crypt('clearpost-dev-only-1', gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{"full_name":"Jordan Ellis"}', now(), now(),
    '', '', '', '', '', '', '', '');
 
 insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
@@ -53,7 +58,13 @@ insert into public.memberships (user_id, tenant_id, role) values
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000001', 'admin'),
   ('00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-000000000001', 'approver'),
   ('00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-000000000001', 'viewer'),
-  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-000000000002', 'admin');
+  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-000000000002', 'admin'),
+  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-000000000001', 'budget_holder');
+
+insert into public.departments (id, tenant_id, name) values
+  ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-000000000001', 'Marketing');
+insert into public.department_members (department_id, tenant_id, user_id) values
+  ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-0000000000c1');
 
 insert into public.module_entitlements (tenant_id, module_key, status) values
   ('00000000-0000-4000-8000-000000000001', 'ap', 'active'),

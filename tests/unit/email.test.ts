@@ -134,3 +134,27 @@ describe("sendEmail", () => {
     expect(() => transportFromEnv({ EMAIL_TRANSPORT: "postmark" })).toThrow(EmailConfigError);
   });
 });
+
+describe("the invitation", () => {
+  const TOKEN = "ab".repeat(28);
+  it("carries only the organisation's name and the one-time link", async () => {
+    const { invitationLink } = await import("@/lib/email/links");
+    const link = invitationLink(BASE, TOKEN);
+    expect(link).toBe(`${BASE}/auth/accept?token_hash=${TOKEN}&type=invite`);
+    const r = renderEmail({ template: "budget_holder_invitation", data: { orgName: "Other Co Ltd", link } });
+    expect(r.subject).toBe("You have been invited to approve invoices for Other Co Ltd");
+    expect(r.text).toBe(
+      `Other Co Ltd has invited you to approve invoices in Clearpost.\n\nAccept the invitation to set your password and set up two-step verification:\n${link}\n\nThe link works once and expires after 24 hours. If you were not expecting this, you can ignore this email.\n`,
+    );
+    expect(() => renderEmail({ template: "budget_holder_invitation", data: { orgName: "X", link, department: "Marketing" } as never })).toThrow(EmailContentError);
+  });
+
+  it("only an invitation link of exactly that shape is accepted for an invitation", async () => {
+    const { invitationLink, isInvitationLink } = await import("@/lib/email/links");
+    expect(isInvitationLink(invitationLink(BASE, TOKEN), BASE)).toBe(true);
+    for (const bad of [`${BASE}/auth/accept?token_hash=${TOKEN}&type=invite&next=/x`, `https://evil.example/auth/accept?token_hash=${TOKEN}&type=invite`, `${BASE}/portal/${REQ}`, `${BASE}/auth/accept?token_hash=XYZ&type=invite`]) {
+      expect(isInvitationLink(bad, BASE), bad).toBe(false);
+    }
+    expect(() => invitationLink(BASE, "not-a-token")).toThrow(EmailConfigError);
+  });
+});

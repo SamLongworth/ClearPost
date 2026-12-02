@@ -209,6 +209,17 @@ table and function, other tenants' invoices, and a request not assigned to them.
    - /dev/outbox returned 404 from a real production build (`next start`), as well as in the unit tests.
 3. **Portal and routing:** the portal context and routing, the portal screens and file route, and two-step
    enrolment at first sign-in.
+   *Built 2026-12-02.*
+   - **Invitations:** the invitation part of stage 4 came forward, so the browser journey could start from an
+     invitation. An admin page, Settings › Budget holders, lets admins invite; removing people and managing
+     departments are still stage 4.
+   - **Accepting:** the invitation link opens a page with an Accept button. The one-time token is used only
+     when the button is pressed, so a mail scanner opening the link cannot use it up. The person then sets a
+     password and enrols in two-step verification. The token stays in the outbox until the invitation is
+     accepted, then is removed. In production, stage D will also clear it once sent.
+   - **/dev/outbox:** it is for AP staff only, even in development, so a budget holder is sent to the portal.
+   - **Phone layout:** tested at 390px. The decision comes after the invoice details, so a phone user reads
+     before deciding.
 4. **AP side:** "Send for approval", request state, cancel, queue labels, and the Budget holders admin page
    with invitations.
 5. **Seed and tests:** the local budget holder, integration and e2e tests, then the full suite and a report.

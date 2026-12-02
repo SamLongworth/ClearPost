@@ -5,7 +5,8 @@ import { devToolsEnabled, isDevToolPath } from "@/lib/devTools";
 // Refreshes the Supabase session cookie and sends signed-out visitors to /login.
 // Authorisation is not decided here: RLS and the server-side checks do that.
 // /api/worker authenticates itself with CRON_SECRET; /api/intake/postmark with HTTP Basic Auth.
-const PUBLIC_PATHS = ["/login", "/api/worker", "/api/intake/postmark"];
+// /auth/accept is an invitation's landing page: opening it changes nothing (Accept is a POST).
+const PUBLIC_PATHS = ["/login", "/auth/accept", "/api/worker", "/api/intake/postmark"];
 
 export async function proxy(request: NextRequest) {
   // Development-only tools (/dev/outbox) do not exist outside development: 404 before anything else runs.

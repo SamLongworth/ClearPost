@@ -12,6 +12,8 @@ export default async function MfaPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  // An invited person sets a password before two-step verification.
+  if ((user.user_metadata as { needs_password?: unknown } | null)?.needs_password === true) redirect("/welcome");
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel === "aal2") redirect("/");
 

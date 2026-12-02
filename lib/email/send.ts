@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { EmailConfigError, isOpenOnlyLink } from "./links";
+import { EmailConfigError, isInvitationLink, isOpenOnlyLink } from "./links";
 import { renderEmail, type EmailTemplate } from "./templates";
 
 /*
@@ -34,7 +34,8 @@ const ADDRESS = /^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/;
 /** Renders, checks and records an email. Returns the outbox row id. */
 export async function sendEmail(service: SupabaseClient, email: OutboundEmail, transport: Transport = transportFromEnv()): Promise<string> {
   const rendered = renderEmail(email);
-  if (!isOpenOnlyLink(rendered.link, email.base)) throw new EmailConfigError("An email link must be a Clearpost page link with an id and nothing else.");
+  const linkOk = email.template === "budget_holder_invitation" ? isInvitationLink(rendered.link, email.base) : isOpenOnlyLink(rendered.link, email.base);
+  if (!linkOk) throw new EmailConfigError("An email link must be a Clearpost page link with an id and nothing else.");
   const address = email.to.address.trim();
   if (!ADDRESS.test(address) || address.length > 320) throw new EmailConfigError("The recipient has no usable email address.");
 

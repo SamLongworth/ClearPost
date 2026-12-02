@@ -22,6 +22,11 @@ export function isAdmin(role: unknown): boolean {
   return role === "admin";
 }
 
+/** The restricted department-approval role: the portal only, never the AP app. */
+export function isBudgetHolder(role: unknown): boolean {
+  return role === "budget_holder";
+}
+
 /** Two-step verification is required for every role, including any the app does not know yet. */
 export function requiresSecondFactor(role: unknown): boolean {
   void role; // deliberately the same answer for every role

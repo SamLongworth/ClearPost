@@ -16,6 +16,13 @@ vi.mock("@/lib/supabase/service", () => ({
     return { from: () => ({ select: () => ({ order: () => ({ limit: async () => ({ data: [] }) }) }) }) };
   },
 }));
+const shell = { calls: 0 };
+vi.mock("@/lib/tenancy/context", () => ({
+  getShellContext: async () => {
+    shell.calls++;
+    return { role: "admin" };
+  },
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
@@ -70,9 +77,11 @@ describe("the page", () => {
     expect(calls.service).toBe(0);
   });
 
-  it("development: it reads the outbox", async () => {
+  it("development: it checks the visitor is AP staff (budget holders go to the portal), then reads the outbox", async () => {
     vi.stubEnv("NODE_ENV", "development");
+    shell.calls = 0;
     await OutboxPage();
+    expect(shell.calls).toBe(1);
     expect(calls.service).toBe(1);
   });
 });

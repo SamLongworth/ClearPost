@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
-import { OUT } from "./env";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { OUT, localSupabase } from "./env";
 import { totp } from "./totp";
 
 // Signs a seeded local user in (dev-only password from supabase/seed.sql; local accounts only) and completes
@@ -47,6 +48,36 @@ export async function signIn(page: Page, email: string): Promise<void> {
   await page.getByRole("button", { name: "Verify" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/mfa"));
   await expect(page).not.toHaveURL(/\/mfa/);
+}
+
+/** Reads the enrolment key shown on screen, saves it for this run, and returns it. */
+export async function readEnrolmentKey(page: Page, email: string): Promise<string> {
+  const key = (await page.getByText(/Cannot scan\? Enter this key instead:/).locator("span").innerText()).trim();
+  writeFileSync(keyFile(email), key);
+  return key;
+}
+
+/** A fresh one-time code for a user who enrolled in this run (never the code already used). */
+export async function nextCode(email: string): Promise<string> {
+  if (!existsSync(keyFile(email))) throw new Error(`No authenticator key for ${email} in this run.`);
+  return freshCode(email, readFileSync(keyFile(email), "utf8").trim());
+}
+
+/**
+ * A database client signed in as a seeded user with two-step verification (aal2), for steps the screens do
+ * not offer yet. The user must have enrolled through the UI earlier in this run.
+ */
+export async function aal2Client(email: string): Promise<SupabaseClient> {
+  const { url, anonKey } = localSupabase();
+  const client = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error } = await client.auth.signInWithPassword({ email, password: DEV_PASSWORD });
+  if (error) throw new Error(`Could not sign in ${email}.`);
+  const { data: factors } = await client.auth.mfa.listFactors();
+  const factor = factors?.totp?.[0];
+  if (!factor) throw new Error(`${email} has no verified authenticator.`);
+  const { error: mfaError } = await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code: await nextCode(email) });
+  if (mfaError) throw new Error(`Two-step verification failed for ${email}.`);
+  return client;
 }
 
 export const VIEWER = "viewer@hartley-webb.example.test";

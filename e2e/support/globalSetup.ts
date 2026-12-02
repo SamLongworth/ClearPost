@@ -7,7 +7,7 @@
 //  - create a flagged invoice whose bank details differ, for bank verification (admin);
 //  - create an invoice matching bank details that changed in Xero, for "Acknowledge" (admin).
 import { randomInt, randomUUID } from "node:crypto";
-import { readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { OUT, localSupabase, writeE2eInvoice } from "./env";
@@ -156,5 +156,43 @@ export default async function globalSetup() {
   const { error: caErr } = await service.from("supplier_bank_accounts").insert({ tenant_id: OTHER_CO, supplier_id: rowan.id, bank_encrypted: "e2e-placeholder", key_version: 1, bank_hash: changeHash, hash_key_version: 1, display: "Sort code 99-04-05, account ending 4321", source: "xero", status: "unverified", xero_changed_at: new Date(Date.now() - 86_400_000).toISOString() });
   if (cbErr || caErr) throw new Error("Could not create the Xero-change test bank details.");
 
-  writeFileSync(join(OUT, "run.json"), JSON.stringify({ ...inv, readyId, readyNumber, failedAdminId: failedAdmin.id, failedViewerId: failedViewer.id, bankId, changeId }));
+  // Department approval portal: two ready Other Co invoices with a stored document and lines (one to approve,
+  // one whose request is cancelled), and a Hartley & Webb invoice already sent to the seeded budget holder,
+  // which the budget holder invited in this run must never be able to see.
+  const pdf = readFileSync(inv.pdfPath);
+  async function portalInvoice(tenantId: string, supplierId: string | null, supplierName: string, n: string, net: number): Promise<string> {
+    const id = randomUUID();
+    const path = `${tenantId}/${id}`;
+    const up = await service.storage.from("invoices").upload(path, pdf, { contentType: "application/pdf", upsert: true });
+    if (up.error) throw new Error("Could not store the portal test document.");
+    const { error: e1 } = await service.from("invoices").insert({
+      id, tenant_id: tenantId, source: "upload", status: "ready", supplier_id: supplierId, supplier_name_raw: supplierName,
+      invoice_number: n, invoice_date: now.slice(0, 10), due_date: now.slice(0, 10), currency: "GBP",
+      net, vat: Math.round(net * 20) / 100, gross: Math.round(net * 120) / 100, nominal_suggested: "7400", file_path: path,
+      checks: { results: [{ check: "duplicate", result: "pass", label: "No duplicate", reason: "x" }, { check: "bank", result: "fail", label: "Bank details differ", reason: "The bank details differ from the account on file" }], label: "Bank details differ" },
+      checked_at: now,
+    });
+    if (e1) throw new Error("Could not create the portal test invoice.");
+    const { error: e2 } = await service.from("invoice_lines").insert([
+      { tenant_id: tenantId, invoice_id: id, line_no: 1, description: "Event stand hire", quantity: 1, unit_amount: net - 20, net: net - 20, vat: Math.round((net - 20) * 20) / 100, vat_rate: 20 },
+      { tenant_id: tenantId, invoice_id: id, line_no: 2, description: "Delivery", quantity: 2, unit_amount: 10, net: 20, vat: 4, vat_rate: 20 },
+    ]);
+    if (e2) throw new Error("Could not create the portal test lines.");
+    return id;
+  }
+  const portalNumber1 = `E2E-P1-${randomInt(100000, 999999)}`;
+  const portalNumber2 = `E2E-P2-${randomInt(100000, 999999)}`;
+  const portalId1 = await portalInvoice(OTHER_CO, supplier.id, "Larkfield Test Services Ltd", portalNumber1, 1250);
+  const portalId2 = await portalInvoice(OTHER_CO, supplier.id, "Larkfield Test Services Ltd", portalNumber2, 310);
+  const hiddenNumber = `E2E-HIDDEN-${randomInt(100000, 999999)}`;
+  const hiddenId = await portalInvoice(HARTLEY_WEBB, null, "Hidden Supplier Ltd", hiddenNumber, 999);
+  const { data: hiddenReq, error: hrErr } = await service
+    .from("approval_requests")
+    .insert({ tenant_id: HARTLEY_WEBB, invoice_id: hiddenId, requested_by: "00000000-0000-4000-8000-0000000000a1", assignee: "00000000-0000-4000-8000-0000000000c1", department_id: "00000000-0000-4000-8000-0000000000d1" })
+    .select("id")
+    .single();
+  if (hrErr || !hiddenReq) throw new Error("Could not create the other budget holder's request (is the seed budget holder there? run supabase db reset).");
+
+  writeFileSync(join(OUT, "run.json"), JSON.stringify({ ...inv, readyId, readyNumber, failedAdminId: failedAdmin.id, failedViewerId: failedViewer.id, bankId, changeId,
+    portalId1, portalNumber1, portalId2, portalNumber2, hiddenId, hiddenNumber, hiddenRequestId: hiddenReq.id }));
 }
