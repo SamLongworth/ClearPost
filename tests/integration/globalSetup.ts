@@ -22,6 +22,10 @@ async function clearTestJobs(): Promise<void> {
   // Likewise uploads that a test deliberately never processed (the intake safety-net tests).
   const { error: parkError } = await service.from("invoices").update({ status: "failed", error: "Left over from an earlier test run." }).in("tenant_id", ids).in("status", ["extracting", "received"]);
   if (parkError) throw new Error("Could not park leftover test invoices.");
+  // Pretend Xero connections left by a test that stopped early: they would count towards the connection
+  // limit on Connect, and the scheduler would try to sync them.
+  const { error: connError } = await service.from("connections").delete().in("tenant_id", ids).eq("provider", "xero");
+  if (connError) throw new Error("Could not remove leftover test connections.");
 }
 
 export default async function setup(): Promise<() => Promise<void>> {

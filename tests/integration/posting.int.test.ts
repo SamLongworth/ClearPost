@@ -103,7 +103,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (stored.length) await service.storage.from(INVOICE_BUCKET).remove(stored);
-  await service.from("tenants").delete().eq("id", TENANT);
+  // The tenant itself stays (its audit events are append-only), but its pretend Xero connection must go:
+  // left behind, it counts towards the connection limit and the scheduler tries to sync it.
+  await service.from("connections").delete().eq("tenant_id", TENANT);
 });
 
 describe("invoice.post job", () => {

@@ -31,7 +31,11 @@ export async function POST(req: NextRequest) {
     .eq("provider", "xero")
     .in("status", ["connected", "needs_reauth"])
     .neq("tenant_id", ctx.tenant.id);
-  if ((count ?? 0) >= config.maxConnections) return redirectTo(req, "/?xero=limit");
+  if ((count ?? 0) >= config.maxConnections) {
+    // Our own count, not Xero's: say so in the log, with the numbers only.
+    console.warn(`xero connect refused before contacting Xero: ${count} connections for other tenants (connected or needs_reauth), limit XERO_MAX_CONNECTIONS=${config.maxConnections}`);
+    return redirectTo(req, "/?xero=limit");
+  }
 
   const state = randomToken(32);
   const codeVerifier = config.usePkce ? randomToken(48) : null;

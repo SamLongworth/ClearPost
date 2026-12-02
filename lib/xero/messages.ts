@@ -8,7 +8,11 @@ export const XERO_MESSAGES: Record<string, { tone: "ok" | "error"; text: string 
   state: { tone: "error", text: "The response from Xero could not be verified, so nothing was connected. Start again from Connect." },
   forbidden: { tone: "error", text: "Only an admin can connect or disconnect Xero." },
   not_configured: { tone: "error", text: "Xero is not configured on this server yet." },
-  limit: { tone: "error", text: "The Xero app has reached its connection limit. Contact Clearpost support." },
+  // Clearpost's own count, checked before going to Xero (XERO_MAX_CONNECTIONS); Xero is not asked.
+  limit: {
+    tone: "error",
+    text: "Clearpost's own count of Xero connections for other organisations (connected, or waiting to be reconnected) has reached its limit, so Clearpost did not go to Xero. Contact Clearpost support.",
+  },
   choose_one: { tone: "error", text: "Select exactly one Xero organisation when connecting, then try again." },
   different_org: {
     tone: "error",
