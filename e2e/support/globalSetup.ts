@@ -3,7 +3,8 @@
 //  - clear the test users' authenticators, so enrolment starts fresh (a key is only known to the run that
 //    enrolled it);
 //  - create one ready, checked invoice with a linked supplier in the test tenant, for the approval test;
-//  - create an invoice whose posting failed in each seed tenant, for the posting panel (admin and viewer).
+//  - create an invoice whose posting failed in each seed tenant, for the posting panel (admin and viewer);
+//  - create a flagged invoice whose bank details differ, for bank verification (admin).
 import { randomInt, randomUUID } from "node:crypto";
 import { readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -95,5 +96,31 @@ export default async function globalSetup() {
   const failedAdmin = await failedInvoice(service, OTHER_CO, "Larkfield Test Services Ltd");
   const failedViewer = await failedInvoice(service, HARTLEY_WEBB, "Larkfield Test Services Ltd");
 
-  writeFileSync(join(OUT, "run.json"), JSON.stringify({ ...inv, readyId, readyNumber, failedAdminId: failedAdmin.id, failedViewerId: failedViewer.id }));
+  // Flagged: bank details differ. The ciphertext is a placeholder (this setup never holds the encryption keys),
+  // so applying the verification later fails safely; the test covers recording it.
+  const bankId = randomUUID();
+  const now = new Date().toISOString();
+  const { error: bankInvErr } = await service.from("invoices").insert({
+    id: bankId,
+    tenant_id: OTHER_CO,
+    source: "upload",
+    status: "flagged",
+    supplier_id: supplier.id,
+    supplier_name_raw: "Larkfield Test Services Ltd",
+    invoice_number: `E2E-B-${randomInt(100000, 999999)}`,
+    invoice_date: now.slice(0, 10),
+    currency: "GBP",
+    net: 80,
+    vat: 16,
+    gross: 96,
+    nominal_suggested: "7400",
+    checks: { results: [{ check: "bank", result: "fail", label: "Bank details differ", reason: "The bank details differ from the account on file for this supplier." }], label: "Bank details differ" },
+    checked_at: now,
+    error: "The bank details differ from the account on file for this supplier.",
+  });
+  if (bankInvErr) throw new Error("Could not create the bank test invoice.");
+  const { error: bankErr } = await service.from("invoice_bank_details").insert({ invoice_id: bankId, tenant_id: OTHER_CO, bank_encrypted: "e2e-placeholder", key_version: 1, bank_hash: `e2e-${bankId}`, hash_key_version: 1, display: "Sort code 99-01-23, account ending 5678" });
+  if (bankErr) throw new Error("Could not create the bank test details.");
+
+  writeFileSync(join(OUT, "run.json"), JSON.stringify({ ...inv, readyId, readyNumber, failedAdminId: failedAdmin.id, failedViewerId: failedViewer.id, bankId }));
 }

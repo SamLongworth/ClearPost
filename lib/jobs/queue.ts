@@ -5,6 +5,7 @@ import { defaultCheckDeps, runCheck } from "@/modules/ap/pipeline/check";
 import { defaultExtractDeps, runExtract } from "@/modules/ap/pipeline/extract";
 import { runIntake } from "@/modules/ap/pipeline/intake";
 import { defaultPostDeps, failExhaustedPosting, runPost } from "@/modules/ap/pipeline/post";
+import { defaultBankVerifyDeps, failBankVerification, runBankVerify } from "@/modules/ap/pipeline/bankVerify";
 import { recordSystemEvent } from "@/lib/audit";
 import { enqueueJob } from "./enqueue";
 import { describeUnexpected } from "./errors";
@@ -31,6 +32,7 @@ const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<vo
   "invoice.extract": (service, job) => runExtract(service, String(job.payload.invoiceId), job.tenant_id, defaultExtractDeps(service)),
   "invoice.check": (service, job) => runCheck(service, String(job.payload.invoiceId), job.tenant_id, defaultCheckDeps(service)),
   "invoice.post": (service, job) => runPost(service, String(job.payload.invoiceId), job.tenant_id, defaultPostDeps(service)),
+  "invoice.bank_verify": (service, job) => runBankVerify(service, String(job.payload.verificationId), job.tenant_id, defaultBankVerifyDeps()),
 };
 
 export { enqueueJob };
@@ -59,6 +61,14 @@ async function finish(service: SupabaseClient, job: Job, err: unknown | null) {
       await failExhaustedPosting(service, String(job.payload.invoiceId), job.tenant_id);
     } catch {
       console.error(`job ${job.id} (invoice.post): could not mark the invoice failed after its last attempt`);
+    }
+  }
+  // A bank verification that could not be applied is marked failed, and the checks run anyway.
+  if (decision.status === "dead" && job.type === "invoice.bank_verify") {
+    try {
+      await failBankVerification(service, String(job.payload.verificationId), job.tenant_id);
+    } catch {
+      console.error(`job ${job.id} (invoice.bank_verify): could not mark the verification failed after its last attempt`);
     }
   }
 }

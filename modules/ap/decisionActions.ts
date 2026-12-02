@@ -1,6 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { runWorker } from "@/lib/jobs/queue";
+import { createServiceClient } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 
@@ -18,10 +21,12 @@ const DONE: Record<string, string> = {
   release: "Hold released.",
   assign: "Assignment saved.",
   retry: "Posting queued again.",
+  verify_bank: "Bank details verified. The checks are running again.",
 };
 
 /**
- * Every decision on an invoice: approve (and post), reject, send back, hold, release, assign, retry posting. Each is one
+ * Every decision on an invoice: approve (and post), reject, send back, hold, release, assign, retry posting,
+ * verify bank details. Each is one
  * database function, run as the signed-in user: the database checks the role, two-step verification,
  * segregation of duties and the invoice's state, and writes the audit event in the same transaction.
  * Nothing here decides anything; it only passes the request on and shows the database's answer.
@@ -54,6 +59,9 @@ export async function decide(_prev: DecisionState, form: FormData): Promise<Deci
     case "retry":
       res = await supabase.rpc("retry_posting", { p_invoice: invoiceId });
       break;
+    case "verify_bank":
+      res = await supabase.rpc("verify_bank_details", { p_invoice: invoiceId, p_method: String(form.get("method") ?? ""), p_note: text });
+      break;
     default: {
       const assignee = String(form.get("assignee") ?? "");
       if (assignee && !UUID.test(assignee)) return { error: "Invalid request." };
@@ -61,6 +69,8 @@ export async function decide(_prev: DecisionState, form: FormData): Promise<Deci
     }
   }
   if (res.error) return { error: res.error.code && OUR_CODES.has(res.error.code) ? res.error.message : "Could not save the decision. Try again." };
+  // Apply the verification and re-run the checks now, rather than waiting for the scheduled worker.
+  if (action === "verify_bank") after(() => runWorker(createServiceClient(), { workerId: "after-bank-verify", budgetMs: 50_000 }).then(() => undefined));
   revalidatePath(`/review-queue/${invoiceId}`);
   revalidatePath("/review-queue");
   return { ok: DONE[action] };

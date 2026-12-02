@@ -85,6 +85,50 @@ differs in these ways:
 - A failed invoice is frozen. To change it, send it back to review (now allowed from `failed`), correct it,
   and approve again; Retry is for fixes made in Xero.
 
+### Stage 3: bank verification (plan, 2026-12-02)
+
+What it is for: the bank check warns on new bank details and fails when they differ from the account on
+file. An admin confirms them with the supplier (by phone, on a number already held) and records it.
+
+1. **Who.** Admins only, with two-step verification (decision 10). An approver sees the button disabled with
+   the reason. Whoever verifies is recorded on the invoice (`bank_verified_by`) and can then neither
+   approve it nor be assigned it (already enforced by migration 0025).
+2. **When.** Only on an invoice awaiting approval (needs review, ready or flagged) whose checks have run,
+   which has readable bank details and a linked supplier, and whose bank check warned or failed. Not twice
+   at once.
+3. **What is recorded.** A method (phone call to a number already held, in person, or other) and a note,
+   both required. A new append-only table, `bank_verifications`, keeps who, when, the method, the note and
+   the masked details (never the details themselves).
+4. **One database function, `verify_bank_details(invoice, method, note)`.** It checks all of the above,
+   records the verification and the verifier, writes `invoice.bank_verified` to the audit trail (masked
+   display, method, "note given"), sends the invoice back to needs review with its checks cleared (so it
+   cannot be approved until they run again), and queues the `invoice.bank_verify` job. All in one
+   transaction.
+5. **The job** (server, service role): decrypts the invoice's bank details, re-seals them under the
+   supplier's own record (`supplier_bank_accounts`, status verified, with who, when and the note), marks
+   the supplier's other accounts superseded (the supplier has changed bank), writes
+   `invoice.bank_account_verified`, and queues the checks again. The bank check then passes against the
+   verified account; every other check runs as normal. If the job cannot finish, the verification is
+   marked failed, `invoice.bank_verification_failed` is written, and the checks still run (so the
+   invoice is flagged again, not left waiting).
+6. **Audit gaps closed.** `log_event` refuses the new system event types, and the two stage 2 types it
+   missed (`invoice.xero_draft_created`, `invoice.xero_draft_adopted`).
+7. **Screen.** On the detail screen, admins get "Verify bank details" (method and note) when the bank check
+   warned or failed; the Approval section shows who verified, when and how.
+8. **Tests.** Database tests for every rule and refusal, an integration test of the job (re-seal,
+   supersede, re-check passes, failure path), and Playwright for the admin flow.
+
+*Built 2026-12-02 (migration 0027).* Differences from the plan above: no unit tests for the action (it only
+passes the request to the database function, which the database tests cover); and no Playwright test for the
+approver view, because it would reset the seeded approver's two-step setup on every run. Open points:
+
+- Superseding is automatic. A supplier that really uses two accounts would need a "keep the earlier account
+  too" option.
+- Other open invoices from the same supplier with the newly verified details stay flagged until their checks
+  run again. New invoices pass straight away.
+- No bank account is ever "on file" until an admin verifies one, because Xero contacts' bank details are not
+  synced. So every supplier's first invoice with bank details warns "New bank details".
+
 Xero facts below were checked in Xero's developer documentation on 2026-12-01: idempotent requests, Invoices,
 Credit Notes, Attachments and Organisation. Each is marked *(Xero docs)*. Anything not confirmed there is
 marked *(to confirm against the demo company)*.

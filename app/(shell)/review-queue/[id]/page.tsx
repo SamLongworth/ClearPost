@@ -33,7 +33,13 @@ type Row = DetailInvoice & {
   post_requested_at: string | null;
   xero_invoice_id: string | null;
   posted_at: string | null;
+  supplier_id: string | null;
+  checked_at: string | null;
 };
+
+type VerificationRow = { verified_by: string; method: string; note: string; display: string; state: string; created_at: string };
+
+const METHOD_TEXT: Record<string, string> = { phone_known_number: "by phone, on a number already held", in_person: "in person", other: "another way" };
 
 type PostingRow = { attempt: number; state: string; failure_reason: string | null; adopted: boolean; xero_document_id: string | null };
 
@@ -54,10 +60,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
   // Everything is read through the signed-in user's session: row-level security decides what they see.
   const canDecide = ctx.role === "admin" || ctx.role === "approver";
-  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage] = await Promise.all([
+  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage, verification] = await Promise.all([
     supabase
       .from("invoices")
-      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at")
+      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at, supplier_id, checked_at")
       .eq("id", id)
       .eq("tenant_id", ctx.tenant.id)
       .maybeSingle(),
@@ -74,6 +80,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     supabase.from("xero_postings").select("attempt, state, failure_reason, adopted, xero_document_id").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).maybeSingle(),
     // Xero's own words: admins and approvers only (the database returns nothing to anyone else).
     canDecide ? supabase.rpc("posting_xero_message", { p_invoice: id }) : Promise.resolve({ data: null }),
+    supabase.from("bank_verifications").select("verified_by, method, note, display, state, created_at").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const inv = data as Row | null;
   if (!inv) notFound();
@@ -93,7 +100,24 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const isOpen = status === "needs_review" || status === "ready" || status === "flagged";
   const nameOf = (uid: string | null) => (uid ? (nameById.get(uid) ?? "Someone") : null);
   const overrideNeeded = ctx.role === "admin" && inv.assigned_approver_id !== null && inv.assigned_approver_id !== ctx.user.id;
-  const bankFailed = checks.some((c) => c.check === "bank" && c.result === "fail");
+  const lastVerification = (verification.data ?? null) as VerificationRow | null;
+  // Offered when the bank check warned or failed; the database checks every rule again.
+  const bankRaised = checks.some((c) => c.check === "bank" && (c.result === "fail" || c.result === "warn"));
+  const verifyPending = lastVerification?.state === "pending";
+  const bankVerify =
+    !isOpen || !(bankRaised || verifyPending)
+      ? null
+      : ctx.role !== "admin"
+        ? { allowed: false, reason: "Only an admin can verify bank details." }
+        : verifyPending
+          ? { allowed: false, reason: "The verification is being applied and the checks are running again." }
+          : !bank.data
+            ? { allowed: false, reason: "No readable bank details on this invoice to verify." }
+            : !inv.supplier_id
+              ? { allowed: false, reason: "Link the supplier first: there is no supplier record to verify against." }
+              : !inv.checked_at
+                ? { allowed: false, reason: "The checks have not run yet." }
+                : { allowed: true, reason: null };
   const ref = inv.invoice_number ?? "No number";
   // The current code is always shown, even if it is not (or no longer) an active expense account in the chart.
   const nominalOptions = ((chart.data ?? []) as { code: string | null; name: string }[]).filter((a) => a.code).map((a) => ({ value: a.code as string, label: `${a.code} ${a.name}` }));
@@ -236,7 +260,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             )}
           </section>
 
-          {(inv.assigned_approver_id || inv.held_at || inv.approved_at) && (
+          {(inv.assigned_approver_id || inv.held_at || inv.approved_at || lastVerification) && (
             <section aria-label="Approval" className="flex flex-col gap-1 rounded-panel border border-line bg-surface px-4 py-3">
               {inv.approved_at && (
                 <p className="m-0">
@@ -247,6 +271,14 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
               {inv.assigned_approver_id && !inv.approved_at && (
                 <p className="m-0">
                   Assigned for approval to <span className="font-medium">{nameOf(inv.assigned_approver_id)}</span>.
+                </p>
+              )}
+              {lastVerification && (
+                <p className="m-0">
+                  Bank details ({lastVerification.display}) verified {METHOD_TEXT[lastVerification.method] ?? ""} by{" "}
+                  <span className="font-medium">{nameOf(lastVerification.verified_by)}</span> on <span className="tabular-nums">{formatDateTime(lastVerification.created_at)}</span>:{" "}
+                  {lastVerification.note}
+                  {lastVerification.state === "pending" ? " (being applied; the checks are running again)" : lastVerification.state === "failed" ? " (could not be applied; verify again)" : ""}
                 </p>
               )}
               {inv.held_at && (
@@ -296,7 +328,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             open={isOpen}
             assignee={inv.assigned_approver_id}
             approvers={((approvers.data ?? []) as { user_id: string; full_name: string }[]).map((a) => ({ id: a.user_id, name: shortName(a.full_name) }))}
-            bankFailed={bankFailed}
+            bankVerify={bankVerify}
           />
         </section>
       </div>
