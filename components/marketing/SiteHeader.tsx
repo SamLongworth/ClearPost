@@ -25,7 +25,7 @@ export function SiteHeader() {
     <header className="mk-header" data-scrolled={scrolled || open}>
       <div className="mk-container mk-header-row">
         <Link href="/" className="mk-wordmark-link" aria-label="Clearpost home">
-          <Wordmark />
+          <Wordmark height={36} />
         </Link>
         <nav aria-label="Sections" className="mk-nav-desktop">
           {LINKS.map((l) => (
