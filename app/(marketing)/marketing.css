@@ -387,7 +387,7 @@
 }
 @media (min-width: 1024px) {
   .mk-hero-grid {
-    grid-template-columns: minmax(0, 1fr) 580px;
+    grid-template-columns: minmax(0, 1fr) 600px;
     gap: 56px;
     align-items: center;
   }
@@ -395,7 +395,7 @@
 .mk-seq {
   position: relative;
   width: 100%;
-  max-width: 580px;
+  max-width: 600px;
   padding: 20px;
   border: 1px solid var(--mk-band-line);
   border-radius: 4px;
@@ -441,7 +441,7 @@
 }
 @media (min-width: 640px) {
   .sq-stage {
-    grid-template-columns: 230px minmax(0, 1fr);
+    grid-template-columns: 266px minmax(0, 1fr);
     align-items: start;
   }
   .sq-left {
@@ -567,8 +567,9 @@
 .mk .sq-approve {
   width: 100%;
   height: 40px;
+  padding: 0 8px;
   font-size: 14px;
-  white-space: normal;
+  white-space: nowrap;
   line-height: 18px;
 }
 .mk-seq-foot {
