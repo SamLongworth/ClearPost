@@ -50,7 +50,7 @@ select set_eq(
     where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')
       and p.prorettype <> 'trigger'::regtype$$,
   array['approve_invoice', 'assign_invoice', 'can_view_invoice', 'has_role', 'hold_invoice', 'is_aal2', 'is_member', 'log_event', 'posting_xero_message', 'reject_invoice', 'retry_posting',
-        'release_hold', 'send_back_to_review', 'tenant_approvers', 'tenant_member_names', 'why_cannot_approve'],
+        'release_hold', 'send_back_to_review', 'tenant_approvers', 'tenant_member_names', 'verify_bank_details', 'why_cannot_approve'],
   'users can call only the reviewed functions (role checks, member names, log_event, the decision functions)');
 select is((select count(*) from information_schema.views where table_schema = 'public'), 0::bigint, 'the app exposes no views');
 
