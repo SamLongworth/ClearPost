@@ -2,7 +2,7 @@
 import { formatAmount, formatDate } from "@/lib/format";
 import type { InvoiceStatus } from "./status";
 
-export type DetailCheck = { check: string; title: string; result: "pass" | "warn" | "fail" | "na"; resultLabel: string; reason: string };
+export type DetailCheck = { check: string; title: string; result: "pass" | "warn" | "fail" | "na"; resultLabel: string; reason: string; label: string | null };
 
 const CHECK_TITLES: Record<string, string> = {
   duplicate: "Duplicate invoice",
@@ -18,9 +18,9 @@ export function detailChecks(raw: unknown): { checks: DetailCheck[]; label: stri
   const obj = (raw ?? {}) as { results?: unknown; label?: unknown };
   const list = Array.isArray(obj.results) ? obj.results : [];
   const checks = list
-    .map((r) => r as { check?: unknown; result?: unknown; reason?: unknown })
-    .filter((r): r is { check: string; result: DetailCheck["result"]; reason?: unknown } => typeof r.check === "string" && ["pass", "warn", "fail", "na"].includes(r.result as string))
-    .map((r) => ({ check: r.check, title: CHECK_TITLES[r.check] ?? r.check, result: r.result, resultLabel: RESULT_LABEL[r.result], reason: typeof r.reason === "string" ? r.reason : "" }));
+    .map((r) => r as { check?: unknown; result?: unknown; reason?: unknown; label?: unknown })
+    .filter((r): r is { check: string; result: DetailCheck["result"]; reason?: unknown; label?: unknown } => typeof r.check === "string" && ["pass", "warn", "fail", "na"].includes(r.result as string))
+    .map((r) => ({ check: r.check, title: CHECK_TITLES[r.check] ?? r.check, result: r.result, resultLabel: RESULT_LABEL[r.result], reason: typeof r.reason === "string" ? r.reason : "", label: typeof r.label === "string" ? r.label : null }));
   return { checks, label: typeof obj.label === "string" ? obj.label : null };
 }
 

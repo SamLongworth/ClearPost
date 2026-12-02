@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import type { AccountRow, ReferenceStore, SupplierRow, SyncCursors, TaxRateRow, TrackingRow } from "./sync";
 import type { SecretStore } from "./tokens";
+import { applyXeroBankDetails, type BankCrypto, type ContactBank } from "./bankSync";
 
 const CHUNK = 500;
 
@@ -74,9 +75,10 @@ export function supabaseSecretStore(service: SupabaseClient): SecretStore {
   };
 }
 
-export function supabaseReferenceStore(service: SupabaseClient, tenantId: string, connectionId: string): ReferenceStore {
+export function supabaseReferenceStore(service: SupabaseClient, tenantId: string, connectionId: string, bankCrypto: BankCrypto | null = null): ReferenceStore {
   const withTenant = <T extends object>(rows: T[]) => rows.map((r) => ({ ...r, tenant_id: tenantId }));
   return {
+    ...(bankCrypto ? { applyBankDetails: async (items: ContactBank[]) => void (await applyXeroBankDetails(service, tenantId, items, bankCrypto)) } : {}),
     async upsertSuppliers(rows: SupplierRow[]) {
       for (const part of chunks(rows)) {
         const { error } = await service.from("suppliers").upsert(withTenant(part), { onConflict: "tenant_id,xero_contact_id" });

@@ -22,11 +22,12 @@ const DONE: Record<string, string> = {
   assign: "Assignment saved.",
   retry: "Posting queued again.",
   verify_bank: "Bank details verified. The checks are running again.",
+  ack_xero_bank: "Change acknowledged. The supplier's open invoices are being checked again.",
 };
 
 /**
  * Every decision on an invoice: approve (and post), reject, send back, hold, release, assign, retry posting,
- * verify bank details. Each is one
+ * verify bank details, acknowledge a change of bank details in Xero. Each is one
  * database function, run as the signed-in user: the database checks the role, two-step verification,
  * segregation of duties and the invoice's state, and writes the audit event in the same transaction.
  * Nothing here decides anything; it only passes the request on and shows the database's answer.
@@ -60,7 +61,10 @@ export async function decide(_prev: DecisionState, form: FormData): Promise<Deci
       res = await supabase.rpc("retry_posting", { p_invoice: invoiceId });
       break;
     case "verify_bank":
-      res = await supabase.rpc("verify_bank_details", { p_invoice: invoiceId, p_method: String(form.get("method") ?? ""), p_note: text });
+      res = await supabase.rpc("verify_bank_details", { p_invoice: invoiceId, p_method: String(form.get("method") ?? ""), p_note: text, p_keep_existing: form.get("keepExisting") === "on" });
+      break;
+    case "ack_xero_bank":
+      res = await supabase.rpc("acknowledge_xero_bank_change", { p_invoice: invoiceId });
       break;
     default: {
       const assignee = String(form.get("assignee") ?? "");
@@ -70,7 +74,7 @@ export async function decide(_prev: DecisionState, form: FormData): Promise<Deci
   }
   if (res.error) return { error: res.error.code && OUR_CODES.has(res.error.code) ? res.error.message : "Could not save the decision. Try again." };
   // Apply the verification and re-run the checks now, rather than waiting for the scheduled worker.
-  if (action === "verify_bank") after(() => runWorker(createServiceClient(), { workerId: "after-bank-verify", budgetMs: 50_000 }).then(() => undefined));
+  if (action === "verify_bank" || action === "ack_xero_bank") after(() => runWorker(createServiceClient(), { workerId: "after-bank-verify", budgetMs: 50_000 }).then(() => undefined));
   revalidatePath(`/review-queue/${invoiceId}`);
   revalidatePath("/review-queue");
   return { ok: DONE[action] };

@@ -104,6 +104,8 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   // Offered when the bank check warned or failed; the database checks every rule again.
   const bankRaised = checks.some((c) => c.check === "bank" && (c.result === "fail" || c.result === "warn"));
   const verifyPending = lastVerification?.state === "pending";
+  const xeroChanged = checks.some((c) => c.check === "bank" && c.result === "warn" && c.label === "Bank details changed in Xero");
+  const xeroChange = !isOpen || !xeroChanged ? null : ctx.role === "admin" ? { allowed: true, reason: null } : { allowed: false, reason: "Only an admin can acknowledge a change of bank details." };
   const bankVerify =
     !isOpen || !(bankRaised || verifyPending)
       ? null
@@ -329,6 +331,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             assignee={inv.assigned_approver_id}
             approvers={((approvers.data ?? []) as { user_id: string; full_name: string }[]).map((a) => ({ id: a.user_id, name: shortName(a.full_name) }))}
             bankVerify={bankVerify}
+            xeroChange={xeroChange}
           />
         </section>
       </div>

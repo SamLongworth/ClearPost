@@ -24,6 +24,8 @@ export function DecisionPanel(props: {
   approvers: { id: string; name: string }[];
   /** Null when the bank check raised nothing to verify; otherwise whether this person may, and why not. */
   bankVerify: { allowed: boolean; reason: string | null } | null;
+  /** Shown when the bank details match details that changed in Xero recently; admins may acknowledge. */
+  xeroChange: { allowed: boolean; reason: string | null } | null;
   failed: boolean; // the posting failed: retry, or send back to correct it
 }) {
   const [state, action, pending] = useActionState<DecisionState, FormData>(decide, {});
@@ -104,6 +106,19 @@ export function DecisionPanel(props: {
         </div>
       )}
 
+      {props.xeroChange && props.open && props.canDecide && (
+        <form action={action} className="flex flex-col gap-1">
+          <input type="hidden" name="invoiceId" value={props.invoiceId} />
+          <input type="hidden" name="action" value="ack_xero_bank" />
+          <Button type="submit" disabled={pending || !props.xeroChange.allowed} title={props.xeroChange.reason ?? undefined}>
+            Acknowledge bank change in Xero
+          </Button>
+          <p className="m-0 text-[12px] text-muted">
+            {props.xeroChange.reason ?? "Only after confirming the change with the supplier, using a number you already hold."}
+          </p>
+        </form>
+      )}
+
       {props.bankVerify && !props.bankVerify.allowed && props.bankVerify.reason && props.open && props.canDecide && (
         <p className="m-0 text-[12px] text-muted">{props.bankVerify.reason}</p>
       )}
@@ -130,6 +145,10 @@ export function DecisionPanel(props: {
           <label className="flex flex-col gap-1 text-[12px] text-muted">
             Note: who you spoke to and when (required)
             <textarea name="text" className={textareaClass} required maxLength={1000} />
+          </label>
+          <label className="flex items-start gap-2 text-[12px] text-ink-secondary">
+            <input type="checkbox" name="keepExisting" className="mt-0.5" />
+            The supplier still uses its earlier account too (keep it on file). Leave unticked if the supplier has changed bank.
           </label>
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending}>

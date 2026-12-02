@@ -96,6 +96,41 @@ describe("mapping", () => {
 describe("syncReferenceData", () => {
   const t0 = new Date("2026-12-01T10:00:00Z");
 
+  it("a connection synced before bank details were read gets one full contacts pass, then goes back to incremental", async () => {
+    const routes = { Accounts: () => ok(ACCOUNTS), Contacts: () => ok({ Contacts: [] }), TaxRates: () => ok(TAX_RATES), TrackingCategories: () => ok(TRACKING) };
+    const earlier = { contacts: "2026-12-01T09:00:00.000Z", contactsFull: "2026-11-30T09:00:00.000Z", accounts: "2026-12-01T09:00:00.000Z" };
+    const { store } = fakeStore();
+    store.applyBankDetails = async () => undefined;
+    const first = xeroMock(routes);
+    const r1 = await syncReferenceData(api(first.fetchMock), store, earlier, () => t0);
+    expect(r1.fullContacts).toBe(true);
+    expect(first.seen.find((x) => x.url.pathname.endsWith("/Contacts"))!.headers["If-Modified-Since"]).toBeUndefined();
+    const saved = { ...earlier, contactsFull: t0.toISOString(), bankBaseline: true };
+    const second = xeroMock(routes);
+    const r2 = await syncReferenceData(api(second.fetchMock), store, saved, () => new Date(t0.getTime() + 3_600_000));
+    expect(r2.fullContacts).toBe(false);
+    // Without bank details configured, nothing changes for incremental syncs.
+    const plain = fakeStore().store;
+    expect((await syncReferenceData(api(xeroMock(routes).fetchMock), plain, earlier, () => t0)).fullContacts).toBe(false);
+  });
+
+  it("hands each contact's bank details to the store, parsed strictly (never the raw text)", async () => {
+    const contacts = [
+      { ...contact(1), BankAccountDetails: "99-01-23 12345678" },
+      { ...contact(2), BankAccountDetails: "99-01-23 123456789" },
+      { ...contact(3), BankAccountDetails: "" },
+      Object.fromEntries(Object.entries(contact(4)).filter(([k]) => k !== "BankAccountDetails")),
+    ];
+    const { fetchMock } = xeroMock({ Accounts: () => ok(ACCOUNTS), Contacts: () => ok({ Contacts: contacts }), TaxRates: () => ok(TAX_RATES), TrackingCategories: () => ok(TRACKING) });
+    const { store } = fakeStore();
+    const banks: { xeroContactId: string; bank: { kind: string } }[] = [];
+    store.applyBankDetails = async (items) => void banks.push(...items);
+    await syncReferenceData(api(fetchMock), store, {}, () => t0);
+    expect(banks.map((b) => `${b.xeroContactId}:${b.bank.kind}`)).toEqual(["c-1:bank", "c-2:unreadable", "c-3:none", "c-4:absent"]);
+    const first = banks[0].bank as { kind: "bank"; normalised: { key: string } };
+    expect(first.normalised.key).toBe("uk:990123:12345678");
+  });
+
   it("does a first full sync with paging, then stores cursors", async () => {
     const page1 = Array.from({ length: CONTACTS_PAGE_SIZE }, (_, i) => contact(i + 1));
     const page2 = [contact(101), contact(102)];

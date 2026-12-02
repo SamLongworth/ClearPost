@@ -29,12 +29,40 @@ All in Supabase (London, `eu-west-2`), tenant-isolated by row level security.
 | Invoice file (PDF/image) | Private storage bucket `invoices`, path `tenant_id/invoice_id` | Deleted after posting or rejection (below). Never publicly readable; previews use short-lived signed URLs. |
 | Extracted fields (supplier, number, dates, amounts, lines, PO, VAT/company number, payment terms) | `invoices`, `invoice_lines`, `invoices.extraction` | Bank details are removed from `extraction` before it is stored. |
 | Bank details from invoices and suppliers | `invoice_bank_details`, `supplier_bank_accounts` | AES-256-GCM ciphertext (versioned keys) plus a keyed HMAC for comparison. Clients can read only a masked display string (sort code and last four digits). |
+| Suppliers' bank details from Xero (stage 3b) | `supplier_bank_accounts` (source `xero`), `suppliers.xero_bank_seen_at`, `suppliers.xero_bank_unreadable` | See "Bank details from Xero" below. |
+| Bank verifications | `bank_verifications` | Who verified, when, how (method), their note, and the masked display. Plus the keyed hash, which clients cannot read. Append-only. |
 | Xero tokens | `connection_secrets` | AES-256-GCM ciphertext, service role only. |
 | Synced Xero reference data (contacts, nominal codes, tax rates, tracking, coding history counts) | `suppliers`, `nominal_accounts`, `tax_rates`, `tracking_options`, `supplier_coding_history` | History holds counts per supplier, nominal and tax type, no amounts. |
 | Inbound email metadata | `inbound_messages` | Provider message id, sender address, attachment counts, outcome. No subject, no body. |
 | Audit trail | `invoice_events` | Append-only: who, what, when to the second. Contains no invoice contents or bank details. |
 | Model usage | `ai_calls` | See section 1. |
 | User accounts | Supabase Auth (email, password hash, MFA factors) | |
+
+### Bank details from Xero
+
+What is read: the contact's `BankAccountDetails` field, during the normal contact sync (scope
+`accounting.contacts.read`, already granted). It is a free-text field.
+
+What is stored, per supplier, only when the field holds exactly a UK sort code and 6–8 digit account number,
+or an IBAN with a valid checksum:
+- the details, encrypted with AES-256-GCM (the same versioned keys as tokens), bound to that supplier's
+  record;
+- a keyed HMAC-SHA256 of the normalised details (`BANK_HASH_KEY`), used only to compare with invoices;
+- a masked display string: sort code and the last four digits of the account, or the last four of the
+  IBAN;
+- `source = xero`, and when the details replaced different ones in a later sync, the date of the change and
+  who acknowledged it.
+
+What is not stored: Xero's raw text, ever. When the field cannot be read strictly, only the fact that Xero
+holds unreadable details is kept (`suppliers.xero_bank_unreadable`). The bank account name and payment
+reference that Xero also returns (`BatchPayments`) are not read.
+
+Who can see it: no user can read the ciphertext or the hash. Members of the tenant with two-step
+verification see the masked display. The audit event `xero.bank_details_changed` holds the supplier's name,
+the kind of change and the masked display, never the details.
+
+Ranking: an account an admin verified is never changed by a sync, and while a supplier has one, details from
+Xero cannot make an invoice pass.
 
 ## 3. Retention
 

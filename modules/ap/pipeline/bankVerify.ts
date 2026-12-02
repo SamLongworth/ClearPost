@@ -11,9 +11,11 @@ import { PersistenceError } from "@/lib/jobs/errors";
     1. re-seals the invoice's bank details under the supplier's own record (supplier_bank_accounts, status
        verified, with who verified, when and the note). The details are decrypted and encrypted again in
        memory only; they are never logged or stored readably;
-    2. marks the supplier's other accounts superseded (the supplier has changed bank);
+    2. marks the supplier's other accounts superseded (the supplier has changed bank), unless the admin said
+       the supplier still uses the earlier account too (keep_existing);
     3. marks the verification applied and writes invoice.bank_account_verified;
-    4. queues the checks again, which then compare against the verified account.
+    4. queues the checks again, which then compare against the verified account, and re-checks the
+       supplier's other open invoices (recheck.ts), whose results may change with the accounts on file.
 
   Safe to repeat: each step can run twice without harm. If it cannot finish (for example the encryption keys
   are wrong), failBankVerification() marks it failed and still queues the checks, so the invoice is flagged
@@ -36,6 +38,7 @@ type Verification = {
   invoice_id: string;
   supplier_id: string;
   verified_by: string;
+  keep_existing: boolean;
   note: string;
   display: string;
   bank_hash: string;
@@ -46,19 +49,28 @@ type Verification = {
 
 const DETAILS_CHANGED = "The invoice's bank details changed after they were verified, so the verification was not applied. Verify them again.";
 
-async function queueChecks(service: SupabaseClient, v: Pick<Verification, "id" | "tenant_id" | "invoice_id">) {
+async function queueChecks(service: SupabaseClient, v: Pick<Verification, "id" | "tenant_id" | "invoice_id">, supplierId: string | null = null) {
   await enqueueJob(service, {
     tenantId: v.tenant_id,
     type: "invoice.check",
     payload: { invoiceId: v.invoice_id },
     idempotencyKey: `invoice.check:${v.invoice_id}:bank:${v.id}`,
   });
+  // The supplier's other open invoices: their bank check may change with the accounts on file.
+  if (supplierId) {
+    await enqueueJob(service, {
+      tenantId: v.tenant_id,
+      type: "supplier.bank_recheck",
+      payload: { supplierId, cause: `verification:${v.id}`, excludeInvoiceId: v.invoice_id },
+      idempotencyKey: `supplier.bank_recheck:verification:${v.id}`,
+    });
+  }
 }
 
 export async function runBankVerify(service: SupabaseClient, verificationId: string, tenantId: string, deps: BankVerifyDeps): Promise<void> {
   const { data, error } = await service
     .from("bank_verifications")
-    .select("id, tenant_id, invoice_id, supplier_id, verified_by, note, display, bank_hash, hash_key_version, state, created_at")
+    .select("id, tenant_id, invoice_id, supplier_id, verified_by, keep_existing, note, display, bank_hash, hash_key_version, state, created_at")
     .eq("id", verificationId)
     .eq("tenant_id", tenantId)
     .maybeSingle();
@@ -67,7 +79,7 @@ export async function runBankVerify(service: SupabaseClient, verificationId: str
   if (!v) return;
   if (v.state !== "pending") {
     // Already applied or failed. Make sure the checks were queued (a crash may have come in between).
-    await queueChecks(service, v);
+    await queueChecks(service, v, v.state === "applied" ? v.supplier_id : null);
     return;
   }
 
@@ -110,17 +122,20 @@ export async function runBankVerify(service: SupabaseClient, verificationId: str
     accountId = created.id;
   }
 
-  // The supplier has changed bank: earlier accounts no longer count as "on file".
-  const { data: superseded, error: supErr } = await service
-    .from("supplier_bank_accounts")
-    .update({ status: "superseded" })
-    .eq("tenant_id", v.tenant_id)
-    .eq("supplier_id", v.supplier_id)
-    .neq("id", accountId)
-    .neq("status", "superseded")
-    .select("id");
-  if (supErr) throw new PersistenceError("the supplier's earlier bank accounts", supErr.code);
-  const n = superseded?.length ?? 0;
+  // The supplier has changed bank: earlier accounts no longer count as "on file" (unless it uses both).
+  let n = 0;
+  if (!v.keep_existing) {
+    const { data: superseded, error: supErr } = await service
+      .from("supplier_bank_accounts")
+      .update({ status: "superseded" })
+      .eq("tenant_id", v.tenant_id)
+      .eq("supplier_id", v.supplier_id)
+      .neq("id", accountId)
+      .neq("status", "superseded")
+      .select("id");
+    if (supErr) throw new PersistenceError("the supplier's earlier bank accounts", supErr.code);
+    n = superseded?.length ?? 0;
+  }
 
   const { data: applied, error: apErr } = await service
     .from("bank_verifications")
@@ -135,13 +150,14 @@ export async function runBankVerify(service: SupabaseClient, verificationId: str
       invoiceId: v.invoice_id,
       type: "invoice.bank_account_verified",
       detail: {
-        summary: `Verified bank account saved to the supplier's record: ${v.display}${n ? `. ${n} earlier account${n === 1 ? "" : "s"} no longer accepted` : ""}`,
+        summary: `Verified bank account saved to the supplier's record: ${v.display}${v.keep_existing ? ". Earlier accounts kept" : n ? `. ${n} earlier account${n === 1 ? "" : "s"} no longer accepted` : ""}`,
         display: v.display,
         superseded: n,
+        kept_existing: v.keep_existing,
       },
     });
   }
-  await queueChecks(service, v);
+  await queueChecks(service, v, v.supplier_id);
 }
 
 /** The verification could not be applied: say so, and run the checks anyway so the invoice is not left waiting. */

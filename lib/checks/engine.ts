@@ -72,6 +72,10 @@ export type BankFacts = {
   onFile: string[] | null;
   /** This supplier printed bank details on an earlier invoice. */
   printedBefore: boolean;
+  /** Xero holds bank details for this supplier that Clearpost cannot read (never a match). */
+  xeroUnreadable?: boolean;
+  /** Accounts on file that changed in Xero recently and are not yet acknowledged (lib/checks/bankRanking.ts). */
+  recentXeroChanges?: { hash: string; changedOn: string; warnUntil: string }[];
 };
 
 export type CheckFacts = {
@@ -145,8 +149,18 @@ function bankCheck(f: CheckFacts): CheckResult {
       : r("bank", "na", "No bank details", "No bank details are printed, and this supplier has not printed any before. Nothing to compare.");
   }
   if (b.onFile === null) return r("bank", "warn", "New bank details", "New supplier with bank details. Confirm them independently before paying.");
-  if (b.onFile.length === 0) return r("bank", "warn", "New bank details", "There are no bank details on file for this supplier to compare with. Confirm them independently.");
-  if (b.invoiceHash !== null && b.onFile.includes(b.invoiceHash)) return r("bank", "pass", "Bank details match", "The bank details match the account on file for this supplier.");
+  if (b.onFile.length === 0) {
+    return b.xeroUnreadable
+      ? r("bank", "warn", "Xero bank details unreadable", "Xero holds bank details that Clearpost can't read, so there is nothing to compare these with. Confirm them independently before paying.")
+      : r("bank", "warn", "New bank details", "There are no bank details on file for this supplier to compare with. Confirm them independently.");
+  }
+  if (b.invoiceHash !== null && b.onFile.includes(b.invoiceHash)) {
+    const changed = (b.recentXeroChanges ?? []).find((c) => c.hash === b.invoiceHash);
+    if (changed) {
+      return r("bank", "warn", "Bank details changed in Xero", `These bank details match the supplier's record in Xero, but they changed there on ${changed.changedOn}. Confirm the change with the supplier, using a number you already hold, before paying. An admin can acknowledge the change; otherwise this warning stops after ${changed.warnUntil}.`);
+    }
+    return r("bank", "pass", "Bank details match", "The bank details match the account on file for this supplier.");
+  }
   return r("bank", "fail", "Bank details differ", "The bank details differ from the account on file for this supplier. Confirm with the supplier by phone, using a number you already hold, before paying.");
 }
 

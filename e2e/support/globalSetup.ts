@@ -4,7 +4,8 @@
 //    enrolled it);
 //  - create one ready, checked invoice with a linked supplier in the test tenant, for the approval test;
 //  - create an invoice whose posting failed in each seed tenant, for the posting panel (admin and viewer);
-//  - create a flagged invoice whose bank details differ, for bank verification (admin).
+//  - create a flagged invoice whose bank details differ, for bank verification (admin);
+//  - create an invoice matching bank details that changed in Xero, for "Acknowledge" (admin).
 import { randomInt, randomUUID } from "node:crypto";
 import { readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -122,5 +123,38 @@ export default async function globalSetup() {
   const { error: bankErr } = await service.from("invoice_bank_details").insert({ invoice_id: bankId, tenant_id: OTHER_CO, bank_encrypted: "e2e-placeholder", key_version: 1, bank_hash: `e2e-${bankId}`, hash_key_version: 1, display: "Sort code 99-01-23, account ending 5678" });
   if (bankErr) throw new Error("Could not create the bank test details.");
 
-  writeFileSync(join(OUT, "run.json"), JSON.stringify({ ...inv, readyId, readyNumber, failedAdminId: failedAdmin.id, failedViewerId: failedViewer.id, bankId }));
+  // Needs review: the bank details match details that changed in Xero yesterday (synthetic), for "Acknowledge".
+  const { data: rowan, error: rowanErr } = await service
+    .from("suppliers")
+    .upsert({ tenant_id: OTHER_CO, xero_contact_id: "e2e-xero-change-supplier", name: "Rowan Test Supplies Ltd", is_supplier: true }, { onConflict: "tenant_id,xero_contact_id" })
+    .select("id")
+    .single();
+  if (rowanErr || !rowan) throw new Error("Could not create the Xero-change test supplier.");
+  const changeId = randomUUID();
+  const changeReason = "These bank details match the supplier's record in Xero, but they changed there on 2026-12-01. Confirm the change with the supplier, using a number you already hold, before paying.";
+  const { error: changeErr } = await service.from("invoices").insert({
+    id: changeId,
+    tenant_id: OTHER_CO,
+    source: "upload",
+    status: "needs_review",
+    supplier_id: rowan.id,
+    supplier_name_raw: "Rowan Test Supplies Ltd",
+    invoice_number: `E2E-X-${randomInt(100000, 999999)}`,
+    invoice_date: now.slice(0, 10),
+    currency: "GBP",
+    net: 40,
+    vat: 8,
+    gross: 48,
+    nominal_suggested: "7400",
+    checks: { results: [{ check: "bank", result: "warn", label: "Bank details changed in Xero", reason: changeReason }], label: "Bank details changed in Xero" },
+    checked_at: now,
+    error: changeReason,
+  });
+  if (changeErr) throw new Error("Could not create the Xero-change test invoice.");
+  const changeHash = `e2e-change-${changeId}`;
+  const { error: cbErr } = await service.from("invoice_bank_details").insert({ invoice_id: changeId, tenant_id: OTHER_CO, bank_encrypted: "e2e-placeholder", key_version: 1, bank_hash: changeHash, hash_key_version: 1, display: "Sort code 99-04-05, account ending 4321" });
+  const { error: caErr } = await service.from("supplier_bank_accounts").insert({ tenant_id: OTHER_CO, supplier_id: rowan.id, bank_encrypted: "e2e-placeholder", key_version: 1, bank_hash: changeHash, hash_key_version: 1, display: "Sort code 99-04-05, account ending 4321", source: "xero", status: "unverified", xero_changed_at: new Date(Date.now() - 86_400_000).toISOString() });
+  if (cbErr || caErr) throw new Error("Could not create the Xero-change test bank details.");
+
+  writeFileSync(join(OUT, "run.json"), JSON.stringify({ ...inv, readyId, readyNumber, failedAdminId: failedAdmin.id, failedViewerId: failedViewer.id, bankId, changeId }));
 }

@@ -129,6 +129,59 @@ approver view, because it would reset the seeded approver's two-step setup on ev
 - No bank account is ever "on file" until an admin verifies one, because Xero contacts' bank details are not
   synced. So every supplier's first invoice with bank details warns "New bank details".
 
+### Stage 3b: bank details from Xero, keeping earlier accounts, re-checking (plan, 2026-12-02)
+
+Approved by the founder on 2026-12-02 with the strict parser and two additions.
+
+1. **What Xero holds.** `Contact.BankAccountDetails`: one free-text field, also in the paged contact list
+   the sync already reads. Demo Company (UK): 4 suppliers hold `NN-NN-NN NNNNNNNNN` (a 9-digit account
+   number), 14 hold an empty string, and the field is missing on 2.
+2. **Strict parser** (`lib/xero/bankDetails.ts`). Only two forms count:
+   - a UK sort code (`NN-NN-NN`, `NN NN NN` or `NNNNNN`), a space or hyphen, then a 6–8 digit account
+     number, with nothing else;
+   - an IBAN with a valid mod-97 checksum.
+
+   An empty field is "no details". Anything else is "unreadable", which never matches anything. A field
+   missing from the response changes nothing.
+3. **Stored like any other account.** The same encryption (sealed under the supplier's record), keyed hash
+   and masking, in `supplier_bank_accounts` with source `xero`. Xero's raw text is never stored, not even
+   when unreadable.
+4. **Ranking.** An admin-verified account (status `verified`) is never overwritten or superseded by a sync.
+   If a supplier has any verified account, only verified accounts count as on file. Otherwise Xero's current
+   account counts.
+5. **The bank check.** A match passes and a mismatch flags. If Xero has no details, today's behaviour
+   applies. If Xero's details are unreadable and nothing else is on file, the check warns "Xero holds bank
+   details that Clearpost can't read".
+6. **Changes between syncs.** Once a supplier has been synced, any change to its Xero bank details (added,
+   changed, removed, or now unreadable) writes `xero.bank_details_changed`. An invoice matching *new*
+   Xero-sourced details warns "Bank details changed in Xero" until an admin acknowledges the change
+   (`acknowledge_xero_bank_change`, audited) or for 7 days, whichever is sooner. The first sync is a
+   baseline: no event and no warning.
+7. **Keeping earlier accounts.** "Verify bank details" gains "The supplier still uses the earlier account
+   too". When it is ticked, earlier accounts are not superseded.
+8. **Re-checks.** When a supplier's accounts on file change (a verification applied, a sync change or an
+   acknowledgement), the checks run again on that supplier's open invoices that carry bank details. The
+   invoice whose verification is still being applied is skipped.
+
+*Built 2026-12-02 (migration 0028).* One addition: a connection synced before this change gets one full
+contacts pass (`bankBaseline` cursor). Without it, unchanged contacts would never be read, so their bank
+details would never be baselined.
+
+**Live check** (Demo Company, nothing is posted; `npm run xero:live:bank` reads from Xero and reports masked
+values only):
+
+1. Run `npm run xero:live:bank`. Expect Brightwell: `xeroDetailsUnreadable: true` (its 9-digit number), no
+   stored accounts, and invoices CP-BANKCHECK-A and -B both "Xero bank details unreadable".
+2. In Xero (Demo Company), open Contacts, Brightwell Packaging Ltd., edit, and set its bank account number to
+   `99-01-23 12345678`. Save.
+3. Run `npm run xero:live:bank` again. Expect one stored account (Xero source, changed today, not
+   acknowledged), a change event "...changed to Sort code 99-01-23, account ending 5678", invoice A "Bank
+   details changed in Xero" (needs review), and invoice B "Bank details differ" (flagged).
+4. In Clearpost, sign in as an admin, open invoice A (the link in the report) and click "Acknowledge bank
+   change in Xero".
+5. Run `npm run xero:live:bank` a third time. Expect the account acknowledged, invoice A "Bank details match"
+   and invoice B still flagged.
+
 Xero facts below were checked in Xero's developer documentation on 2026-12-01: idempotent requests, Invoices,
 Credit Notes, Attachments and Organisation. Each is marked *(Xero docs)*. Anything not confirmed there is
 marked *(to confirm against the demo company)*.

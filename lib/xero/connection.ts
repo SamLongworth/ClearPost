@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { keyringFromEnv, SecretBoxError } from "@/lib/crypto/secretBox";
+import { bankHashKeyFromEnv } from "@/lib/crypto/bank";
+import type { BankCrypto } from "./bankSync";
 import { AiConfigError, AiRequestError, AiTransientError, SpendCapError } from "@/lib/ai/errors";
 import { PersistenceError } from "@/lib/jobs/errors";
 import { XeroApi } from "./api";
@@ -31,6 +33,16 @@ export function safeErrorMessage(err: unknown): string {
     return err.message;
   }
   return "Unexpected error. See the server logs.";
+}
+
+/** Keys for storing suppliers' bank details from Xero; without them the sync skips bank details (names only logged). */
+function bankCryptoFromEnv(): BankCrypto | null {
+  try {
+    return { keyring: keyringFromEnv(), hashKey: bankHashKeyFromEnv() };
+  } catch {
+    console.warn("xero sync: bank details skipped (check ENCRYPTION_KEYS and BANK_HASH_KEY)");
+    return null;
+  }
 }
 
 export function tokenDeps(service: SupabaseClient): TokenManagerDeps {
@@ -81,7 +93,7 @@ export async function runXeroSync(service: SupabaseClient, connectionId: string)
   });
 
   try {
-    const result = await syncReferenceData(api, supabaseReferenceStore(service, conn.tenant_id, conn.id), conn.sync_cursors ?? {});
+    const result = await syncReferenceData(api, supabaseReferenceStore(service, conn.tenant_id, conn.id, bankCryptoFromEnv()), conn.sync_cursors ?? {});
     const now = new Date().toISOString();
     await service
       .from("connections")

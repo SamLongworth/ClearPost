@@ -15,6 +15,7 @@ import type { LedgerInvoice } from "@/lib/checks/engine";
 import { normaliseName } from "@/lib/checks/supplierMatch";
 import type { Coding } from "@/lib/checks/types";
 import { BANK_HASH_KEY_VERSION } from "@/lib/crypto/bank";
+import { accountsOnFile, type OnFile, type StoredAccount } from "@/lib/checks/bankRanking";
 import { PersistenceError } from "@/lib/jobs/errors";
 import type { StoredExtraction } from "./extract";
 import { recordCalls } from "./extract";
@@ -108,8 +109,8 @@ export async function runCheck(service: SupabaseClient, invoiceId: string, jobTe
 
   // ---- the tenant's facts (one tenant only)
   const [suppliers, chart, taxRates, rules, history, lineRows, settings, invoiceBank, supplierBanks, earlierRows] = await Promise.all([
-    must<{ id: string; name: string; tax_number: string | null; active: boolean; default_tax_type: string | null }[]>(
-      service.from("suppliers").select("id, name, tax_number, active, default_tax_type").eq("tenant_id", tenantId).limit(10_000), "suppliers"),
+    must<{ id: string; name: string; tax_number: string | null; active: boolean; default_tax_type: string | null; xero_bank_unreadable: boolean }[]>(
+      service.from("suppliers").select("id, name, tax_number, active, default_tax_type, xero_bank_unreadable").eq("tenant_id", tenantId).limit(10_000), "suppliers"),
     must<{ code: string | null; name: string; class: string | null; status: string; tax_type: string | null }[]>(
       service.from("nominal_accounts").select("code, name, class, status, tax_type").eq("tenant_id", tenantId).limit(5_000), "the chart of accounts"),
     must<{ tax_type: string; name: string; effective_rate: number | string | null; status: string; can_apply_to_expenses: boolean | null }[]>(
@@ -122,8 +123,8 @@ export async function runCheck(service: SupabaseClient, invoiceId: string, jobTe
       service.from("invoice_lines").select("id, description, net, vat_rate, vat").eq("invoice_id", inv.id).eq("tenant_id", tenantId).order("line_no"), "invoice lines"),
     service.from("tenant_settings").select("auto_ready_confidence").eq("tenant_id", tenantId).maybeSingle(),
     service.from("invoice_bank_details").select("bank_hash, hash_key_version").eq("invoice_id", inv.id).eq("tenant_id", tenantId).maybeSingle(),
-    must<{ supplier_id: string; bank_hash: string; hash_key_version: number; source: string }[]>(
-      service.from("supplier_bank_accounts").select("supplier_id, bank_hash, hash_key_version, source").eq("tenant_id", tenantId).neq("status", "superseded").limit(50_000), "supplier bank accounts"),
+    must<{ supplier_id: string; bank_hash: string; hash_key_version: number; source: string; status: string; xero_changed_at: string | null; change_acknowledged_at: string | null }[]>(
+      service.from("supplier_bank_accounts").select("supplier_id, bank_hash, hash_key_version, source, status, xero_changed_at, change_acknowledged_at").eq("tenant_id", tenantId).neq("status", "superseded").limit(50_000), "supplier bank accounts"),
     must<{ id: string; supplier_id: string | null; supplier_name_raw: string | null; invoice_number: string | null; gross: number | string | null; invoice_date: string | null; doc_type: string | null; bank_printed: unknown }[]>(
       service.from("invoices").select("id, supplier_id, supplier_name_raw, invoice_number, gross, invoice_date, doc_type, bank_printed:extraction->bank_printed").eq("tenant_id", tenantId).neq("id", inv.id).neq("status", "rejected").lt("created_at", inv.created_at).order("created_at", { ascending: false }).limit(2_000), "earlier invoices"),
   ]);
@@ -134,8 +135,14 @@ export async function runCheck(service: SupabaseClient, invoiceId: string, jobTe
   const invHashVersion = invoiceBank.data?.hash_key_version ?? BANK_HASH_KEY_VERSION;
   const historyRows = new Map<string, HistoryRow[]>();
   for (const h of history) historyRows.set(h.supplier_id, [...(historyRows.get(h.supplier_id) ?? []), { nominal: h.nominal, taxType: h.tax_type, uses: h.uses }]);
-  const banks = new Map<string, string[]>();
-  for (const b of supplierBanks) if (b.hash_key_version === invHashVersion) banks.set(b.supplier_id, [...(banks.get(b.supplier_id) ?? []), b.bank_hash]);
+  // Ranked: admin-verified accounts above Xero-sourced ones (lib/checks/bankRanking.ts).
+  const storedAccounts: StoredAccount[] = supplierBanks.map((b) => ({ supplierId: b.supplier_id, hash: b.bank_hash, hashKeyVersion: b.hash_key_version, status: b.status, source: b.source, xeroChangedAt: b.xero_changed_at, acknowledgedAt: b.change_acknowledged_at }));
+  const onFileCache = new Map<string, OnFile>();
+  const onFile = (id: string) => {
+    if (!onFileCache.has(id)) onFileCache.set(id, accountsOnFile(storedAccounts, id, invHashVersion, now));
+    return onFileCache.get(id)!;
+  };
+  const unreadableInXero = new Set(suppliers.filter((s) => s.xero_bank_unreadable).map((s) => s.id));
 
   const earlier: LedgerInvoice[] = earlierRows.map((e) => ({
     id: e.id,
@@ -156,7 +163,8 @@ export async function runCheck(service: SupabaseClient, invoiceId: string, jobTe
     taxRates: taxRates.map((t) => ({ taxType: t.tax_type, name: t.name, effectiveRate: num(t.effective_rate), status: t.status, canApplyToExpenses: t.can_apply_to_expenses })),
     rules: rules.map((r): RuleRow => ({ supplierId: r.supplier_id, matchText: r.match_text, nominal: r.nominal, taxType: r.tax_type })),
     historyFor: (id) => historyRows.get(id) ?? [],
-    bankOnFileFor: (id) => banks.get(id) ?? [],
+    bankOnFileFor: (id) => onFile(id).hashes,
+    bankXeroFor: (id) => ({ unreadable: unreadableInXero.has(id), recentChanges: onFile(id).recentChanges }),
     earlier,
     supplierPrintedBank: (id) => printedBank.has(id),
   };

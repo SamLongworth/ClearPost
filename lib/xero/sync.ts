@@ -1,4 +1,6 @@
 import type { XeroApi } from "./api";
+import { parseXeroBankDetails } from "./bankDetails";
+import type { ContactBank } from "./bankSync";
 
 /*
   Incremental sync of reference data from Xero.
@@ -16,7 +18,8 @@ export const CURSOR_OVERLAP_MS = 5 * 60 * 1000;
 export const FULL_CONTACT_RESYNC_DAYS = 7;
 export const CONTACTS_PAGE_SIZE = 100;
 
-export type SyncCursors = { accounts?: string; contacts?: string; contactsFull?: string };
+/** bankBaseline: a full contacts pass has run with bank details applied (so every supplier has a baseline). */
+export type SyncCursors = { accounts?: string; contacts?: string; contactsFull?: string; bankBaseline?: boolean };
 
 export type SupplierRow = {
   xero_contact_id: string;
@@ -56,6 +59,8 @@ export type TrackingRow = {
 /** Persistence for synced reference data (service role). Faked in unit tests. */
 export interface ReferenceStore {
   upsertSuppliers(rows: SupplierRow[]): Promise<void>;
+  /** Contacts' bank details, parsed strictly (bankDetails.ts). Optional: skipped when not configured. */
+  applyBankDetails?(items: ContactBank[]): Promise<void>;
   upsertAccounts(rows: AccountRow[]): Promise<void>;
   /** Upserts the given rows and marks any others for the tenant as DELETED. */
   replaceTaxRates(rows: TaxRateRow[]): Promise<void>;
@@ -91,7 +96,7 @@ export function mapContact(c: Json): SupplierRow | null {
     default_tax_type: str(c.AccountsPayableTaxType),
     active: str(c.ContactStatus) !== "ARCHIVED",
     xero_updated_at: parseXeroDate(c.UpdatedDateUTC)?.toISOString() ?? null,
-    // BankAccountDetails is deliberately not mapped yet: it is stored encrypted from Week 2.
+    // BankAccountDetails is never mapped here: it is parsed by bankDetails.ts and stored encrypted (bankSync.ts).
   };
 }
 
@@ -175,7 +180,10 @@ export async function syncReferenceData(
   {
     const started = now();
     const lastFull = cursors.contactsFull ? new Date(cursors.contactsFull).getTime() : 0;
-    const full = !cursors.contacts || started.getTime() - lastFull > FULL_CONTACT_RESYNC_DAYS * 86_400_000;
+    // A connection synced before bank details were read needs one full pass, or unchanged contacts would never
+    // be read and their bank details never baselined.
+    const needsBankBaseline = !!store.applyBankDetails && cursors.bankBaseline !== true;
+    const full = !cursors.contacts || started.getTime() - lastFull > FULL_CONTACT_RESYNC_DAYS * 86_400_000 || needsBankBaseline;
     const since = full ? null : new Date(cursors.contacts!);
     result.fullContacts = full;
     for (let page = 1; ; page++) {
@@ -186,11 +194,16 @@ export async function syncReferenceData(
       const raw = body?.Contacts ?? [];
       const rows = raw.map(mapContact).filter((r): r is SupplierRow => r !== null);
       if (rows.length) await store.upsertSuppliers(rows);
+      if (rows.length && store.applyBankDetails) {
+        const banks = raw.flatMap((c): ContactBank[] => (str(c.ContactID) ? [{ xeroContactId: str(c.ContactID) as string, bank: parseXeroBankDetails(c.BankAccountDetails) }] : []));
+        await store.applyBankDetails(banks);
+      }
       result.suppliers += rows.length;
       if (raw.length < CONTACTS_PAGE_SIZE) break;
     }
     cursors.contacts = cursorFrom(started);
     if (full) cursors.contactsFull = started.toISOString();
+    if (full && store.applyBankDetails) cursors.bankBaseline = true;
     await store.saveCursors(cursors);
   }
 

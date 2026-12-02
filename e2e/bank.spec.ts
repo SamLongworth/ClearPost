@@ -31,3 +31,14 @@ test("an admin verifies bank details on a flagged invoice", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Approve and post draft bill to Xero" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Verify bank details" })).toBeDisabled();
 });
+
+test("an admin acknowledges a change of bank details in Xero", async ({ page }) => {
+  const run = JSON.parse(readFileSync(join(OUT, "run.json"), "utf8")) as { changeId: string };
+  await signIn(page, E2E_ADMIN);
+  await page.goto(`/review-queue/${run.changeId}`);
+  await expect(page.getByRole("region", { name: "Checks" })).toContainText("changed there on 2026-12-01");
+  await page.getByRole("button", { name: "Acknowledge bank change in Xero" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Change acknowledged." })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Change of bank details in Xero acknowledged: Sort code 99-04-05, account ending 4321");
+});

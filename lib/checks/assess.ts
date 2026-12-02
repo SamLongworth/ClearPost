@@ -38,8 +38,10 @@ export type TenantFacts = {
   taxRates: TaxRate[];
   rules: RuleRow[];
   historyFor: (supplierId: string) => HistoryRow[];
-  /** Keyed hashes of a supplier's accounts on file (comparable with the invoice's hash). */
+  /** Keyed hashes of a supplier's accounts on file (comparable with the invoice's hash), ranked (bankRanking.ts). */
   bankOnFileFor: (supplierId: string) => string[];
+  /** Xero's side of the supplier's bank details: unreadable in Xero, and recent unacknowledged changes. */
+  bankXeroFor?: (supplierId: string) => { unreadable: boolean; recentChanges: { hash: string; changedOn: string; warnUntil: string }[] };
   /** Earlier invoices of this tenant (not this one, not rejected). */
   earlier: LedgerInvoice[];
   /** The supplier has an account on file that came from one of its invoices (it printed bank details before). */
@@ -120,6 +122,8 @@ export async function assessInvoice(
       invoiceHash: options.invoiceHash,
       readProblem: inv.finalProblems.includes("bad_bank") || inv.finalProblems.includes("bank_in_text"),
       onFile: match.supplier ? t.bankOnFileFor(match.supplier.id) : null,
+      xeroUnreadable: match.supplier ? (t.bankXeroFor?.(match.supplier.id).unreadable ?? false) : false,
+      recentXeroChanges: match.supplier ? (t.bankXeroFor?.(match.supplier.id).recentChanges ?? []) : [],
       printedBefore: t.earlier.some((e) => e.supplierKey === supplierKey && e.bankPrinted === true) || (match.supplier ? (t.supplierPrintedBank?.(match.supplier.id) ?? false) : false),
     },
   });

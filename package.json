@@ -20,7 +20,8 @@
     "eval:live": "node --env-file=.env.local evals/run.ts --live",
     "eval:preflight": "node --env-file=.env.local evals/run.ts --preflight",
     "test:e2e": "playwright test",
-    "xero:live": "node --env-file=.env.local scripts/xero-live.mjs"
+    "xero:live": "node --env-file=.env.local scripts/xero-live.mjs",
+    "xero:live:bank": "node --env-file=.env.local scripts/xero-live.mjs --bank"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",

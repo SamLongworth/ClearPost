@@ -6,6 +6,7 @@ import { defaultExtractDeps, runExtract } from "@/modules/ap/pipeline/extract";
 import { runIntake } from "@/modules/ap/pipeline/intake";
 import { defaultPostDeps, failExhaustedPosting, runPost } from "@/modules/ap/pipeline/post";
 import { defaultBankVerifyDeps, failBankVerification, runBankVerify } from "@/modules/ap/pipeline/bankVerify";
+import { recheckSupplierInvoices } from "@/modules/ap/pipeline/recheck";
 import { recordSystemEvent } from "@/lib/audit";
 import { enqueueJob } from "./enqueue";
 import { describeUnexpected } from "./errors";
@@ -32,6 +33,8 @@ const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<vo
   "invoice.extract": (service, job) => runExtract(service, String(job.payload.invoiceId), job.tenant_id, defaultExtractDeps(service)),
   "invoice.check": (service, job) => runCheck(service, String(job.payload.invoiceId), job.tenant_id, defaultCheckDeps(service)),
   "invoice.post": (service, job) => runPost(service, String(job.payload.invoiceId), job.tenant_id, defaultPostDeps(service)),
+  "supplier.bank_recheck": (service, job) =>
+    recheckSupplierInvoices(service, job.tenant_id, String(job.payload.supplierId), String(job.payload.cause ?? "recheck"), typeof job.payload.excludeInvoiceId === "string" ? job.payload.excludeInvoiceId : null).then(() => undefined),
   "invoice.bank_verify": (service, job) => runBankVerify(service, String(job.payload.verificationId), job.tenant_id, defaultBankVerifyDeps()),
 };
 
