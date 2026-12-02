@@ -21,8 +21,8 @@ const OUT_DIR = DRAFT ? resolve("test-results", "marketing-draft") : resolve("pu
 
 /** Size of each capture in CSS pixels. The image is saved at twice this (device scale factor 2). */
 const DESKTOP = { width: 1040, height: 743 }; // 7:5, the hero frame's ratio
-const MOBILE = { width: 440, height: 495 };
-const MOBILE_VIEWPORT = { width: 480, height: 900 };
+const MOBILE = { width: 514, height: 571 };
+const MOBILE_VIEWPORT = { width: 580, height: 900 };
 
 async function resetApproverFactors(): Promise<void> {
   const { url, serviceKey } = localSupabase();
@@ -47,6 +47,8 @@ async function hideColumns(page: Page, names: string[]): Promise<void> {
     if (!table) return;
     const heads = [...table.querySelectorAll("thead th")];
     const hide = heads.map((th, i) => (hideNames.some((n) => (th.textContent ?? "").trim().toLowerCase().startsWith(n.toLowerCase())) ? i : -1)).filter((i) => i >= 0);
+    table.style.minWidth = "0"; // the table is laid out for 1240 px; with columns hidden it should fit its container
+    table.style.width = "100%";
     for (const row of table.querySelectorAll("tr")) {
       const cells = [...row.children] as HTMLElement[];
       for (const i of hide) if (cells[i]) cells[i].style.display = "none";
@@ -62,7 +64,10 @@ test("capture the review queue for the landing page", async ({ browser }) => {
   const context = await browser.newContext({ deviceScaleFactor: 2, viewport: DESKTOP, reducedMotion: "reduce" });
   const page = await context.newPage();
   await signIn(page, APPROVER);
-  await page.goto("/review-queue");
+  // The previous month: the seed dates its invoices relative to today, so most of them were received then.
+  const now = new Date();
+  const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  await page.goto(`/review-queue?period=${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, "0")}`);
   await expect(page.getByRole("table").first()).toBeVisible();
   if (!DRAFT) {
     const text = await page.locator("body").innerText();
@@ -73,20 +78,27 @@ test("capture the review queue for the landing page", async ({ browser }) => {
   await page.addStyleTag({ content: "*{caret-color:transparent!important} nextjs-portal{display:none!important}" });
   await page.evaluate(() => window.scrollTo(0, 0));
 
-  // Desktop: the top of the page, KPI strip and the first rows. The detail columns (Received, Due, Net, VAT,
-  // Nominal) are hidden so the columns that matter, Supplier, Invoice, Gross, Checks and Status, stay legible
-  // at the size the hero shows the image. It is the real screen with columns cropped, not a mock-up.
-  await hideColumns(page, ["Received", "Due", "Net", "VAT", "Nominal"]);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  // Desktop: the page from its heading down (KPI strip, tabs and the first rows). The product's top bars are
+  // left out of the frame: the context bar there reports the local database's Xero state, which is not the
+  // story of a sample queue. The detail columns (Received, Due, Net, VAT, Nominal, Conf., Approver) are hidden
+  // so Supplier, Invoice, Gross, Checks and Status stay legible at the size the hero shows the image. It is
+  // the real screen with columns cropped. No text or number is edited.
+  await hideColumns(page, ["Received", "Due", "Net", "VAT", "Nominal", "Conf.", "Approver"]);
+  const heading = await page.getByRole("heading", { name: "Review queue" }).first().boundingBox();
+  if (!heading) throw new Error("No review queue heading.");
+  await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, heading.y - 36));
   await writeImages(await page.screenshot({ clip: { x: 0, y: 0, ...DESKTOP } }), "review-queue-desktop");
 
   // Mobile: cropped further to Supplier, Gross, Checks and Status rather than shrunk.
   await page.setViewportSize(MOBILE_VIEWPORT);
-  await hideColumns(page, ["Invoice"]);
+  // The select column is a checkbox, not data. Long cell text wraps instead of widening the table; the text itself is
+  // untouched.
+  await hideColumns(page, ["Invoice", "Select"]);
+  await page.addStyleTag({ content: "table { table-layout: auto !important; width: 100% !important; } table col, table th, table td { width: auto !important; min-width: 0 !important; } table td, table th { white-space: normal !important; padding-left: 8px !important; padding-right: 8px !important; }" });
   const box = await page.locator("table").first().boundingBox();
   if (!box) throw new Error("The queue table has no box.");
-  await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, box.y - 8));
+  await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, box.y - 44));
   const box2 = (await page.locator("table").first().boundingBox())!;
-  await writeImages(await page.screenshot({ clip: { x: Math.max(0, box2.x), y: box2.y, width: MOBILE.width, height: MOBILE.height } }), "review-queue-mobile");
+  await writeImages(await page.screenshot({ clip: { x: Math.max(0, box2.x), y: Math.max(0, box2.y - 36), width: MOBILE.width, height: MOBILE.height } }), "review-queue-mobile");
   await context.close();
 });
