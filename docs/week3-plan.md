@@ -139,6 +139,9 @@ Approved by the founder on 2026-12-02 with the strict parser and two additions.
 2. **Strict parser** (`lib/xero/bankDetails.ts`). Only two forms count:
    - a UK sort code (`NN-NN-NN`, `NN NN NN` or `NNNNNN`), a space or hyphen, then a 6–8 digit account
      number, with nothing else;
+   - or a hyphenated sort code followed directly by the account (`NN-NN-NNAAAAAAAA`). That is how Xero
+     stores `NN-NN-NN AAAAAAAA` typed into a contact: the live check showed it drops the space. The hyphens
+     fix where the sort code ends;
    - an IBAN with a valid mod-97 checksum.
 
    An empty field is "no details". Anything else is "unreadable", which never matches anything. A field
@@ -176,9 +179,12 @@ values only):
    details" (needs review).
 2. In Xero (Demo Company), open Contacts, Brightwell Packaging Ltd., edit, and set its bank account number to
    `99-01-23 12345678`. Save.
-3. Run `npm run xero:live:bank` again. Expect one stored account (Xero source, changed today, not
-   acknowledged), a change event "...changed to Sort code 99-01-23, account ending 5678", invoice A "Bank
-   details changed in Xero" (needs review), and invoice B "Bank details differ" (flagged).
+3. Run `npm run xero:live:bank` again. Expect:
+   - one stored account (Xero source, changed today, not acknowledged);
+   - a change event "...added (Sort code 99-01-23, account ending 5678)", or "...changed to Sort code
+     99-01-23, account ending 5678" if an earlier run had read Xero's value as unreadable;
+   - invoice A "Bank details changed in Xero" (needs review);
+   - invoice B "Bank details differ" (flagged).
 4. In Clearpost, sign in as an admin, open invoice A (the link in the report) and click "Acknowledge bank
    change in Xero".
 5. Run `npm run xero:live:bank` a third time. Expect the account acknowledged, invoice A "Bank details match"

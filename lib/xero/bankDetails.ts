@@ -1,6 +1,9 @@
 // Reading a Xero contact's BankAccountDetails (one free-text field) strictly. Only two forms count:
 //   - a UK sort code (NN-NN-NN, NN NN NN or NNNNNN), a space or hyphen, then a 6 to 8 digit account number,
-//     with nothing else in the field;
+//     with nothing else in the field; or a hyphenated sort code followed directly by the account number
+//     (NN-NN-NNAAAAAAAA), which is how Xero stores "NN-NN-NN AAAAAAAA" typed into a contact (it drops the space;
+//     seen in the Demo Company on 2026-12-02). The hyphens fix where the sort code ends, so this is unambiguous.
+//     A bare run of digits is not accepted: nothing shows where the sort code ends;
 //   - an IBAN with a valid mod-97 checksum (spaces allowed between groups).
 // An empty or missing field is "no details" (Xero leaves out fields that were never set: seen in the Demo
 // Company on 2026-12-02). Anything else is "unreadable" and never matches anything (fail safe).
@@ -13,6 +16,7 @@ export type XeroBank =
   | { kind: "bank"; input: BankInput; normalised: NormalisedBank };
 
 const UK = /^(\d{2}-\d{2}-\d{2}|\d{2} \d{2} \d{2}|\d{6})[ -]+(\d{6,8})$/;
+const UK_JOINED = /^(\d{2}-\d{2}-\d{2})(\d{6,8})$/;
 
 /** ISO 13616 mod-97 check: move the first four characters to the end, letters to numbers, remainder 1. */
 export function ibanChecksumValid(iban: string): boolean {
@@ -32,7 +36,7 @@ export function parseXeroBankDetails(value: unknown): XeroBank {
   const text = value.trim();
   if (text === "") return { kind: "none" };
 
-  const uk = UK.exec(text);
+  const uk = UK.exec(text) ?? UK_JOINED.exec(text);
   if (uk) {
     const input: BankInput = { sort_code: uk[1].replace(/\D/g, ""), account_number: uk[2], iban: null };
     const normalised = normaliseBank(input);

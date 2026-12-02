@@ -28,6 +28,14 @@ describe("parseXeroBankDetails: what counts as bank details", () => {
     }
   });
 
+  it("as Xero stores it: a hyphenated sort code followed directly by the account (Xero drops the space)", () => {
+    for (const [text, key] of [["99-01-2312345678", "uk:990123:12345678"], ["99-01-232345678", "uk:990123:02345678"], ["99-01-23345678", "uk:990123:00345678"]]) {
+      const r = parseXeroBankDetails(text);
+      expect(r.kind, text).toBe("bank");
+      if (r.kind === "bank") expect(r.normalised.key).toBe(key);
+    }
+  });
+
   it("6 and 7 digit accounts are read with their leading zeros, exactly as the invoice side reads them", () => {
     const six = parseXeroBankDetails("99-01-23 345678");
     const seven = parseXeroBankDetails("99-01-23 2345678");
@@ -52,7 +60,11 @@ describe("parseXeroBankDetails: fail safe", () => {
     ["99-01-23 123456789", "a 9-digit account (the Demo Company's format)"],
     ["99-01-23 12345", "a 5-digit account"],
     ["99-01-2 12345678", "a short sort code"],
-    ["9901231234567", "sort code and account run together"],
+    ["9901231234567", "sort code and account run together, no hyphens"],
+    ["99012312345678", "14 digits with no hyphens"],
+    ["99 01 2312345678", "a spaced sort code run into the account"],
+    ["99-01-23123456789", "a hyphenated sort code run into 9 digits"],
+    ["99-01-2312345", "a hyphenated sort code run into 5 digits"],
     ["12345678", "an account number without a sort code"],
     ["Sort code 99-01-23 account 12345678", "words around the numbers"],
     ["99-01-23 12345678 / 99-01-24 87654321", "two accounts in one field"],

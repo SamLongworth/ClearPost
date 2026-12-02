@@ -23,8 +23,12 @@ export const CONTACTS_PAGE_SIZE = 100;
  * supplier has a baseline. Raising BANK_BASELINE_VERSION forces one more full pass.
  */
 export type SyncCursors = { accounts?: string; contacts?: string; contactsFull?: string; bankBaseline?: boolean | number };
-/** 2: a missing BankAccountDetails field counts as "no details" (2026-12-02). */
-export const BANK_BASELINE_VERSION = 2;
+/**
+ * 2: a missing BankAccountDetails field counts as "no details" (2026-12-02).
+ * 3: a hyphenated sort code followed directly by the account number is read (2026-12-02).
+ * Raise it whenever the reading rules change, so every contact is read again once.
+ */
+export const BANK_BASELINE_VERSION = 3;
 
 export type SupplierRow = {
   xero_contact_id: string;
