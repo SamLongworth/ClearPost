@@ -2,6 +2,8 @@
 -- never depend on earlier runs. The app never passes it, so in production the limit is unchanged: the
 -- rolling 24 hours up to now, plus every live reservation.
 --
+-- Without p_as_of the function behaves exactly as before (every call since 24 hours ago, every live
+-- reservation): no upper bound, so a call recorded a moment after this transaction began still counts.
 -- With p_as_of, the window is the 24 hours up to p_as_of, only reservations alive at p_as_of count, and a new
 -- reservation expires relative to p_as_of. A test using a time far in the future therefore sees exactly its
 -- own reservations and nothing else. Removing expired reservations still uses the real clock, so a test can
@@ -28,15 +30,18 @@ begin
   perform pg_advisory_xact_lock(hashtext('clearpost.ai_spend'));
   delete from public.ai_spend_reservations where expires_at < now();
 
-  select coalesce(sum(c.cost_usd), 0) into v_global from public.ai_calls c where c.created_at > v_since and c.created_at <= v_now;
-  v_global := v_global + coalesce((select sum(r.amount_usd) from public.ai_spend_reservations r where r.expires_at >= v_now), 0);
+  select coalesce(sum(c.cost_usd), 0) into v_global from public.ai_calls c
+   where c.created_at > v_since and (p_as_of is null or c.created_at <= p_as_of);
+  v_global := v_global + coalesce((select sum(r.amount_usd) from public.ai_spend_reservations r where p_as_of is null or r.expires_at >= p_as_of), 0);
   if v_global + p_estimate > p_global_cap then
     return query select null::uuid, 'global'::text, v_global;
     return;
   end if;
 
-  select coalesce(sum(c.cost_usd), 0) into v_tenant from public.ai_calls c where c.tenant_id = p_tenant and c.created_at > v_since and c.created_at <= v_now;
-  v_tenant := v_tenant + coalesce((select sum(r.amount_usd) from public.ai_spend_reservations r where r.tenant_id = p_tenant and r.expires_at >= v_now), 0);
+  select coalesce(sum(c.cost_usd), 0) into v_tenant from public.ai_calls c
+   where c.tenant_id = p_tenant and c.created_at > v_since and (p_as_of is null or c.created_at <= p_as_of);
+  v_tenant := v_tenant + coalesce((select sum(r.amount_usd) from public.ai_spend_reservations r
+                                   where r.tenant_id = p_tenant and (p_as_of is null or r.expires_at >= p_as_of)), 0);
   if v_tenant + p_estimate > p_tenant_cap then
     return query select null::uuid, 'tenant'::text, v_tenant;
     return;
