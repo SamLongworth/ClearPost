@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { aal2Client, signIn } from "./support/auth";
+import { aal2Client, nextCode, signIn } from "./support/auth";
 import { OUT, localSupabase, runQueuedJobs } from "./support/env";
 import { E2E_ADMIN } from "./support/globalSetup";
 import { inviteAndOnboard } from "./support/portal";
@@ -151,4 +151,54 @@ test("send for approval, labels and filter, departments as labels, segregation, 
   await expect(login).toHaveURL(/\/login$/);
   await fresh.close();
   await context.close();
+
+  // ------------------------------------------------------------------ re-adding the removed budget holder
+  await page.goto("/settings/budget-holders");
+  const reinvite = page.getByRole("form", { name: "Invite a budget holder" });
+  await reinvite.getByLabel("Name").fill(holder.name);
+  await reinvite.getByLabel("Email address").fill(holder.email);
+  await reinvite.getByLabel("Department").fill(renamed);
+  await reinvite.getByRole("button", { name: "Send invitation" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `Invitation sent to ${holder.email}.` })).toBeVisible();
+  await expect(page.getByRole("form", { name: `Remove ${short}` })).toHaveCount(1);
+  const { data: readded } = await service.from("invoice_events").select("detail").eq("event_type", "tenant.budget_holder_readded").order("id", { ascending: false }).limit(1).single();
+  expect(readded!.detail).toMatchObject({ user_id: holderId, unblocked: true });
+
+  // Their invitation is a one-time sign-in link: they keep their password and authenticator.
+  await page.goto("/dev/outbox");
+  const again = await page.getByRole("listitem").filter({ hasText: `To ${holder.email}` }).filter({ hasText: "has invited you to approve invoices" }).first().locator("pre").innerText();
+  const signInPath = again.match(/\/auth\/accept\?token_hash=[0-9a-f]+&type=magiclink/)?.[0];
+  expect(signInPath, "re-add link").toBeTruthy();
+  const back = await browser.newContext();
+  const returning = await back.newPage();
+  await returning.goto(signInPath!);
+  await returning.getByRole("button", { name: "Accept invitation" }).click();
+  await returning.waitForURL(/\/mfa$/); // no new password: straight to their existing two-step code
+  await returning.getByLabel("Verification code").fill(await nextCode(holder.email));
+  await returning.getByRole("button", { name: "Verify" }).click();
+  await returning.waitForURL(/\/portal$/);
+  await expect(returning.getByRole("region", { name: "Waiting for you" })).toContainText("Nothing is waiting for you.");
+
+  // And they can sign in normally again.
+  const later = await browser.newContext();
+  const signin = await later.newPage();
+  await signin.goto("/login");
+  await signin.getByLabel("Email address").fill(holder.email);
+  await signin.getByLabel("Password").fill(holder.password);
+  await signin.getByRole("button", { name: "Sign in" }).click();
+  await signin.waitForURL(/\/mfa$/);
+  await signin.getByLabel("Verification code").fill(await nextCode(holder.email));
+  await signin.getByRole("button", { name: "Verify" }).click();
+  await signin.waitForURL(/\/portal$/);
+  await later.close();
+  await back.close();
+
+  // Someone who belongs to another organisation cannot be added this way.
+  await page.goto("/settings/budget-holders");
+  const other = page.getByRole("form", { name: "Invite a budget holder" });
+  await other.getByLabel("Name").fill("Priya Nair");
+  await other.getByLabel("Email address").fill("viewer@hartley-webb.example.test");
+  await other.getByLabel("Department").fill(renamed);
+  await other.getByRole("button", { name: "Send invitation" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "That email address belongs to someone in another organisation on Clearpost. Contact Clearpost support." })).toBeVisible();
 });

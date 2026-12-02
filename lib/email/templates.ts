@@ -47,7 +47,7 @@ export function renderEmail(email: EmailTemplate): RenderedEmail {
       subject: `You have been invited to approve invoices for ${org}`,
       text: `${org} has invited you to approve invoices in Clearpost.
 
-Accept the invitation to set your password and set up two-step verification:
+Accept the invitation to sign in. If you are new to Clearpost, you will set a password and set up two-step verification:
 ${email.data.link}
 
 The link works once and expires after 24 hours. If you were not expecting this, you can ignore this email.

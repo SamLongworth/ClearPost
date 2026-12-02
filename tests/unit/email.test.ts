@@ -144,7 +144,7 @@ describe("the invitation", () => {
     const r = renderEmail({ template: "budget_holder_invitation", data: { orgName: "Other Co Ltd", link } });
     expect(r.subject).toBe("You have been invited to approve invoices for Other Co Ltd");
     expect(r.text).toBe(
-      `Other Co Ltd has invited you to approve invoices in Clearpost.\n\nAccept the invitation to set your password and set up two-step verification:\n${link}\n\nThe link works once and expires after 24 hours. If you were not expecting this, you can ignore this email.\n`,
+      `Other Co Ltd has invited you to approve invoices in Clearpost.\n\nAccept the invitation to sign in. If you are new to Clearpost, you will set a password and set up two-step verification:\n${link}\n\nThe link works once and expires after 24 hours. If you were not expecting this, you can ignore this email.\n`,
     );
     expect(() => renderEmail({ template: "budget_holder_invitation", data: { orgName: "X", link, department: "Marketing" } as never })).toThrow(EmailContentError);
   });
@@ -156,5 +156,9 @@ describe("the invitation", () => {
       expect(isInvitationLink(bad, BASE), bad).toBe(false);
     }
     expect(() => invitationLink(BASE, "not-a-token")).toThrow(EmailConfigError);
+    // A re-added budget holder gets a one-time sign-in link of the same shape; nothing else is accepted.
+    expect(invitationLink(BASE, TOKEN, "magiclink")).toBe(`${BASE}/auth/accept?token_hash=${TOKEN}&type=magiclink`);
+    expect(isInvitationLink(invitationLink(BASE, TOKEN, "magiclink"), BASE)).toBe(true);
+    expect(isInvitationLink(`${BASE}/auth/accept?token_hash=${TOKEN}&type=recovery`, BASE)).toBe(false);
   });
 });

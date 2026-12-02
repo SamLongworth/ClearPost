@@ -14,11 +14,12 @@ function Error({ state }: { state: FormState }) {
 }
 
 /** The token is used only when Accept is pressed, never on opening the link. */
-export function AcceptInvitationForm({ tokenHash }: { tokenHash: string }) {
+export function AcceptInvitationForm({ tokenHash, type }: { tokenHash: string; type: "invite" | "magiclink" }) {
   const [state, action, pending] = useActionState<FormState, FormData>(acceptInvitation, {});
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="token_hash" value={tokenHash} />
+      <input type="hidden" name="type" value={type} />
       <Error state={state} />
       <Button type="submit" variant="primary" disabled={pending}>
         {pending ? "Accepting" : "Accept invitation"}

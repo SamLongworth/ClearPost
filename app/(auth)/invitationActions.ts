@@ -14,9 +14,10 @@ export type FormState = { error?: string };
  */
 export async function acceptInvitation(_prev: FormState, form: FormData): Promise<FormState> {
   const tokenHash = String(form.get("token_hash") ?? "");
+  const type = form.get("type") === "magiclink" ? "magiclink" : "invite"; // magiclink: a re-added budget holder
   if (!/^[0-9a-f]{40,128}$/.test(tokenHash)) return { error: "This invitation link is not valid. Ask your administrator to invite you again." };
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.verifyOtp({ type: "invite", token_hash: tokenHash });
+  const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error || !data.user) return { error: "This invitation has expired or was already used. Ask your administrator to invite you again." };
   await clearInvitationLinks(createServiceClient(), data.user.id);
   redirect("/welcome");
