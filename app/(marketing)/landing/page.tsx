@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChecksSection } from "@/components/marketing/ChecksSection";
 import { DoesDoesnt } from "@/components/marketing/DoesDoesnt";
 import { Hero } from "@/components/marketing/Hero";
 import { HoldingPage } from "@/components/marketing/HoldingPage";
@@ -19,7 +20,8 @@ export default function LandingPage() {
     <MarketingFrame>
       <Hero />
       <HowItWorks />
-      {/* Stage 5: checks grid (#checks). Stage 6: walkthrough form (#walkthrough). */}
+      <ChecksSection />
+      {/* Stage 6: walkthrough form (#walkthrough). */}
       <DoesDoesnt />
       <Trust />
     </MarketingFrame>
