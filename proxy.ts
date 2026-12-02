@@ -8,7 +8,11 @@ import { contentSecurityPolicy, newNonce } from "@/lib/security/headers";
 // /api/worker authenticates itself with CRON_SECRET; /api/intake/postmark with HTTP Basic Auth.
 // /api/health is for uptime checks and returns no data.
 // /auth/accept is an invitation's landing page: opening it changes nothing (Accept is a POST).
-const PUBLIC_PATHS = ["/login", "/auth/accept", "/api/worker", "/api/intake/postmark", "/api/health"];
+// The marketing site is public: /privacy, the lead form endpoint (it validates and rate-limits itself), robots and
+// the sitemap. The page itself is served at / for signed-out visitors by a rewrite to MARKETING_HOME_PATH below.
+const PUBLIC_PATHS = ["/login", "/auth/accept", "/api/worker", "/api/intake/postmark", "/api/health", "/privacy", "/api/marketing/lead", "/robots.txt", "/sitemap.xml"];
+// Internal path of the landing page (app/(marketing)/landing). Never linked: visitors only ever see /.
+const MARKETING_HOME_PATH = "/landing";
 
 export async function proxy(request: NextRequest) {
   // Development-only tools (/dev/outbox) do not exist outside development: 404 before anything else runs.
@@ -56,6 +60,14 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
+  if (!user && path === "/") {
+    // Signed-out visitors see the marketing page at /; the URL does not change. Signed-in users fall through to the app home.
+    const url = request.nextUrl.clone();
+    url.pathname = MARKETING_HOME_PATH;
+    const headers = new Headers(request.headers);
+    if (csp) headers.set("content-security-policy", csp);
+    return withCsp(NextResponse.rewrite(url, { request: { headers } }));
+  }
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
@@ -72,5 +84,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|webmanifest)$).*)"],
 };
