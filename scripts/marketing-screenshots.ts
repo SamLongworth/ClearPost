@@ -40,7 +40,7 @@ async function writeImages(png: Buffer, name: string): Promise<void> {
   await sharp(png).webp({ quality: 80 }).toFile(join(OUT_DIR, `${name}.webp`));
 }
 
-/** Hides queue table columns whose heading starts with any of these names. */
+/** Takes queue table columns whose heading starts with any of these names out of the page (for the capture only). */
 async function hideColumns(page: Page, names: string[]): Promise<void> {
   await page.evaluate((hideNames) => {
     const table = document.querySelector("table");
@@ -51,7 +51,7 @@ async function hideColumns(page: Page, names: string[]): Promise<void> {
     table.style.width = "100%";
     for (const row of table.querySelectorAll("tr")) {
       const cells = [...row.children] as HTMLElement[];
-      for (const i of hide) if (cells[i]) cells[i].style.display = "none";
+      for (const i of [...hide].reverse()) cells[i]?.remove(); // removed, not display:none, so the table lays out only the visible columns
     }
   }, names);
 }
@@ -84,10 +84,25 @@ test("capture the review queue for the landing page", async ({ browser }) => {
   // so Supplier, Invoice, Gross, Checks and Status stay legible at the size the hero shows the image. It is
   // the real screen with columns cropped. No text or number is edited.
   await hideColumns(page, ["Received", "Due", "Net", "VAT", "Nominal", "Conf.", "Approver"]);
-  const heading = await page.getByRole("heading", { name: "Review queue" }).first().boundingBox();
-  if (!heading) throw new Error("No review queue heading.");
-  await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, heading.y - 36));
+  // The top bar and the context bar are taken out of the layout (chrome, not data), so no sliver of them shows,
+  // and, with the other columns removed, the table fills the full width of its panel.
+  await page.evaluate(() => {
+    const main = document.querySelector("main");
+    for (let el = main?.previousElementSibling; el; el = el.previousElementSibling) (el as HTMLElement).style.display = "none";
+  });
+  // Paint only: the rows and the header span the panel (their boxes do) but their cells stop short at the right, so
+  // the header band and the row lines are drawn on the row boxes instead of on the cells. No layout, text or number
+  // changes.
+  const paint = await page.addStyleTag({
+    content:
+      "table thead tr { box-shadow: inset 0 -1px 0 var(--color-line), inset 0 0 0 100px var(--color-surface-subtle) !important; } " +
+      "table thead th { border-bottom: 0 !important; } " +
+      "table tbody tr { box-shadow: inset 0 -1px 0 var(--color-divider) !important; } " +
+      "table tbody td { border-bottom: 0 !important; }",
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await writeImages(await page.screenshot({ clip: { x: 0, y: 0, ...DESKTOP } }), "review-queue-desktop");
+  await paint.evaluate((el) => (el as HTMLElement).remove()); // the mobile crop is captured as the product draws it
 
   // Mobile: cropped further to Supplier, Gross, Checks and Status rather than shrunk.
   await page.setViewportSize(MOBILE_VIEWPORT);

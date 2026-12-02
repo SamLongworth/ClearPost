@@ -306,21 +306,17 @@
     padding-top: 72px;
   }
 }
+/* Stacked on every width: headline, subline and buttons first, the screenshot below at the container's full width. */
 .mk-hero-grid {
   display: grid;
   gap: 40px;
 }
 @media (min-width: 1024px) {
   .mk-hero-grid {
-    grid-template-columns: repeat(12, 1fr);
-    column-gap: 24px;
-    align-items: center;
+    gap: 56px;
   }
   .mk-hero-text {
-    grid-column: span 5;
-  }
-  .mk-hero-visual {
-    grid-column: span 7;
+    max-width: 800px;
   }
 }
 .mk-hero-text .mk-lead {

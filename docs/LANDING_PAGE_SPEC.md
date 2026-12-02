@@ -135,7 +135,7 @@ Colour use on the page: neutral almost everywhere; ink blue for the logo, button
 
 ## 4. Hero
 
-Layout: two columns on desktop (text 5/12, visual 7/12), stacked on mobile (text first).
+Layout (changed 2026-12-02): stacked on every width. On desktop the headline, subline and buttons sit on top (text no wider than about 800 px) and the screenshot sits below at the container's full width (1120 px), so the product text renders near its natural size. On mobile the text comes first, as before.
 
 Copy:
 - H1: **Supplier invoices, read and checked, ready to post in Xero.**
@@ -144,7 +144,7 @@ Copy:
 - Secondary link: See how it works (scrolls to `#how-it-works`).
 - Small line below (14px, tertiary): Works with Xero today. Sage is next.
 
-Visual: a real screenshot of the review queue screen with sample data, shown in a 1px #E2E5E9 frame with 4 px radius, white background, no shadow, no fake browser chrome. A small label "Sample data" (the same tag the product uses) sits at the top-right inside the frame. Show the top of the page (KPI strip plus about six rows), cropped so the text is legible at 1x on desktop. On mobile, crop to the table's key columns (Supplier, Gross, Checks, Status) rather than shrinking the full screen.
+Visual: a real screenshot of the review queue screen with sample data, shown in a 1px #E2E5E9 frame with 4 px radius, white background, no shadow, no fake browser chrome. A small label "Sample data" (the same tag the product uses) sits at the top-right inside the frame. Show the page from its heading down (KPI strip plus about ten rows), captured at 1040 px wide and displayed at 1120 px, so the text is at about its natural size. The app's top bar and context bar are left out of the frame, and the detail columns (Received, Due, Net, VAT, Nominal, Conf., Approver) are hidden so Supplier, Invoice, Gross, Checks and Status fit; no text or number is edited, and the alt text says columns are hidden. On mobile, crop to the table's key columns (Supplier, Gross, Checks, Status) rather than shrinking the full screen.
 
 Screenshots are generated, not hand-captured: write `scripts/marketing-screenshots.ts` (Playwright) that logs in as the seeded approver against local Supabase with the seed data, captures the screens at 2x device scale, and writes AVIF and WebP to `public/marketing/`. Add `npm run marketing:screenshots`. This keeps them reproducible when the product changes. Use `next/image` with explicit width and height (no layout shift), `priority` on the hero, and descriptive alt text ("Clearpost review queue showing supplier invoices with status and check results, sample data").
 
