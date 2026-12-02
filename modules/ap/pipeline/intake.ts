@@ -4,7 +4,7 @@ import { recordSystemEvent } from "@/lib/audit";
 import { sha256Hex } from "@/lib/intake/hash";
 import { enqueueJob } from "@/lib/jobs/enqueue";
 import { sniffFile } from "@/lib/intake/sniff";
-import { downloadFile } from "@/lib/storage/invoices";
+import { downloadFile, ownFilePath } from "@/lib/storage/invoices";
 import { DUPLICATE_CHECKS, decideIntake } from "./decide";
 
 type InvoiceRow = { id: string; tenant_id: string; status: string; file_path: string | null; file_sha256: string | null; received_at: string };
@@ -29,7 +29,7 @@ export async function runIntake(service: SupabaseClient, invoiceId: string, jobT
   const event = (type: string, summary: string, extra: Record<string, string | number | boolean | null> = {}) =>
     recordSystemEvent(service, { tenantId: inv.tenant_id, invoiceId: inv.id, type, detail: { summary, ...extra } });
 
-  if (!inv.file_path) {
+  if (!ownFilePath(inv.tenant_id, inv.id, inv.file_path)) {
     await service.from("invoices").update({ status: "needs_review", error: "No file was stored for this invoice." }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
     await event("invoice.unreadable", "No file was stored for this invoice");
     return;

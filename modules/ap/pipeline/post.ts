@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { detectMime } from "@/lib/intake/sniff";
 import { PersistenceError } from "@/lib/jobs/errors";
-import { downloadFile } from "@/lib/storage/invoices";
+import { downloadFile, ownFilePath } from "@/lib/storage/invoices";
 import { XeroApi } from "@/lib/xero/api";
 import { FAILURE_REASON } from "@/lib/xero/bill";
 import type { FailureCode, PostableInvoice, PostableLine } from "@/lib/xero/bill";
@@ -230,7 +230,9 @@ export async function runPost(service: SupabaseClient, invoiceId: string, tenant
         allowLive: deps.allowLive,
         baseUrl: deps.baseUrl,
         loadFile: async () => {
-          const bytes = await deps.loadFile(inv.file_path as string);
+          // Only the invoice's own file ("<tenant>/<invoice>").
+          if (!ownFilePath(inv.tenant_id, inv.id, inv.file_path)) throw new Error("The stored document path is not this invoice's own.");
+          const bytes = await deps.loadFile(inv.file_path);
           const mime = detectMime(bytes);
           if (!mime) throw new Error("The stored document is not a PDF, PNG or JPEG.");
           return { bytes, mime };

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sniffFile } from "@/lib/intake/sniff";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { downloadFile } from "@/lib/storage/invoices";
+import { downloadFile, ownFilePath } from "@/lib/storage/invoices";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,8 +17,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return new NextResponse("Not found", { status: 404 });
-  const { data: inv } = await supabase.from("invoices").select("id, file_path").eq("id", id).maybeSingle();
-  if (!inv?.file_path) return new NextResponse("Not found", { status: 404 });
+  const { data: inv } = await supabase.from("invoices").select("id, tenant_id, file_path").eq("id", id).maybeSingle();
+  // Only the invoice's own file, whatever the row says (migration 0033 also stops users changing it).
+  if (!inv || !ownFilePath(inv.tenant_id, inv.id, inv.file_path)) return new NextResponse("Not found", { status: 404 });
 
   let bytes: Uint8Array;
   try {

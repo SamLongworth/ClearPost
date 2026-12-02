@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sniffFile } from "@/lib/intake/sniff";
-import { downloadFile } from "@/lib/storage/invoices";
+import { downloadFile, isInvoicePathShape } from "@/lib/storage/invoices";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -23,7 +23,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return notFound();
   const { data: path, error } = await supabase.rpc("portal_document_path", { p_request: id });
-  if (error || typeof path !== "string" || !path) return notFound();
+  if (error || !isInvoicePathShape(path)) return notFound();
 
   let bytes: Uint8Array;
   try {

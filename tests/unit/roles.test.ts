@@ -180,3 +180,17 @@ describe("the shell never admits an unknown role", () => {
     }
   });
 });
+
+describe("stored files are only ever an invoice's own", () => {
+  it("ownFilePath accepts exactly <tenant>/<invoice>", async () => {
+    const { ownFilePath, isInvoicePathShape } = await import("@/lib/storage/invoices");
+    const t = "11111111-1111-4111-8111-111111111111";
+    const i = "22222222-2222-4222-8222-222222222222";
+    expect(ownFilePath(t, i, `${t}/${i}`)).toBe(true);
+    for (const p of [`${t}/33333333-3333-4333-8333-333333333333`, `44444444-4444-4444-8444-444444444444/${i}`, `${t}/${i}/x`, `../${t}/${i}`, "", null, undefined]) {
+      expect(ownFilePath(t, i, p), String(p)).toBe(false);
+    }
+    expect(isInvoicePathShape(`${t}/${i}`)).toBe(true);
+    for (const p of [`${t}/${i}/../x`, "a/b", `${t}`, null]) expect(isInvoicePathShape(p), String(p)).toBe(false);
+  });
+});
