@@ -222,4 +222,17 @@ table and function, other tenants' invoices, and a request not assigned to them.
      before deciding.
 4. **AP side:** "Send for approval", request state, cancel, queue labels, and the Budget holders admin page
    with invitations.
+   *Built 2026-12-02 (migration 0031), with the founder's additions:*
+   - **Sending:** AP choose the budget holder from a list, with an optional note shown in the portal and never
+     in the email.
+   - **Removing a budget holder:** access ends at once, because the membership goes. Their pending requests
+     are cancelled (audited, cancellation emails queued, and still sent to the removed person) and those
+     invoices return to AP as needs review with the reason. Sign-in is blocked if they belong to no other
+     organisation.
+   - **Departments are labels:** rename one, or move a budget holder to another, without changing who sees
+     what. Tested, including that `can_view_invoice` never refers to a department.
+   - **Labels:** "Awaiting …", "Approved by …" and "Rejected by …" on the queue and the invoice screen, with
+     a "Department approval" filter on the queue.
+   - **Segregation:** someone who uploaded, coded or verified the invoice cannot be chosen (shown disabled with
+     the reason), and it is checked again at decision time.
 5. **Seed and tests:** the local budget holder, integration and e2e tests, then the full suite and a report.

@@ -6,9 +6,10 @@ import type { ReactNode } from "react";
 export const Tabs = RadixTabs.Root;
 export const TabsContent = RadixTabs.Content;
 
-export function TabsList({ children, label }: { children: ReactNode; label: string }) {
+/** `bordered={false}` when a parent row already draws the bottom border (for example tabs with a filter). */
+export function TabsList({ children, label, bordered = true }: { children: ReactNode; label: string; bordered?: boolean }) {
   return (
-    <RadixTabs.List aria-label={label} className="flex gap-1 border-b border-line px-3">
+    <RadixTabs.List aria-label={label} className={`flex gap-1 px-3 ${bordered ? "border-b border-line" : ""}`}>
       {children}
     </RadixTabs.List>
   );

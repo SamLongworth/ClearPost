@@ -23,7 +23,7 @@ test("an admin verifies bank details on a flagged invoice", async ({ page }) => 
 
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Invoice" })).toContainText("Needs review");
-  const approval = page.getByRole("region", { name: "Approval" });
+  const approval = page.getByRole("region", { name: "Approval", exact: true });
   await expect(approval).toContainText("Bank details (Sort code 99-01-23, account ending 5678) verified by phone, on a number already held");
   await expect(approval).toContainText("Spoke to Priya in accounts");
   await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Bank details verified (phone call to a number already held)");

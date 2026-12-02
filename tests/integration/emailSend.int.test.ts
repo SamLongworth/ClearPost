@@ -120,6 +120,17 @@ describe("email.send", () => {
     expect(await outbox(requestId)).toEqual([]);
   });
 
+  it("a budget holder who was removed is still told their requests were cancelled", async () => {
+    const { requestId } = await invoiceWithRequest("cancelled");
+    await service.from("memberships").delete().eq("tenant_id", TENANT).eq("user_id", HOLDER);
+    try {
+      expect(await runEmailSend(service, { template: "approval_cancelled", requestId }, TENANT, deps())).toBe("sent");
+    } finally {
+      await service.from("memberships").insert({ user_id: HOLDER, tenant_id: TENANT, role: "budget_holder" });
+    }
+    expect((await outbox(requestId))[0]).toMatchObject({ template: "approval_cancelled", to_user_id: HOLDER });
+  });
+
   it("a request from another tenant, or an unknown template, sends nothing", async () => {
     const { requestId } = await invoiceWithRequest();
     expect(await runEmailSend(service, { template: "approval_requested", requestId }, randomUUID(), deps())).toBe("skipped");

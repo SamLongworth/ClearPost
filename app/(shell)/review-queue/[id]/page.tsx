@@ -9,6 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 import { CodingForm } from "@/modules/ap/components/CodingForm";
 import { DecisionPanel } from "@/modules/ap/components/DecisionPanel";
+import { DepartmentApproval, type HolderOption, type RequestView } from "@/modules/approvals/components/DepartmentApproval";
+import { departmentLabel } from "@/modules/approvals/labels";
 import { CODING_EDITABLE, approvalState, auditLine, detailChecks, extractedFields, queuePosition, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
 import { OPEN_STATUSES, STATUS_DISPLAY, type InvoiceStatus } from "@/modules/ap/status";
 
@@ -36,7 +38,12 @@ type Row = DetailInvoice & {
   posted_at: string | null;
   supplier_id: string | null;
   checked_at: string | null;
+  uploaded_by: string | null;
+  coded_by: string | null;
+  bank_verified_by: string | null;
 };
+
+type RequestRow = { id: string; state: string; assignee: string; requested_by: string; department_id: string; note: string | null; decision_comment: string | null; decided_at: string | null; created_at: string };
 
 type VerificationRow = { verified_by: string; method: string; note: string; display: string; state: string; created_at: string };
 
@@ -61,10 +68,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
   // Everything is read through the signed-in user's session: row-level security decides what they see.
   const canDecide = canWrite(ctx.role);
-  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage, verification] = await Promise.all([
+  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage, verification, deptRequest, departments, holders] = await Promise.all([
     supabase
       .from("invoices")
-      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at, supplier_id, checked_at")
+      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at, supplier_id, checked_at, uploaded_by, coded_by, bank_verified_by")
       .eq("id", id)
       .eq("tenant_id", ctx.tenant.id)
       .maybeSingle(),
@@ -82,6 +89,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     // Xero's own words: admins and approvers only (the database returns nothing to anyone else).
     canDecide ? supabase.rpc("posting_xero_message", { p_invoice: id }) : Promise.resolve({ data: null }),
     supabase.from("bank_verifications").select("verified_by, method, note, display, state, created_at").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    // Department approval: the latest request, department names (labels only) and the budget holders.
+    supabase.from("approval_requests").select("id, state, assignee, requested_by, department_id, note, decision_comment, decided_at, created_at").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("departments").select("id, name").eq("tenant_id", ctx.tenant.id),
+    supabase.rpc("tenant_budget_holders", { p_tenant: ctx.tenant.id }),
   ]);
   const inv = data as Row | null;
   if (!inv) notFound();
@@ -102,6 +113,36 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const nameOf = (uid: string | null) => (uid ? (nameById.get(uid) ?? "Someone") : null);
   const overrideNeeded = ctx.role === "admin" && inv.assigned_approver_id !== null && inv.assigned_approver_id !== ctx.user.id;
   const lastVerification = (verification.data ?? null) as VerificationRow | null;
+  const deptName = new Map(((departments.data ?? []) as { id: string; name: string }[]).map((d) => [d.id, d.name]));
+  const req = (deptRequest.data ?? null) as RequestRow | null;
+  const reqLabel = req ? departmentLabel(req.state, deptName.get(req.department_id)) : null;
+  const requestView: RequestView | null = req
+    ? {
+        id: req.id,
+        state: req.state,
+        label: reqLabel,
+        summary: `Sent to ${nameOf(req.assignee) ?? "a budget holder"} (${deptName.get(req.department_id) ?? "a department"}) by ${nameOf(req.requested_by) ?? "someone"} on ${formatDateTime(req.created_at)}${req.state === "cancelled" ? ". Cancelled" : ""}${req.decided_at && req.state !== "pending" ? ` on ${formatDateTime(req.decided_at)}` : ""}.`,
+        note: req.note,
+        outcome: req.decision_comment ? `${req.state === "cancelled" ? "Reason" : "Comment"}: ${req.decision_comment}` : null,
+        canCancel: canWrite(ctx.role) && (req.requested_by === ctx.user.id || ctx.role === "admin"),
+      }
+    : null;
+  const pendingRequest = req?.state === "pending";
+  const involved = new Map<string, string>();
+  if (inv.uploaded_by) involved.set(inv.uploaded_by, "uploaded this invoice");
+  if (inv.coded_by) involved.set(inv.coded_by, "coded this invoice");
+  if (inv.bank_verified_by) involved.set(inv.bank_verified_by, "verified its bank details");
+  const holderOptions: HolderOption[] = ((holders.data ?? []) as { user_id: string; full_name: string; departments: { id: string; name: string }[] }[]).flatMap((h) =>
+    h.departments.map((d) => ({ value: `${h.user_id}:${d.id}`, label: `${shortName(h.full_name)} (${d.name})`, disabledReason: involved.get(h.user_id) ?? null })),
+  );
+  const sendBlocker = !canWrite(ctx.role)
+    ? null
+    : !(status === "ready" || status === "needs_review") || !inv.checked_at
+      ? "Only an invoice awaiting approval, with its checks run, can be sent for approval."
+      : inv.held_at
+        ? "Release the hold before sending the invoice for approval."
+        : null;
+  const canSend = canWrite(ctx.role) && sendBlocker === null && !pendingRequest;
   // Offered when the bank check warned or failed; the database checks every rule again.
   const bankRaised = checks.some((c) => c.check === "bank" && (c.result === "fail" || c.result === "warn"));
   const verifyPending = lastVerification?.state === "pending";
@@ -141,6 +182,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         <span className="font-mono text-[12px]">{ref}</span>
         <span className="text-ink-secondary">{inv.supplier_name_raw ?? "Unknown supplier"}</span>
         <Chip tone={STATUS_DISPLAY[status].tone}>{STATUS_DISPLAY[status].label}</Chip>
+        {reqLabel && <Chip tone={reqLabel.tone}>{reqLabel.text}</Chip>}
         <div className="ml-auto flex items-center gap-2">
           {pos.index > 0 && <span className="mr-2 text-muted">{`${pos.index} of ${pos.total}`}</span>}
           {pos.prev ? (
@@ -318,6 +360,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 </div>
               )}
             </section>
+          )}
+
+          {(requestView || canSend || (canWrite(ctx.role) && isOpen)) && (
+            <DepartmentApproval invoiceId={inv.id} request={requestView} holders={holderOptions} canSend={canSend} sendBlocker={sendBlocker} />
           )}
 
           <DecisionPanel

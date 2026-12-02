@@ -8,6 +8,7 @@ import { InboundAlerts, type InboundAlert } from "@/modules/ap/components/Inboun
 import { ReviewQueue } from "@/modules/ap/components/ReviewQueue";
 import { computeKpis, parseChecks, type QueueRow } from "@/modules/ap/queue";
 import { DUPLICATE_CHECKS } from "@/modules/ap/pipeline/decide";
+import { departmentLabel } from "@/modules/approvals/labels";
 import { OPEN_STATUSES, type InvoiceStatus } from "@/modules/ap/status";
 
 export const metadata: Metadata = { title: "Review queue" };
@@ -110,6 +111,22 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
   };
   const openRows = ((open.data ?? []) as InvoiceRecord[]).map(toRow);
   const postedRows = ((posted.data ?? []) as InvoiceRecord[]).map(toRow);
+
+  // Department approval labels: the latest request per invoice (departments are labels only).
+  const listed = [...openRows, ...postedRows].map((r) => r.id);
+  if (listed.length) {
+    const [{ data: reqs }, { data: depts }] = await Promise.all([
+      supabase.from("approval_requests").select("invoice_id, state, department_id, created_at").eq("tenant_id", ctx.tenant.id).in("invoice_id", listed).order("created_at", { ascending: false }),
+      supabase.from("departments").select("id, name").eq("tenant_id", ctx.tenant.id),
+    ]);
+    const deptName = new Map((depts ?? []).map((d) => [d.id as string, d.name as string]));
+    const latest = new Map<string, { state: string; department_id: string }>();
+    for (const r of reqs ?? []) if (!latest.has(r.invoice_id as string)) latest.set(r.invoice_id as string, r as { state: string; department_id: string });
+    for (const row of [...openRows, ...postedRows]) {
+      const r = latest.get(row.id);
+      row.department = r ? departmentLabel(r.state, deptName.get(r.department_id)) : null;
+    }
+  }
 
   let edited = new Set<string>();
   if (postedRows.length) {

@@ -10,6 +10,7 @@ import { Table, TableScroll, Td, Th, TotalTd } from "@/components/ui/Table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { formatAmount, formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { totals, type QueueRow } from "../queue";
+import { DEPARTMENT_FILTERS, type DepartmentFilter } from "@/modules/approvals/labels";
 import { UploadInvoiceDialog } from "./UploadInvoiceDialog";
 import { STATUS_DISPLAY } from "../status";
 
@@ -29,9 +30,13 @@ const NUMERIC = new Set(["net", "vat", "gross", "conf"]);
 
 export function ReviewQueue({ rows, subtitle, kpis, canUpload }: { rows: QueueRow[]; subtitle: string; kpis: ReactNode; canUpload: boolean }) {
   const [tab, setTab] = useState<string>("all");
+  const [dept, setDept] = useState<"all" | DepartmentFilter>("all");
   const [selected, setSelected] = useState<Set<string>>(() => new Set(rows.filter((r) => r.status === "ready").map((r) => r.id)));
 
-  const visible = useMemo(() => rows.filter(TABS.find((t) => t.value === tab)!.match), [rows, tab]);
+  const visible = useMemo(
+    () => rows.filter(TABS.find((t) => t.value === tab)!.match).filter((r) => dept === "all" || r.department?.filter === dept),
+    [rows, tab, dept],
+  );
 
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -84,7 +89,19 @@ export function ReviewQueue({ rows, subtitle, kpis, canUpload }: { rows: QueueRo
             ),
         }),
         helper.display({ id: "conf", header: "Conf.", cell: ({ row }) => (row.original.confidence === null ? "" : `${row.original.confidence}%`) }),
-        helper.display({ id: "approver", header: "Approver", cell: ({ row }) => row.original.approver ?? "-" }),
+        helper.display({
+          id: "approver",
+          header: "Approver",
+          cell: ({ row }) =>
+            row.original.department ? (
+              <span className="flex flex-col items-start gap-0.5">
+                <Chip tone={row.original.department.tone}>{row.original.department.text}</Chip>
+                {row.original.approver ? <span>{row.original.approver}</span> : null}
+              </span>
+            ) : (
+              (row.original.approver ?? "-")
+            ),
+        }),
         helper.display({
           id: "status",
           header: "Status",
@@ -138,13 +155,29 @@ export function ReviewQueue({ rows, subtitle, kpis, canUpload }: { rows: QueueRo
 
       <div className="overflow-hidden rounded-panel border border-line bg-surface">
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList label="Invoice status">
-            {TABS.map((tb) => (
-              <TabsTrigger key={tb.value} value={tb.value} count={count(tb.match)}>
-                {tb.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pr-4">
+            <TabsList label="Invoice status" bordered={false}>
+              {TABS.map((tb) => (
+                <TabsTrigger key={tb.value} value={tb.value} count={count(tb.match)}>
+                  {tb.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <label className="flex items-center gap-2 py-1.5 pl-4 text-[12px] text-muted">
+              Department approval
+              <select
+                value={dept}
+                onChange={(e) => setDept(e.target.value as "all" | DepartmentFilter)}
+                className="h-(--h-select) rounded-control border border-line-strong bg-surface px-1.5 font-medium text-ink"
+              >
+                {DEPARTMENT_FILTERS.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <TabsContent value={tab}>
             <TableScroll>
               <Table minWidth={1240}>

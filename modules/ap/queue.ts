@@ -1,4 +1,5 @@
 import { AWAITING_APPROVAL, type InvoiceStatus } from "./status";
+import type { DepartmentLabel } from "@/modules/approvals/labels";
 import type { CheckResult } from "@/components/ui/CheckIndicator";
 
 export type QueueRow = {
@@ -15,6 +16,8 @@ export type QueueRow = {
   checkLabel: string | null;
   confidence: number | null;
   approver: string | null;
+  /** The department-approval label from the latest request (departments are labels only). */
+  department?: DepartmentLabel | null;
   status: InvoiceStatus;
   postedAt: string | null;
 };

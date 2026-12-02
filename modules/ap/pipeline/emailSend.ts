@@ -11,7 +11,9 @@ import { PersistenceError } from "@/lib/jobs/errors";
     approval_requested -> the budget holder, link to their request in the portal (skipped if no longer pending)
     approval_cancelled -> the budget holder, link to their request in the portal
     approval_decided   -> the requester, link to the invoice in the AP app
-  A recipient who is no longer a member of the organisation gets nothing.
+  A recipient who is no longer a member of the organisation gets nothing, except the cancellation notice: a
+  budget holder who was removed is still told their pending requests were cancelled (number, supplier and a
+  portal link they can no longer open; nothing else).
 */
 
 export type EmailJobTemplate = "approval_requested" | "approval_cancelled" | "approval_decided";
@@ -56,8 +58,10 @@ export async function runEmailSend(service: SupabaseClient, payload: Record<stri
   if (existing?.length) return "skipped";
 
   const recipient = template === "approval_decided" ? req.requested_by : req.assignee;
-  const { data: member } = await service.from("memberships").select("user_id").eq("tenant_id", req.tenant_id).eq("user_id", recipient).maybeSingle();
-  if (!member) return "skipped";
+  if (template !== "approval_cancelled") {
+    const { data: member } = await service.from("memberships").select("user_id").eq("tenant_id", req.tenant_id).eq("user_id", recipient).maybeSingle();
+    if (!member) return "skipped";
+  }
   const address = await deps.addressOf(recipient);
   if (!address) return "skipped";
 

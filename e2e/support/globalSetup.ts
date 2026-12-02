@@ -184,6 +184,10 @@ export default async function globalSetup() {
   const portalNumber2 = `E2E-P2-${randomInt(100000, 999999)}`;
   const portalId1 = await portalInvoice(OTHER_CO, supplier.id, "Larkfield Test Services Ltd", portalNumber1, 1250);
   const portalId2 = await portalInvoice(OTHER_CO, supplier.id, "Larkfield Test Services Ltd", portalNumber2, 310);
+  // Stage 4 journey: send, rename, decide (d1); a budget holder recorded as uploader (d2); removal (d3).
+  const deptNumbers = [1, 2, 3].map((i) => `E2E-D${i}-${randomInt(100000, 999999)}`);
+  const deptIds = [] as string[];
+  for (const [i, n] of deptNumbers.entries()) deptIds.push(await portalInvoice(OTHER_CO, supplier.id, "Larkfield Test Services Ltd", n, 410 + i * 37));
   const hiddenNumber = `E2E-HIDDEN-${randomInt(100000, 999999)}`;
   const hiddenId = await portalInvoice(HARTLEY_WEBB, null, "Hidden Supplier Ltd", hiddenNumber, 999);
   const { data: hiddenReq, error: hrErr } = await service
@@ -194,5 +198,5 @@ export default async function globalSetup() {
   if (hrErr || !hiddenReq) throw new Error("Could not create the other budget holder's request (is the seed budget holder there? run supabase db reset).");
 
   writeFileSync(join(OUT, "run.json"), JSON.stringify({ ...inv, readyId, readyNumber, failedAdminId: failedAdmin.id, failedViewerId: failedViewer.id, bankId, changeId,
-    portalId1, portalNumber1, portalId2, portalNumber2, hiddenId, hiddenNumber, hiddenRequestId: hiddenReq.id }));
+    portalId1, portalNumber1, portalId2, portalNumber2, hiddenId, hiddenNumber, hiddenRequestId: hiddenReq.id, deptIds, deptNumbers }));
 }

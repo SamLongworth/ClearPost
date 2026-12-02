@@ -59,8 +59,8 @@ test("upload to detail: an invoice is read, checked and shown with its document"
   await expect(page.getByRole("status").filter({ hasText: "Approved." })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Invoice" })).toContainText("Approved");
-  await expect(page.getByRole("region", { name: "Approval" })).toContainText("Approved by");
-  await expect(page.getByRole("region", { name: "Approval" })).toContainText("Posting to Xero requested");
+  await expect(page.getByRole("region", { name: "Approval", exact: true })).toContainText("Approved by");
+  await expect(page.getByRole("region", { name: "Approval", exact: true })).toContainText("Posting to Xero requested");
   await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Approved");
   await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Posting to Xero requested");
   // Approving queued the posting (no worker runs in this test, so it stays queued).

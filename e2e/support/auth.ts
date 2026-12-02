@@ -67,10 +67,10 @@ export async function nextCode(email: string): Promise<string> {
  * A database client signed in as a seeded user with two-step verification (aal2), for steps the screens do
  * not offer yet. The user must have enrolled through the UI earlier in this run.
  */
-export async function aal2Client(email: string): Promise<SupabaseClient> {
+export async function aal2Client(email: string, password: string = DEV_PASSWORD): Promise<SupabaseClient> {
   const { url, anonKey } = localSupabase();
   const client = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error } = await client.auth.signInWithPassword({ email, password: DEV_PASSWORD });
+  const { error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw new Error(`Could not sign in ${email}.`);
   const { data: factors } = await client.auth.mfa.listFactors();
   const factor = factors?.totp?.[0];
