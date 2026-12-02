@@ -17,6 +17,11 @@ export default async function Page() {
       )}
       {ctx.role === "admin" && (
         <p className="m-0 mt-1">
+          <Link href="/settings/metrics">Metrics</Link>: invoices received and posted, how many were ready without review, failures, and AI cost, by month.
+        </p>
+      )}
+      {ctx.role === "admin" && (
+        <p className="m-0 mt-1">
           <Link href="/settings/budget-holders">Budget holders</Link>: invite people outside the accounts team to approve invoices for their department.
         </p>
       )}
