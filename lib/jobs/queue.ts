@@ -8,6 +8,7 @@ import { defaultPostDeps, failExhaustedPosting, runPost } from "@/modules/ap/pip
 import { defaultBankVerifyDeps, failBankVerification, runBankVerify } from "@/modules/ap/pipeline/bankVerify";
 import { recheckSupplierInvoices } from "@/modules/ap/pipeline/recheck";
 import { defaultEmailJobDeps, runEmailSend } from "@/modules/ap/pipeline/emailSend";
+import { retentionModeFromEnv, runRetention } from "@/modules/ap/pipeline/retention";
 import { recordSystemEvent } from "@/lib/audit";
 import { enqueueJob } from "./enqueue";
 import { describeUnexpected } from "./errors";
@@ -34,6 +35,11 @@ const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<vo
   "invoice.extract": (service, job) => runExtract(service, String(job.payload.invoiceId), job.tenant_id, defaultExtractDeps(service)),
   "invoice.check": (service, job) => runCheck(service, String(job.payload.invoiceId), job.tenant_id, defaultCheckDeps(service)),
   "invoice.post": (service, job) => runPost(service, String(job.payload.invoiceId), job.tenant_id, defaultPostDeps(service)),
+  "invoice.retention": async (service, job) => {
+    const result = await runRetention(service, job.tenant_id, { mode: retentionModeFromEnv() });
+    // Counts only: never invoice contents.
+    console.info(`retention ${result.mode} for tenant ${job.tenant_id}: ${result.due.length} due, ${result.deleted} deleted, ${result.kept.length} kept`);
+  },
   "email.send": (service, job) => runEmailSend(service, job.payload, job.tenant_id, defaultEmailJobDeps(service)).then(() => undefined),
   "supplier.bank_recheck": (service, job) =>
     recheckSupplierInvoices(service, job.tenant_id, String(job.payload.supplierId), String(job.payload.cause ?? "recheck"), typeof job.payload.excludeInvoiceId === "string" ? job.payload.excludeInvoiceId : null).then(() => undefined),
@@ -158,6 +164,13 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
   }
 
   await handleStuckExtractions(service, now);
+
+  // File retention, once a day per tenant (dry run unless RETENTION_MODE=delete).
+  const { data: tenants } = await service.from("tenants").select("id").limit(10_000);
+  const retentionDay = Math.floor(now.getTime() / 86_400_000);
+  for (const t of tenants ?? []) {
+    await enqueueJob(service, { tenantId: t.id as string, type: "invoice.retention", payload: {}, idempotencyKey: `invoice.retention:${t.id}:${retentionDay}` });
+  }
 
   const staleBefore = new Date(now.getTime() - KEEPALIVE_AFTER_MS).toISOString();
   const { data: aging } = await service

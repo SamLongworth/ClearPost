@@ -32,15 +32,22 @@ export type PostJobDeps = {
   /** XERO_POSTING_ENABLED=true. Off by default: until then posting jobs wait and nothing is sent to Xero. */
   enabled: boolean;
   clientFor: (conn: { id: string; tenantId: string; xeroTenantId: string }) => XeroClient;
-  /** XERO_ALLOW_LIVE_POSTING=true in production only. Otherwise only a demo company is posted to. */
-  allowLive: boolean;
+  /**
+   * Whether this tenant may post to a real (non-demo) Xero organisation, given its operator-set switch
+   * (tenants.live_posting_enabled, migration 0034). Otherwise only a demo company is posted to.
+   */
+  liveAllowed: (tenantSwitchOn: boolean) => boolean;
   baseUrl: string | null;
   loadFile: (path: string) => Promise<Uint8Array>;
 };
 
-/** XERO_ALLOW_LIVE_POSTING is honoured in production only (decision 11, 2026-12-01). */
-export function allowLivePosting(env: Record<string, string | undefined> = process.env): boolean {
-  return env.XERO_ALLOW_LIVE_POSTING === "true" && env.NODE_ENV === "production";
+/**
+ * Live posting (to a non-demo organisation) needs the tenant's switch, which only an operator can turn on
+ * (set_live_posting), AND a production server: a development machine never posts to a real organisation.
+ * Replaces XERO_ALLOW_LIVE_POSTING (decision 11).
+ */
+export function liveAllowedFor(tenantSwitchOn: boolean, env: Record<string, string | undefined> = process.env): boolean {
+  return tenantSwitchOn === true && env.NODE_ENV === "production";
 }
 
 /** XERO_POSTING_ENABLED must be exactly "true". */
@@ -55,7 +62,7 @@ export function defaultPostDeps(service: SupabaseClient): PostJobDeps {
       const deps = tokenDeps(service);
       return new XeroApi({ xeroTenantId: conn.xeroTenantId, getAccessToken: (force) => getAccessToken(conn.id, conn.tenantId, deps, force) });
     },
-    allowLive: allowLivePosting(),
+    liveAllowed: (on) => liveAllowedFor(on),
     baseUrl: process.env.APP_BASE_URL ?? null,
     loadFile: (path) => downloadFile(service, path),
   };
@@ -219,6 +226,11 @@ export async function runPost(service: SupabaseClient, invoiceId: string, tenant
   else if (inv.error) await setInvoice(service, inv, { error: null });
   if (posting.state === "queued") await setPosting(service, inv.id, { state: "working" });
 
+  // The tenant's operator-set live posting switch, read on every attempt (turning it off applies at once).
+  const { data: tenantRow, error: tErr } = await service.from("tenants").select("live_posting_enabled").eq("id", inv.tenant_id).single();
+  if (tErr) throw new PersistenceError("the tenant", tErr.code, "load");
+  const liveSwitch = tenantRow?.live_posting_enabled === true;
+
   const xeroType = postable.docType === "credit_note" ? "ACCPAYCREDIT" : "ACCPAY";
   let result: PostResult;
   try {
@@ -227,7 +239,7 @@ export async function runPost(service: SupabaseClient, invoiceId: string, tenant
       { attempt: posting.attempt, documentId: posting.xero_document_id, attached: posting.state === "attached" || posting.state === "done" },
       {
         api: deps.clientFor({ id: conn.id, tenantId: inv.tenant_id, xeroTenantId: conn.external_org_id }),
-        allowLive: deps.allowLive,
+        allowLive: deps.liveAllowed(liveSwitch),
         baseUrl: deps.baseUrl,
         loadFile: async () => {
           // Only the invoice's own file ("<tenant>/<invoice>").

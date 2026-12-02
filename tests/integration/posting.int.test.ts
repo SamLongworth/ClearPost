@@ -9,7 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { XeroWaitError } from "@/lib/xero/errors";
 import { INVOICE_BUCKET, invoicePath } from "@/lib/storage/invoices";
-import { allowLivePosting, failExhaustedPosting, postingEnabled, runPost } from "@/modules/ap/pipeline/post";
+import { failExhaustedPosting, liveAllowedFor, postingEnabled, runPost } from "@/modules/ap/pipeline/post";
 import type { PostJobDeps } from "@/modules/ap/pipeline/post";
 import { FakeXero } from "../fakes/fakeXero";
 
@@ -30,7 +30,7 @@ function deps(over: Partial<PostJobDeps> = {}): PostJobDeps {
   return {
     enabled: true,
     clientFor: () => xero,
-    allowLive: false,
+    liveAllowed: (on) => liveAllowedFor(on, { NODE_ENV: "test" }),
     baseUrl: "https://app.clearpost.example",
     loadFile: async (path) => {
       const { data, error } = await service.storage.from(INVOICE_BUCKET).download(path);
@@ -213,9 +213,33 @@ describe("invoice.post job", () => {
       xero.org.IsDemoCompany = true;
     }
     expect((await state(id)).post.failure_code).toBe("not_demo");
-    expect(allowLivePosting({ XERO_ALLOW_LIVE_POSTING: "true", NODE_ENV: "development" })).toBe(false);
-    expect(allowLivePosting({ XERO_ALLOW_LIVE_POSTING: "1", NODE_ENV: "production" })).toBe(false);
-    expect(allowLivePosting({ XERO_ALLOW_LIVE_POSTING: "true", NODE_ENV: "production" })).toBe(true);
+    // Live posting needs the tenant's operator-set switch AND a production server.
+    expect(liveAllowedFor(true, { NODE_ENV: "development" })).toBe(false);
+    expect(liveAllowedFor(false, { NODE_ENV: "production" })).toBe(false);
+    expect(liveAllowedFor(true, { NODE_ENV: "production" })).toBe(true);
+    // Even with the switch on, this (non-production) run still refused the non-demo organisation above.
+    await service.from("tenants").update({ live_posting_enabled: true }).eq("id", TENANT);
+    try {
+      const id2 = await approvedInvoice();
+      xero.org.IsDemoCompany = false;
+      try {
+        await runPost(service, id2, TENANT, deps());
+      } finally {
+        xero.org.IsDemoCompany = true;
+      }
+      expect((await state(id2)).post.failure_code).toBe("not_demo");
+      // In production with the switch on, the same posting goes through.
+      const id3 = await approvedInvoice();
+      xero.org.IsDemoCompany = false;
+      try {
+        await runPost(service, id3, TENANT, deps({ liveAllowed: (on) => liveAllowedFor(on, { NODE_ENV: "production" }) }));
+      } finally {
+        xero.org.IsDemoCompany = true;
+      }
+      expect((await state(id3)).inv.status).toBe("posted");
+    } finally {
+      await service.from("tenants").update({ live_posting_enabled: false }).eq("id", TENANT);
+    }
   });
 
   it("Xero needs reconnecting: the job waits (no attempt used), says why once, and continues after reconnection", async () => {

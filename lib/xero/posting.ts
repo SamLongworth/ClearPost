@@ -34,7 +34,7 @@ export type PostingProgress = { attempt: number; documentId: string | null; atta
 
 export type PostingDeps = {
   api: XeroClient;
-  /** XERO_ALLOW_LIVE_POSTING (production only): otherwise only a demo company is posted to. */
+  /** The tenant may post to a real organisation (its operator-set switch, in production): otherwise demo only. */
   allowLive: boolean;
   referenceSearch?: boolean;
   baseUrl: string | null;

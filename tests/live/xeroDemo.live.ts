@@ -86,7 +86,7 @@ function deps(): PostJobDeps {
   return {
     enabled: true, // this script only; the app's XERO_POSTING_ENABLED stays off
     clientFor: () => client,
-    allowLive: false, // a non-demo organisation is refused
+    liveAllowed: () => false, // a non-demo organisation is refused, whatever the tenant's switch
     baseUrl: BASE_URL,
     loadFile: async (path) => {
       const { data, error } = await service.storage.from(INVOICE_BUCKET).download(path);
