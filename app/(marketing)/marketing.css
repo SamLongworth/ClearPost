@@ -297,29 +297,19 @@
   }
 }
 
-/* Hero: a full-width ink blue band. The visual (a sample invoice and the Clearpost screen for it, flat, 1px borders)
-   runs off the bottom of the band into the next section: --bleed is how far, and the next section adds it to its
-   own top padding so nothing is covered. */
-.mk {
-  --bleed: 72px;
-}
-@media (min-width: 640px) {
-  .mk {
-    --bleed: clamp(100px, 20vw, 260px);
-  }
-}
+/* Hero: a full-width ink blue band, copy on the left and the animated example on the right from 1024 px. */
 .mk-hero {
-  padding: 56px 0 0;
+  padding: 56px 0;
   background: var(--color-accent);
   color: #fff;
 }
 @media (min-width: 1024px) {
   .mk-hero {
-    padding-top: 96px;
+    padding: 88px 0;
   }
 }
 .mk-hero-text {
-  max-width: 960px;
+  max-width: 720px;
 }
 .mk-hero h1 {
   font-size: 36px;
@@ -337,8 +327,8 @@
 }
 @media (min-width: 1024px) {
   .mk-hero h1 {
-    font-size: 64px;
-    line-height: 68px;
+    font-size: 56px;
+    line-height: 60px;
     letter-spacing: -0.015em;
   }
 }
@@ -351,7 +341,7 @@
 @media (min-width: 1024px) {
   .mk .mk-hero-lead {
     margin-top: 24px;
-    max-width: 720px;
+    max-width: 560px;
     font-size: 20px;
     line-height: 30px;
   }
@@ -385,79 +375,314 @@
   color: var(--mk-band-muted);
 }
 
-/* Visual: stacked on a phone (invoice, then the screen overlapping its foot), side by side and overlapping from 640. */
-.mk-hero-visual {
-  position: relative;
-  z-index: 1; /* above the next section, below the sticky header */
-  margin-top: 40px;
-  margin-bottom: calc(-1 * var(--bleed));
+/* Hero visual: a looping example of one invoice, in four steps over 10 s (components/marketing/HeroSequence.tsx).
+   Flat: no shadows, gradients or glow. Only opacity and transform animate. The static rules below are the final frame:
+   they are what shows with no JavaScript and with reduced motion. Timeline (% of the loop): invoice slides in 0-7;
+   step 1 caption 0-25; step 2 caption 25-50, panel of read fields 27-50 (rows at 29, 33, 37, 41, 45); step 3 caption
+   50-75, checks panel 50, results at 54, 58.5, 63, 67.5 (the failing bank check), 72, reason 69; step 4 caption 75-100,
+   Approve 76, held note 79, named approver 83; everything fades out 94-98 and the loop restarts. */
+.mk-hero-grid {
+  display: grid;
+  gap: 48px;
 }
-.mk-vis-invoice,
-.mk-vis-detail {
+@media (min-width: 1024px) {
+  .mk-hero-grid {
+    grid-template-columns: minmax(0, 1fr) 600px;
+    gap: 56px;
+    align-items: center;
+  }
+}
+.mk-seq {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  padding: 20px;
+  border: 1px solid var(--mk-band-line);
+  border-radius: 4px;
+  color: var(--color-ink);
+}
+.sq-captions {
+  display: grid;
+  min-height: 56px;
+}
+.mk .sq-cap {
+  grid-area: 1 / 1;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+  color: #fff;
+}
+.sq-cap1,
+.sq-cap2,
+.sq-cap3 {
+  opacity: 0;
+}
+.sq-stage {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.sq-left {
+  display: contents;
+}
+.sq-invoice {
+  order: 1;
+}
+.sq-right {
+  order: 2;
+  display: grid;
+  align-content: start;
+}
+.sq-right > * {
+  grid-area: 1 / 1;
+}
+.sq-approval {
+  order: 3;
+}
+@media (min-width: 640px) {
+  .sq-stage {
+    grid-template-columns: 266px minmax(0, 1fr);
+    align-items: start;
+  }
+  .sq-left {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+  }
+  .sq-right {
+    order: 0;
+  }
+}
+.sq-card {
+  padding: 16px;
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   border-radius: 4px;
-  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
 }
-.mk-vis-invoice img,
-.mk-vis-detail img {
-  display: block;
-  width: 100%;
-  height: auto;
+.mk .sq-card p {
+  margin: 0;
 }
-.mk-vis-detail {
+.mk .sq-from {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--color-divider);
+  color: var(--color-muted);
+}
+.mk .sq-supplier {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.mk .sq-number {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+}
+.mk .sq-total {
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 500;
+}
+.sq-panelA {
+  opacity: 0;
+}
+.mk .sq-panel-title {
+  margin-bottom: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.sq-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-top: 1px solid var(--color-divider);
+}
+.sq-label {
+  flex: none;
+  width: 84px;
+  color: var(--color-muted);
+}
+.sq-label-check {
+  flex: 1;
+  width: auto;
+  color: var(--color-ink);
+}
+.sq-value {
+  flex: 1;
+  text-align: right;
+  font-weight: 500;
+}
+.sq-check .sq-row {
+  min-height: 40px;
+}
+.sq-chips {
   position: relative;
-  width: 90%;
-  margin: -16px 0 0 auto;
+  flex: none;
+  width: 84px;
+  height: 24px;
 }
-.mk-sample-tag {
+.sq-neutral,
+.sq-result {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  padding: 2px 6px;
+  top: 0;
+  right: 0;
+}
+.sq-neutral {
+  opacity: 0;
+}
+.mk-seq .rounded-chip {
+  font-size: 14px;
+  line-height: 20px;
+}
+.mk .sq-reason {
+  margin: 0 0 8px;
+  color: var(--color-flagged-fg);
+  font-weight: 500;
+}
+.mk .sq-held {
+  margin-top: 8px;
+  color: #fff;
+}
+.sq-approver {
+  margin-top: 4px;
+}
+.mk .sq-approval p {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mk-band-muted);
+}
+.mk .sq-approval .sq-held,
+.mk .sq-approval .sq-approver {
+  color: #fff;
+}
+.sq-approver-label {
+  color: var(--mk-band-muted);
+}
+.mk .sq-approve {
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  line-height: 18px;
+}
+.mk-seq-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+.mk-seq-tag {
+  margin-left: auto;
+  padding: 2px 8px;
   border: 1px solid var(--color-line-strong);
   border-radius: 2px;
   background: var(--color-surface);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--color-ink-secondary);
 }
-@media (min-width: 640px) {
-  .mk-hero-visual {
-    margin-top: 56px;
-    aspect-ratio: 1118 / 650;
-  }
-  .mk-vis-invoice,
-  .mk-vis-detail {
-    position: absolute;
-  }
-  .mk-vis-invoice {
-    top: 7%;
-    left: 0;
-    width: 61%;
-  }
-  .mk-vis-detail {
-    top: 0;
-    right: 0;
-    left: auto;
-    width: 42%;
-    margin: 0;
+.mk-seq-pause {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #fff;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: #fff;
+  cursor: pointer;
+}
+.mk-seq-pause:hover {
+  background: var(--mk-band-line);
+}
+.mk-seq-pause:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.mk-seq:not([data-mode="static"]) .sq-fade { animation: sq-fade 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-invoice { animation: sq-invoice 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-cap1 { animation: sq-cap1 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-cap2 { animation: sq-cap2 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-cap3 { animation: sq-cap3 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-cap4 { animation: sq-cap4 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-panelA { animation: sq-panelA 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a1 { animation: sq-a1 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a2 { animation: sq-a2 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a3 { animation: sq-a3 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a4 { animation: sq-a4 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a5 { animation: sq-a5 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-panelB { animation: sq-panelB 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n1 { animation: sq-n1 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r1 { animation: sq-r1 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n2 { animation: sq-n2 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r2 { animation: sq-r2 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n3 { animation: sq-n3 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r3 { animation: sq-r3 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n4 { animation: sq-n4 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r4 { animation: sq-r4 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n5 { animation: sq-n5 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r5 { animation: sq-r5 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-reason { animation: sq-reason 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-btn { animation: sq-btn 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-held { animation: sq-held 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-approver { animation: sq-approver 10s linear infinite; }
+.mk-seq[data-mode="pause"] * {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-seq * {
+    animation: none !important;
   }
 }
+@keyframes sq-fade { 0% { opacity: 0; } 1.5%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes sq-invoice { 0% { opacity: 0; transform: translateX(56px); } 7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-cap1 { 0% { opacity: 0; } 2%, 23% { opacity: 1; } 25%, 100% { opacity: 0; } }
+@keyframes sq-cap2 { 0%, 25% { opacity: 0; } 27%, 48% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes sq-cap3 { 0%, 50% { opacity: 0; } 52%, 73% { opacity: 1; } 75%, 100% { opacity: 0; } }
+@keyframes sq-cap4 { 0%, 75% { opacity: 0; } 77%, 100% { opacity: 1; } }
+@keyframes sq-panelA { 0%, 27% { opacity: 0; } 29%, 48% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes sq-a1 { 0%, 29% { opacity: 0; transform: translateY(8px); } 31%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-a2 { 0%, 33% { opacity: 0; transform: translateY(8px); } 35%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-a3 { 0%, 37% { opacity: 0; transform: translateY(8px); } 39%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-a4 { 0%, 41% { opacity: 0; transform: translateY(8px); } 43%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-a5 { 0%, 45% { opacity: 0; transform: translateY(8px); } 47%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-panelB { 0%, 50% { opacity: 0; transform: none; } 52%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n1 { 0%, 54% { opacity: 1; } 55.5%, 100% { opacity: 0; } }
+@keyframes sq-r1 { 0%, 54% { opacity: 0; transform: none; } 55.5%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n2 { 0%, 58.5% { opacity: 1; } 60%, 100% { opacity: 0; } }
+@keyframes sq-r2 { 0%, 58.5% { opacity: 0; transform: none; } 60%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n3 { 0%, 63% { opacity: 1; } 64.5%, 100% { opacity: 0; } }
+@keyframes sq-r3 { 0%, 63% { opacity: 0; transform: none; } 64.5%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n4 { 0%, 67.5% { opacity: 1; } 69%, 100% { opacity: 0; } }
+@keyframes sq-r4 { 0%, 67.5% { opacity: 0; transform: none; } 69%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n5 { 0%, 72% { opacity: 1; } 73.5%, 100% { opacity: 0; } }
+@keyframes sq-r5 { 0%, 72% { opacity: 0; transform: none; } 73.5%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-reason { 0%, 69% { opacity: 0; transform: none; } 71%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-btn { 0%, 76% { opacity: 0; transform: translateY(8px); } 78%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-held { 0%, 79% { opacity: 0; transform: none; } 81%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-approver { 0%, 83% { opacity: 0; transform: none; } 85%, 100% { opacity: 1; transform: none; } }
 
 /* How it works: off-white, like the page, so the blue hero is the only band */
 .mk-band {
-  padding: calc(56px + var(--bleed)) 0 56px;
+  padding: 56px 0 56px;
   background: var(--color-page);
 }
 @media (min-width: 640px) {
   .mk-band {
-    padding: calc(72px + var(--bleed)) 0 72px;
+    padding: 72px 0 72px;
   }
 }
 @media (min-width: 1024px) {
   .mk-band {
-    padding: calc(96px + var(--bleed)) 0 96px;
+    padding: 96px 0 96px;
   }
 }
 .mk-steps {

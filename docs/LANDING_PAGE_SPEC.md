@@ -135,7 +135,7 @@ Colour use on the page: neutral almost everywhere; ink blue for the logo, button
 
 ## 4. Hero
 
-Layout (redesigned 2026-12-02): a full-width ink blue (#23407A) band. The text sits on top (no wider than about 960 px) in white: H1 at 64 px on desktop (48 px from 640 px, 36 px on a phone), weight 500, subline in #C9D3E8, an inverse primary button (white, ink blue text) and a white text link. The visual sits below the text and runs off the bottom of the band into the next section (How it works adds the overlap to its top padding).
+Layout (redesigned again 2026-12-02): a full-width ink blue (#23407A) band, no bleed. From 1024 px the copy sits on the left and a fixed 600 px wide animated example on the right; on a phone the example stacks below the copy. Copy is white: H1 at 56 px on desktop (48 px from 640 px, 36 px on a phone), weight 500, subline in #C9D3E8, an inverse primary button (white, ink blue text) and a white text link.
 
 Copy:
 - H1: **Supplier invoices, read and checked, ready to post in Xero.**
@@ -144,13 +144,9 @@ Copy:
 - Secondary link: See how it works (scrolls to `#how-it-works`).
 - Small line below (14px, tertiary): Works with Xero today. Sage is next.
 
-Visual: two real assets, flat, each in a 1px #CBD1D8 frame with 4 px radius, no shadow, overlapping slightly. Left: a synthetic invoice rendered with the eval generator (`npm run marketing:invoice`, fictional supplier Ashgrove Facilities Management, invoice AFM-0198, with the sort code on file and a different account number), cropped below the payment details. Right: a capture of the invoice detail screen for that same invoice, seeded as held because its bank details differ (`npm run marketing:screenshots`): only the right-hand column, showing the Bank details differ banner, the five checks with Bank details match supplier record failed, and Approve disabled. The Extracted fields, Coding and Department approval cards are left out of the capture; no text or number is edited, and the alt text says some cards are hidden. A small "Sample data" label sits at the top-right of the screen capture. On a phone the invoice sits above and the screen overlaps its foot; from 640 px they sit side by side with a slight overlap. Both images carry explicit width and height and the visual has a fixed aspect ratio, so nothing shifts as they load.
+Visual: a looping animated example built in HTML and CSS (`components/marketing/HeroSequence.tsx`, timeline in `marketing.css`), no video and no images. One fictional invoice (Ashgrove Facilities Management, AFM-0198, 4,320.00) followed through four steps in about ten seconds, each with a 20 px white caption: (1) An invoice arrives by email: a white invoice card slides in. (2) Clearpost reads it: supplier, date, net, VAT and total appear in a panel beside it. (3) And checks it against your records: five check rows resolve one at a time with the product's own Chip component; the bank details row fails in red with the line "Account on file ends 0004. Invoice shows 0048." (4) Nothing posts until someone approves: the product's disabled Approve button, the product's own held note and a named approver line. All text in the frame is at least 14 px on desktop; cards are white so the product colours read on the blue; flat, no shadows, gradients or glow. A "Sample data" tag sits in the frame. Only opacity and transform animate. A visible Pause animation button stops it. With no JavaScript, and with prefers-reduced-motion, the final frame shows and nothing animates. The frame is always laid out in full, so nothing moves as it plays.
 
-The screenshot script captures against the clean seed only: it stops if the page shows end-to-end test data, as for the queue capture.
-
-How it works is on the off-white page background, so two blue bands never touch.
-
-Screenshots are generated, not hand-captured: write `scripts/marketing-screenshots.ts` (Playwright) that logs in as the seeded approver against local Supabase with the seed data, captures the screens at 2x device scale, and writes AVIF and WebP to `public/marketing/`. Add `npm run marketing:screenshots`. This keeps them reproducible when the product changes. Use `next/image` with explicit width and height (no layout shift), `priority` on the hero, and descriptive alt text ("Clearpost review queue showing supplier invoices with status and check results, sample data").
+The hero no longer uses screenshots. `scripts/marketing-screenshots.ts` (Playwright, local database only) remains for any future product capture.
 
 Don't use the Xero logo or colours anywhere. Write "Xero" as text only.
 
