@@ -31,6 +31,19 @@ type Row = DetailInvoice & {
   approver_id: string | null;
   approved_at: string | null;
   post_requested_at: string | null;
+  xero_invoice_id: string | null;
+  posted_at: string | null;
+};
+
+type PostingRow = { attempt: number; state: string; failure_reason: string | null; adopted: boolean; xero_document_id: string | null };
+
+const POSTING_STATE: Record<string, string> = {
+  queued: "Queued to post to Xero.",
+  working: "Posting to Xero now.",
+  created: "Draft bill created in Xero; attaching the document.",
+  attached: "Draft bill created in Xero with the document attached.",
+  done: "Posted to Xero as a draft bill with the document attached.",
+  failed: "Posting to Xero failed.",
 };
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -40,10 +53,11 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const supabase = await createClient();
 
   // Everything is read through the signed-in user's session: row-level security decides what they see.
-  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers] = await Promise.all([
+  const canDecide = ctx.role === "admin" || ctx.role === "approver";
+  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage] = await Promise.all([
     supabase
       .from("invoices")
-      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at")
+      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at")
       .eq("id", id)
       .eq("tenant_id", ctx.tenant.id)
       .maybeSingle(),
@@ -57,6 +71,9 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     // Why this person cannot approve (null if they can), from the database's own rules.
     supabase.rpc("why_cannot_approve", { p_invoice: id }),
     supabase.rpc("tenant_approvers", { p_tenant: ctx.tenant.id }),
+    supabase.from("xero_postings").select("attempt, state, failure_reason, adopted, xero_document_id").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).maybeSingle(),
+    // Xero's own words: admins and approvers only (the database returns nothing to anyone else).
+    canDecide ? supabase.rpc("posting_xero_message", { p_invoice: id }) : Promise.resolve({ data: null }),
   ]);
   const inv = data as Row | null;
   if (!inv) notFound();
@@ -72,7 +89,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     what: auditLine(e),
     who: e.actor_type === "user" && e.actor_id ? (nameById.get(e.actor_id) ?? "A user") : "Clearpost",
   }));
-  const canDecide = ctx.role === "admin" || ctx.role === "approver";
+  const post = (posting.data ?? null) as PostingRow | null;
   const isOpen = status === "needs_review" || status === "ready" || status === "flagged";
   const nameOf = (uid: string | null) => (uid ? (nameById.get(uid) ?? "Someone") : null);
   const overrideNeeded = ctx.role === "admin" && inv.assigned_approver_id !== null && inv.assigned_approver_id !== ctx.user.id;
@@ -158,6 +175,12 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
               {inv.error && <div className="mt-1 leading-normal text-ink-secondary">{inv.error}</div>}
             </div>
           )}
+          {status === "failed" && (
+            <div role="alert" className="rounded-panel border border-[#E5B3AD] bg-flagged-bg px-3.5 py-3">
+              <div className="font-semibold text-flagged-fg">Posting to Xero failed</div>
+              <div className="mt-1 leading-normal text-ink-secondary">{post?.failure_reason ?? inv.error ?? "Retry, or send the invoice back to review."}</div>
+            </div>
+          )}
           {status === "needs_review" && inv.error && (
             <div role="status" className="rounded-panel border border-[#E8CF9E] bg-review-bg px-3.5 py-3">
               <div className="font-semibold text-review-fg">{label ?? "Needs review"}</div>
@@ -234,12 +257,41 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             </section>
           )}
 
+          {post && (
+            <section aria-label="Posting to Xero" className="flex flex-col gap-1 rounded-panel border border-line bg-surface px-4 py-3">
+              <h2 className="m-0 text-[13px] font-semibold">Posting to Xero</h2>
+              <p className="m-0">
+                {POSTING_STATE[post.state] ?? "Posting to Xero."}
+                {post.attempt > 1 ? ` Attempt ${post.attempt}.` : ""}
+              </p>
+              {inv.posted_at && (
+                <p className="m-0 text-muted">
+                  Posted on <span className="tabular-nums">{formatDateTime(inv.posted_at)}</span>.
+                </p>
+              )}
+              {(status === "approved" || status === "posting") && inv.error && <p className="m-0 text-review-fg">{inv.error}</p>}
+              {post.adopted && <p className="m-0 text-muted">An existing draft in Xero, created by Clearpost earlier, was used rather than a new one.</p>}
+              {(post.xero_document_id ?? inv.xero_invoice_id) && (
+                <p className="m-0 text-[12px] text-muted">
+                  Xero document <span className="font-mono">{post.xero_document_id ?? inv.xero_invoice_id}</span>
+                </p>
+              )}
+              {typeof xeroMessage.data === "string" && xeroMessage.data && (
+                <div className="mt-1 rounded-control border border-line bg-surface-subtle px-2.5 py-2 text-[12px]">
+                  <div className="font-medium">Xero said</div>
+                  <div className="leading-normal text-ink-secondary">{xeroMessage.data}</div>
+                </div>
+              )}
+            </section>
+          )}
+
           <DecisionPanel
             invoiceId={inv.id}
             canDecide={canDecide}
             approveBlocker={isOpen ? ((blocker.data as string | null) ?? null) : approval.explanation}
             overrideNeeded={overrideNeeded}
             canSendBack={status === "ready"}
+            failed={status === "failed"}
             onHold={inv.held_at ? { note: inv.hold_note } : null}
             open={isOpen}
             assignee={inv.assigned_approver_id}

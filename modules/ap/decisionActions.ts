@@ -17,10 +17,11 @@ const DONE: Record<string, string> = {
   hold: "On hold.",
   release: "Hold released.",
   assign: "Assignment saved.",
+  retry: "Posting queued again.",
 };
 
 /**
- * Every decision on an invoice: approve (and post), reject, send back, hold, release, assign. Each is one
+ * Every decision on an invoice: approve (and post), reject, send back, hold, release, assign, retry posting. Each is one
  * database function, run as the signed-in user: the database checks the role, two-step verification,
  * segregation of duties and the invoice's state, and writes the audit event in the same transaction.
  * Nothing here decides anything; it only passes the request on and shows the database's answer.
@@ -49,6 +50,9 @@ export async function decide(_prev: DecisionState, form: FormData): Promise<Deci
       break;
     case "release":
       res = await supabase.rpc("release_hold", { p_invoice: invoiceId });
+      break;
+    case "retry":
+      res = await supabase.rpc("retry_posting", { p_invoice: invoiceId });
       break;
     default: {
       const assignee = String(form.get("assignee") ?? "");

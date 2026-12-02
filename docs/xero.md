@@ -44,6 +44,22 @@ Per organisation: 60 calls a minute, 5 concurrent, 1,000 a day on the Starter ti
 
 `XERO_MAX_CONNECTIONS` (default 5, the Starter limit) stops new connections when the app is full.
 
+## Posting (Week 3)
+
+Nothing is posted unless `XERO_POSTING_ENABLED=true` on the server; until then posting jobs wait and the invoice says so. Approving with "Approve and post" queues `invoice.post` (database trigger `queue_posting`, key `invoice.post:<invoice id>:<attempt>`). The job (`modules/ap/pipeline/post.ts`) uses `lib/xero/posting.ts`:
+
+1. **Checks before sending:** demo company (`IsDemoCompany`), lock dates (`PeriodLockDate`, `EndOfYearLockDate`), currency enabled (`GET /Currencies`, only if not the base currency), contact exists and is not archived (`GET /Contacts/{id}`), every account code exists and is not archived, every tax type is active. Any failure stops with a plain reason; nothing is created.
+2. **Find an existing document, in order:** the Xero id an earlier attempt saved; then `Reference == "Clearpost <invoice id>"` (bills only, and only once `REFERENCE_SEARCH_CONFIRMED` is set after the live demo run); then same type, contact and date, filtered in code to the same number and total, ignoring deleted and voided. Exactly one match that is clearly ours (our Reference or Url) is adopted. One that is not clearly ours, or more than one, stops the posting for a person (`duplicate_ambiguous`). Nothing is ever created when it is ambiguous.
+3. **Create** with `PUT /Invoices` or `PUT /CreditNotes` (`unitdp=4`, `Idempotency-Key: clearpost:<invoice id>:<attempt>`). The id is saved the moment it comes back.
+4. **Total check:** if Xero's total differs from the invoice, the draft is kept, the posting fails with both totals, and a retry uses the same draft once it has been corrected in Xero.
+5. **Attach** the stored document (`PUT .../Attachments/<name>`, which overwrites, so repeating it is safe).
+
+`xero_postings` holds one row per invoice: attempt, state (`queued`, `working`, `created`, `attached`, `done`, `failed`), Xero id, failure code and reason. Xero's own validation text (`xero_message`, at most 300 characters) is readable only through `posting_xero_message()`, by admins and approvers with two-step verification. It is never logged, put in an audit event or sent to error reporting.
+
+Waiting: if Xero is not connected or needs reconnecting, the job waits an hour at a time without using an attempt, and the invoice shows why. A job that runs out of attempts fails the invoice (`retries_exhausted`). Admins see failed postings and stopped jobs at Settings, Errors.
+
+To investigate one invoice: `select attempt, state, xero_document_id, adopted, failure_code, failure_reason from xero_postings where invoice_id = '...';`
+
 ## Disconnecting and investigating
 
 - Disconnect (admin, Xero page) revokes the refresh token at Xero, deletes the stored tokens and marks the connection `disconnected`. Synced reference data is kept.
@@ -62,3 +78,6 @@ Per organisation: 60 calls a minute, 5 concurrent, 1,000 a day on the Starter ti
 | `XERO_MAX_CONNECTIONS` | Connection cap for the Xero app tier |
 | `ENCRYPTION_KEYS`, `ENCRYPTION_KEY_CURRENT` | Token encryption keys |
 | `CRON_SECRET` | Shared secret Vercel Cron sends to `/api/worker` |
+| `XERO_POSTING_ENABLED` | `true` turns posting on. Off by default: posting jobs wait and nothing is sent |
+| `APP_BASE_URL` | The link back to Clearpost on each bill (`Url`), invoice id only |
+| `XERO_ALLOW_LIVE_POSTING` | `true` allows posting to a non-demo organisation, in production only. Becomes a per-tenant operator switch before the pilot |

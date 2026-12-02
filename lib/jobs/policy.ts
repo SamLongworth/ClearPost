@@ -1,10 +1,11 @@
 import { AiConfigError, AiRequestError, SpendCapError } from "@/lib/ai/errors";
-import { RateLimitError, ReauthRequiredError } from "@/lib/xero/errors";
+import { RateLimitError, ReauthRequiredError, XeroWaitError } from "@/lib/xero/errors";
 
 /*
   Retry policy for failed jobs (pure, unit-tested).
   - Rate limited: wait exactly Retry-After and do not count the attempt.
   - Re-authorisation needed: stop (dead). Retrying cannot help until a person reconnects.
+  - Waiting for a person (posting while Xero is disconnected): check again later, without using an attempt.
   - Anything else: exponential backoff from 30s, capped at 1 hour, with up to 10% jitter.
   - Out of attempts: dead (the dead-letter state, shown in the error view from Week 3).
 */
@@ -30,6 +31,9 @@ export function decideFailure(job: JobLike, err: unknown, now: Date = new Date()
   // Spending limit reached, or live AI not configured: wait an hour without using up an attempt.
   if (err instanceof SpendCapError || err instanceof AiConfigError) {
     return { status: "queued", runAfter: new Date(now.getTime() + 60 * 60_000), attempts: Math.max(0, job.attempts - 1) };
+  }
+  if (err instanceof XeroWaitError) {
+    return { status: "queued", runAfter: new Date(now.getTime() + err.retryAfterSeconds * 1000), attempts: Math.max(0, job.attempts - 1) };
   }
   if (err instanceof RateLimitError) {
     return {

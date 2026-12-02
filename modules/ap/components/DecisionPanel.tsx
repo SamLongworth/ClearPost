@@ -23,6 +23,7 @@ export function DecisionPanel(props: {
   assignee: string | null;
   approvers: { id: string; name: string }[];
   bankFailed: boolean;
+  failed: boolean; // the posting failed: retry, or send back to correct it
 }) {
   const [state, action, pending] = useActionState<DecisionState, FormData>(decide, {});
   const [mode, setMode] = useState<Mode>(null);
@@ -43,7 +44,7 @@ export function DecisionPanel(props: {
           {pending ? "Saving" : "Approve and post draft bill to Xero"}
         </Button>
         <p className="m-0 text-[12px] text-muted">
-          {!props.canDecide ? "Only admins and approvers can approve invoices." : (props.approveBlocker ?? "Posting to Xero is added in the next stage; approving records the decision now.")}
+          {!props.canDecide ? "Only admins and approvers can approve invoices." : (props.approveBlocker ?? "Approving creates a draft bill in Xero with the document attached.")}
         </p>
       </form>
 
@@ -77,6 +78,21 @@ export function DecisionPanel(props: {
           </Button>
           <Button variant="danger" onClick={() => setMode(mode === "reject" ? null : "reject")} aria-expanded={mode === "reject"}>
             Reject
+          </Button>
+        </div>
+      )}
+
+      {props.failed && props.canDecide && (
+        <div className="flex flex-wrap gap-2">
+          <form action={action} className="flex-1">
+            <input type="hidden" name="invoiceId" value={props.invoiceId} />
+            <input type="hidden" name="action" value="retry" />
+            <Button type="submit" disabled={pending} className="w-full">
+              Retry posting
+            </Button>
+          </form>
+          <Button className="flex-1" onClick={() => setMode(mode === "send_back" ? null : "send_back")} aria-expanded={mode === "send_back"}>
+            Send back to review
           </Button>
         </div>
       )}

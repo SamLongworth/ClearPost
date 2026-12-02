@@ -18,6 +18,7 @@ const TABS = [
   { value: "needs_review", label: "Needs review", match: (r: QueueRow) => r.status === "needs_review" },
   { value: "ready", label: "Ready to post", match: (r: QueueRow) => r.status === "ready" },
   { value: "flagged", label: "Flagged", match: (r: QueueRow) => r.status === "flagged" },
+  { value: "failed", label: "Failed", match: (r: QueueRow) => r.status === "failed" },
   { value: "posted", label: "Posted", match: (r: QueueRow) => r.status === "posted" },
 ] as const;
 

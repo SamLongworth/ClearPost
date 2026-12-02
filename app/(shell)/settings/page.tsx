@@ -1,8 +1,20 @@
 import type { Metadata } from "next";
-import { PagePlaceholder } from "@/components/shell/PagePlaceholder";
+import Link from "next/link";
+import { getShellContext } from "@/lib/tenancy/context";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default function Page() {
-  return <PagePlaceholder title="Settings" note="Organisation settings will appear here." />;
+export default async function Page() {
+  const ctx = await getShellContext();
+  return (
+    <div className="flex flex-col gap-1 px-8 py-6">
+      <h1 className="m-0 text-[22px] font-semibold tracking-[-0.015em]">Settings</h1>
+      <p className="m-0 text-muted">Organisation settings will appear here.</p>
+      {ctx.role === "admin" && (
+        <p className="m-0 mt-3">
+          <Link href="/settings/errors">Errors</Link>: invoices that could not be posted to Xero, and background jobs that stopped.
+        </p>
+      )}
+    </div>
+  );
 }

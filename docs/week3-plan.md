@@ -39,6 +39,33 @@ live demo-company run until the founder says so.
 
 The questions in section 10 are answered by these decisions.
 
+### Additions to the field mapping (2026-12-01, second message)
+
+1. **Finding an existing bill** uses, in order: the Xero document id if saved; then `Reference`, only if the
+   first live demo run shows it persists on a bill and is searchable; then contact, `InvoiceNumber`, date and
+   total. More than one candidate stops the posting for a person. Nothing is created when it is ambiguous.
+   *Built:* `REFERENCE_SEARCH_CONFIRMED = false` in `lib/xero/posting.ts` until the live run.
+2. **User-fixable reasons** for a locked period, a currency not enabled, a missing tax type, an archived
+   contact or account, and a missing contact. *Built:* checked before sending, with Xero's own validation
+   wording classified the same way as a fallback.
+3. **Per-line `TaxAmount`** is sent (Xero docs: it can be overridden), and a total mismatch keeps the draft
+   and fails. *Built and tested against the fake Xero.*
+4. **`Url`** is a bill field and carries only `<APP_BASE_URL>/review-queue/<invoice id>`. *Built.* Whether
+   Xero accepts a localhost address is checked in the live run.
+
+### Stage 2 as built (2026-12-02)
+
+Against the fake Xero only; no live posting. Section 2's "five layers" below were the plan; what was built
+differs in these ways:
+
+- The posting job key is `invoice.post:<invoice id>:<attempt>` (a retry is a new attempt), queued by a
+  trigger when approval requests posting, or by `retry_posting()`.
+- `xero_postings` states are `queued`, `working`, `created`, `attached`, `done`, `failed`.
+- Finding an existing document follows addition 1 above. `createdByMyApp` is not used, because a bill a
+  person entered by hand must also count as a possible duplicate.
+- A failed invoice is frozen. To change it, send it back to review (now allowed from `failed`), correct it,
+  and approve again; Retry is for fixes made in Xero.
+
 Xero facts below were checked in Xero's developer documentation on 2026-12-01: idempotent requests, Invoices,
 Credit Notes, Attachments and Organisation. Each is marked *(Xero docs)*. Anything not confirmed there is
 marked *(to confirm against the demo company)*.

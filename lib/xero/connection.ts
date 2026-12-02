@@ -6,7 +6,7 @@ import { AiConfigError, AiRequestError, AiTransientError, SpendCapError } from "
 import { PersistenceError } from "@/lib/jobs/errors";
 import { XeroApi } from "./api";
 import { xeroConfigFromEnv } from "./config";
-import { RateLimitError, ReauthRequiredError, TransientXeroError, XeroRequestError } from "./errors";
+import { RateLimitError, ReauthRequiredError, TransientXeroError, XeroRequestError, XeroValidationError, XeroWaitError } from "./errors";
 import { refreshTokenSet } from "./oauth";
 import { supabaseReferenceStore, supabaseSecretStore } from "./stores";
 import { syncReferenceData, type SyncCursors } from "./sync";
@@ -19,6 +19,8 @@ export function safeErrorMessage(err: unknown): string {
     err instanceof ReauthRequiredError ||
     err instanceof TransientXeroError ||
     err instanceof XeroRequestError ||
+    err instanceof XeroValidationError || // our own sentence; Xero's text is kept apart and never logged
+    err instanceof XeroWaitError ||
     err instanceof SecretBoxError ||
     err instanceof AiTransientError ||
     err instanceof AiRequestError ||

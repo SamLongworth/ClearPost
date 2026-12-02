@@ -68,7 +68,8 @@ export function approvalState(status: InvoiceStatus, checks: DetailCheck[]): { b
   if (status === "received" || status === "extracting") return { blocked: true, explanation: "The document is still being read." };
   if (status === "approved" || status === "posting" || status === "posted") return { blocked: true, explanation: "This invoice has already been approved." };
   if (status === "rejected") return { blocked: true, explanation: "This invoice was rejected." };
-  return { blocked: true, explanation: "Approving and posting to Xero is not available yet." };
+  if (status === "failed") return { blocked: true, explanation: "Already approved; posting to Xero failed. Retry, or send it back to review to correct it." };
+  return { blocked: false, explanation: "" };
 }
 
 export type AuditEvent = { created_at: string; event_type: string; actor_type: string; detail: { summary?: unknown } | null };
@@ -82,6 +83,13 @@ const EVENT_TEXT: Record<string, string> = {
   "invoice.duplicate_detected": "Same file as an earlier invoice",
   "invoice.unreadable": "File could not be read",
   "invoice.coding_changed": "Coding changed",
+  "invoice.xero_draft_created": "Draft bill created in Xero",
+  "invoice.xero_draft_adopted": "Existing draft bill in Xero matched",
+  "invoice.attachment_added": "Document attached in Xero",
+  "invoice.posted_to_xero": "Posted to Xero",
+  "invoice.posting_failed": "Posting to Xero failed",
+  "invoice.posting_waiting": "Posting waiting for Xero",
+  "invoice.posting_retried": "Posting retried",
 };
 
 /** One audit-trail line: our own summary text, which never contains invoice contents. */

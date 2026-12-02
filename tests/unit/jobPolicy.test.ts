@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { backoffMs, BASE_DELAY_MS, decideFailure, MAX_DELAY_MS } from "@/lib/jobs/policy";
-import { RateLimitError, ReauthRequiredError, TransientXeroError } from "@/lib/xero/errors";
+import { RateLimitError, ReauthRequiredError, TransientXeroError, XeroWaitError } from "@/lib/xero/errors";
 
 const now = new Date("2026-12-01T10:00:00Z");
 const noJitter = () => 0;
@@ -31,5 +31,9 @@ describe("decideFailure", () => {
   });
   it("dead-letters after the last attempt", () => {
     expect(decideFailure({ attempts: 8, max_attempts: 8 }, new Error("boom"), now).status).toBe("dead");
+  });
+  it("waits for a person (Xero disconnected while posting) without using an attempt, even on the last one", () => {
+    const d = decideFailure({ attempts: 8, max_attempts: 8 }, new XeroWaitError("Waiting for Xero.", 3600), now);
+    expect(d).toEqual({ status: "queued", runAfter: new Date(now.getTime() + 3_600_000), attempts: 7 });
   });
 });

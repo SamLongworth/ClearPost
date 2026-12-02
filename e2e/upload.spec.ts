@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { OUT } from "./support/env";
 import { signIn } from "./support/auth";
-import { E2E_ADMIN } from "./support/globalSetup";
+import { E2E_ADMIN, FAILED_XERO_MESSAGE } from "./support/globalSetup";
 
 // An admin enrols two-step verification, uploads a synthetic invoice, and follows it through intake,
 // extraction (fixture mode: nothing is sent to a model) and the checks to the detail screen.
@@ -63,7 +63,31 @@ test("upload to detail: an invoice is read, checked and shown with its document"
   await expect(page.getByRole("region", { name: "Approval" })).toContainText("Posting to Xero requested");
   await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Approved");
   await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Posting to Xero requested");
+  // Approving queued the posting (no worker runs in this test, so it stays queued).
+  await expect(page.getByRole("region", { name: "Posting to Xero" })).toContainText("Queued to post to Xero.");
   // Approved invoices are frozen: no more decisions and no coding changes.
   await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
   await expect(page.getByLabel("Nominal code")).toBeDisabled();
+});
+
+test("a failed posting shows the reason, Xero's own message to an admin, and Retry", async ({ page }) => {
+  const run = JSON.parse(readFileSync(join(OUT, "run.json"), "utf8")) as { failedAdminId: string };
+  await signIn(page, E2E_ADMIN); // enrolled by the test above, so this answers the challenge
+  await page.goto(`/review-queue/${run.failedAdminId}`);
+  await expect(page.getByRole("navigation", { name: "Invoice" })).toContainText("Failed");
+  await expect(page.getByRole("alert").filter({ hasText: "Posting to Xero failed" })).toContainText("7400 is archived in Xero");
+  const posting = page.getByRole("region", { name: "Posting to Xero" });
+  await expect(posting).toContainText("Xero said");
+  await expect(posting).toContainText(FAILED_XERO_MESSAGE);
+  await expect(page.getByRole("button", { name: "Send back to review" })).toBeVisible();
+  await page.getByRole("button", { name: "Retry posting" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Posting queued again." })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Invoice" })).toContainText("Approved");
+  await expect(page.getByRole("region", { name: "Posting to Xero" })).toContainText("Attempt 2.");
+  await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Posting to Xero retried");
+
+  // The admin's errors page.
+  await page.goto("/settings/errors");
+  await expect(page.getByRole("heading", { name: "Errors" })).toBeVisible();
 });

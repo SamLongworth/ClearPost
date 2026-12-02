@@ -39,7 +39,8 @@ describe("invoice detail view model", () => {
   it("blocks the primary action with a one-line reason when a check has failed", () => {
     const failed = detailChecks(checks).checks;
     expect(approvalState("flagged", failed)).toEqual({ blocked: true, explanation: "Approval is blocked until this is resolved: bank details match supplier record." });
-    expect(approvalState("ready", []).blocked).toBe(true); // approval is not built yet
+    expect(approvalState("ready", []).blocked).toBe(false); // who may approve is then decided by the database (why_cannot_approve)
+    expect(approvalState("failed", []).explanation).toMatch(/posting to Xero failed/);
     expect(approvalState("extracting", []).explanation).toBe("The document is still being read.");
   });
 

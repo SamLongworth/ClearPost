@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { VIEWER_STATE } from "./support/auth";
+import { OUT } from "./support/env";
+import { FAILED_XERO_MESSAGE } from "./support/globalSetup";
 
 // The seeded local viewer, signed in with two-step verification by the setup project.
 const FLAGGED_ID = "10000000-0000-4000-8000-000000000004"; // AFM-0198, bank details differ
@@ -7,6 +11,18 @@ const OTHER_TENANT_ID = "10000000-0000-4000-8000-0000000000f1"; // belongs to Ot
 
 test.describe("review queue and invoice detail (viewer)", () => {
   test.use({ storageState: VIEWER_STATE });
+
+  test("a failed posting shows the reason but not Xero's own message, and no Retry", async ({ page }) => {
+    const run = JSON.parse(readFileSync(join(OUT, "run.json"), "utf8")) as { failedViewerId: string };
+    await page.goto(`/review-queue/${run.failedViewerId}`);
+    await expect(page.getByRole("alert").filter({ hasText: "Posting to Xero failed" })).toContainText("7400 is archived in Xero");
+    await expect(page.getByRole("region", { name: "Posting to Xero" })).toContainText("Posting to Xero failed.");
+    await expect(page.getByText("Xero said")).toHaveCount(0);
+    await expect(page.getByText(FAILED_XERO_MESSAGE)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Retry posting" })).toHaveCount(0);
+    await page.goto("/settings/errors");
+    await expect(page.getByRole("heading", { name: "Errors" })).toHaveCount(0); // admins only
+  });
 
   test("the queue links each invoice to its detail screen", async ({ page }) => {
     await page.goto("/review-queue");

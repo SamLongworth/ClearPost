@@ -4,6 +4,7 @@ import { keepConnectionAlive, runXeroSync, safeErrorMessage } from "@/lib/xero/c
 import { defaultCheckDeps, runCheck } from "@/modules/ap/pipeline/check";
 import { defaultExtractDeps, runExtract } from "@/modules/ap/pipeline/extract";
 import { runIntake } from "@/modules/ap/pipeline/intake";
+import { defaultPostDeps, failExhaustedPosting, runPost } from "@/modules/ap/pipeline/post";
 import { recordSystemEvent } from "@/lib/audit";
 import { enqueueJob } from "./enqueue";
 import { describeUnexpected } from "./errors";
@@ -29,6 +30,7 @@ const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<vo
   "invoice.intake": (service, job) => runIntake(service, String(job.payload.invoiceId), job.tenant_id),
   "invoice.extract": (service, job) => runExtract(service, String(job.payload.invoiceId), job.tenant_id, defaultExtractDeps(service)),
   "invoice.check": (service, job) => runCheck(service, String(job.payload.invoiceId), job.tenant_id, defaultCheckDeps(service)),
+  "invoice.post": (service, job) => runPost(service, String(job.payload.invoiceId), job.tenant_id, defaultPostDeps(service)),
 };
 
 export { enqueueJob };
@@ -51,6 +53,14 @@ async function finish(service: SupabaseClient, job: Job, err: unknown | null) {
         : { status: "queued", attempts: decision.attempts, last_error: message, run_after: decision.runAfter.toISOString(), locked_at: null },
     )
     .eq("id", job.id);
+  // A posting that has run out of attempts is failed with a reason, so a person can retry it.
+  if (decision.status === "dead" && job.type === "invoice.post") {
+    try {
+      await failExhaustedPosting(service, String(job.payload.invoiceId), job.tenant_id);
+    } catch {
+      console.error(`job ${job.id} (invoice.post): could not mark the invoice failed after its last attempt`);
+    }
+  }
 }
 
 /** Claims and runs due jobs one at a time until none are left or the time budget is spent. */
@@ -106,15 +116,24 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
   // Safety net: an uploaded invoice whose intake job never ran (for example the server stopped
   // between saving it and queueing the job) is queued again after ten minutes.
   const stuckBefore = new Date(now.getTime() - 10 * 60_000).toISOString();
-  const { data: stuck } = await service
-    .from("invoices")
-    .select("id, tenant_id")
-    .eq("status", "received")
-    .is("file_sha256", null)
-    .not("file_path", "is", null)
-    .lt("created_at", stuckBefore)
-    .limit(100);
-  for (const inv of stuck ?? []) {
+  // Oldest first, a page at a time, so a backlog can never hide newer invoices from the sweep.
+  const stuck: { id: string; tenant_id: string }[] = [];
+  for (let from = 0; from < STUCK_SWEEP_MAX; from += 100) {
+    const { data, error: stuckError } = await service
+      .from("invoices")
+      .select("id, tenant_id")
+      .eq("status", "received")
+      .is("file_sha256", null)
+      .not("file_path", "is", null)
+      .lt("created_at", stuckBefore)
+      .order("created_at")
+      .order("id")
+      .range(from, from + 99);
+    if (stuckError || !data?.length) break;
+    stuck.push(...(data as { id: string; tenant_id: string }[]));
+    if (data.length < 100) break;
+  }
+  for (const inv of stuck) {
     await enqueueJob(service, {
       tenantId: inv.tenant_id,
       type: "invoice.intake",
