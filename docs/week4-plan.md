@@ -29,9 +29,19 @@ Carried into this plan (not built in Week 3):
 - the inbound-email alert on Home;
 - replying to senders.
 
-Department approval (phase 2) stays out of scope: phase 1 is designed to fit it.
+Department approval (phase 2) is now built first: docs/department-approval-plan.md.
 
-## Stages, in order
+## Order (changed by the founder, 2026-12-02)
+
+1. **Department approver portal (phase 2)**: docs/department-approval-plan.md, approved separately first.
+2. Stages A to D below. Stage D switches the email sending interface (built in phase 2 with a local outbox)
+   to real sending.
+3. Stage E.
+4. **The chatbot**: plan to come (question 17).
+5. Stages F to J, so that monitoring, offboarding, the security review, the runbook and the paperwork cover
+   everything above.
+
+## Stages
 
 ### A. Week 3 carry-over (first, because the gate depends on it)
 1. **Retention job.** Deletes stored invoice files `retention_days` after an invoice is posted or rejected
@@ -81,6 +91,8 @@ Department approval (phase 2) stays out of scope: phase 1 is designed to fit it.
   message, and only when SPF and DKIM pass. Needs outbound sending (stage D).
 
 ### D. Approval notification emails
+- **Uses the sending interface and outbox built in phase 2.** This stage adds the Postmark transport, and the
+  Supabase invitation emails switch to custom SMTP.
 - **Outbound through Postmark's transactional stream** from a verified sending domain (SPF, DKIM and DMARC
   set by you).
 - **Proposed events:**
@@ -230,3 +242,6 @@ Ready to run a 30-day pilot on a real client's Xero:
     the cost estimate.
 16. **Known limits.** Should GB IBANs match sort code and account? Should acknowledging a Xero bank change
     stop that admin approving the invoice?
+17. **The chatbot.** There is no specification for it in the brief or the docs. What should it do, for whom
+    (AP staff, budget holders, clients' admins), what data may it read, and may it act or only answer? I will
+    plan it in its own document when we reach it.
