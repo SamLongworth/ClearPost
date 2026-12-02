@@ -9,10 +9,14 @@ const env = {
   ...process.env,
   NEXT_PUBLIC_SUPABASE_URL: status.API_URL,
   SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: status.ANON_KEY,
   CLEARPOST_XERO_LIVE_RUN: "demo-company-only",
 };
 // --bank runs the bank details check (tests/live/xeroBank.live.ts) instead of the posting check.
 const bank = process.argv.includes("--bank");
 if (bank) env.LIVE_FILE = "tests/live/xeroBank.live.ts";
-const r = spawnSync("npx", ["vitest", "run", "--config", "vitest.live.config.mts", "--reporter", "verbose", ...process.argv.slice(2).filter((a) => a !== "--bank")], { env, stdio: "inherit", shell: true });
+// --gate runs the Week 3 gate run (tests/live/gateRun.live.ts): one forwarded email to one draft bill.
+const gate = process.argv.includes("--gate");
+if (gate) env.LIVE_FILE = "tests/live/gateRun.live.ts";
+const r = spawnSync("npx", ["vitest", "run", "--config", "vitest.live.config.mts", "--reporter", "verbose", ...process.argv.slice(2).filter((a) => a !== "--bank" && a !== "--gate")], { env, stdio: "inherit", shell: true });
 process.exit(r.status ?? 1);

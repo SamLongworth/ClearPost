@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { enqueueJob } from "@/lib/jobs/enqueue";
 import { PersistenceError } from "@/lib/jobs/errors";
+import { selectInChunks } from "@/lib/supabase/inChunks";
 
 /*
   When a supplier's accounts on file change (a verification applied, a Xero sync change, an acknowledged
@@ -33,14 +34,14 @@ export async function recheckSupplierInvoices(
   const ids = (open ?? []).map((r) => r.id as string).filter((id) => id !== excludeInvoiceId);
   if (!ids.length) return 0;
 
-  const [{ data: withBank, error: bErr }, { data: pending, error: pErr }] = await Promise.all([
-    service.from("invoice_bank_details").select("invoice_id").eq("tenant_id", tenantId).in("invoice_id", ids),
-    service.from("bank_verifications").select("invoice_id").eq("tenant_id", tenantId).eq("state", "pending").in("invoice_id", ids),
+  const [withBank, pending] = await Promise.all([
+    selectInChunks<{ invoice_id: string }>(ids, "bank details", (batch) => service.from("invoice_bank_details").select("invoice_id").eq("tenant_id", tenantId).in("invoice_id", batch)),
+    selectInChunks<{ invoice_id: string }>(ids, "bank verifications", (batch) =>
+      service.from("bank_verifications").select("invoice_id").eq("tenant_id", tenantId).eq("state", "pending").in("invoice_id", batch),
+    ),
   ]);
-  if (bErr) throw new PersistenceError("bank details", bErr.code, "load");
-  if (pErr) throw new PersistenceError("bank verifications", pErr.code, "load");
-  const skip = new Set((pending ?? []).map((p) => p.invoice_id as string));
-  const targets = (withBank ?? []).map((b) => b.invoice_id as string).filter((id) => !skip.has(id));
+  const skip = new Set(pending.map((p) => p.invoice_id));
+  const targets = withBank.map((b) => b.invoice_id).filter((id) => !skip.has(id));
 
   let n = 0;
   for (const id of targets) {

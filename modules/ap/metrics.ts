@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PersistenceError } from "@/lib/jobs/errors";
+import { selectInChunks } from "@/lib/supabase/inChunks";
 
 /*
   Basic metrics for one tenant and one period [start, end) (Week 4 stage A4; admins only).
@@ -118,19 +119,16 @@ export async function loadMetrics(service: SupabaseClient, tenantId: string, sta
 
   // Every check (before the end of the period) of the invoices checked in it, to find each one's first.
   const ids = [...new Set((checkedInPeriod.data ?? []).map((c) => c.invoice_id as string).filter(Boolean))];
-  const checks: MetricsInput["checks"] = [];
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await service
+  const checks = await selectInChunks<MetricsInput["checks"][number]>(ids, "checks", (batch) =>
+    service
       .from("invoice_events")
-      .select("invoice_id, created_at, detail->>status")
+      .select("invoice_id, created_at, status:detail->>status")
       .eq("tenant_id", tenantId)
       .eq("event_type", "invoice.checked")
-      .in("invoice_id", ids.slice(i, i + 200))
+      .in("invoice_id", batch)
       .lt("created_at", to)
-      .limit(LIMIT);
-    if (error) throw new PersistenceError("checks", error.code, "load");
-    for (const row of (data ?? []) as unknown as { invoice_id: string; created_at: string; status: string | null }[]) checks.push(row);
-  }
+      .limit(LIMIT) as unknown as PromiseLike<{ data: MetricsInput["checks"] | null; error: { code?: string } | null }>,
+  );
 
   return computeMetrics({
     start,

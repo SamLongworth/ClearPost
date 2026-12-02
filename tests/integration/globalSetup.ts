@@ -15,17 +15,24 @@ async function clearTestJobs(): Promise<void> {
   if (error) throw new Error("Could not list test tenants.");
   const ids = (tenants ?? []).map((t) => t.id as string);
   if (ids.length === 0) return;
-  const { error: delError } = await service.from("jobs").delete().in("tenant_id", ids).in("status", ["queued", "running"]);
-  if (delError) throw new Error("Could not clear leftover test jobs.");
+  // In batches: test tenants pile up across runs, and one request with every id is too long (HTTP 414).
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error: delError } = await service.from("jobs").delete().in("tenant_id", ids.slice(i, i + 100)).in("status", ["queued", "running"]);
+    if (delError) throw new Error("Could not clear leftover test jobs.");
+  }
   // Invoices that earlier test runs left mid-extraction (for example a spending-limit test) would otherwise
   // pile up and be swept by the next run's sweeper tests. Park them as failed.
   // Likewise uploads that a test deliberately never processed (the intake safety-net tests).
-  const { error: parkError } = await service.from("invoices").update({ status: "failed", error: "Left over from an earlier test run." }).in("tenant_id", ids).in("status", ["extracting", "received"]);
-  if (parkError) throw new Error("Could not park leftover test invoices.");
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error: parkError } = await service.from("invoices").update({ status: "failed", error: "Left over from an earlier test run." }).in("tenant_id", ids.slice(i, i + 100)).in("status", ["extracting", "received"]);
+    if (parkError) throw new Error("Could not park leftover test invoices.");
+  }
   // Pretend Xero connections left by a test that stopped early: they would count towards the connection
   // limit on Connect, and the scheduler would try to sync them.
-  const { error: connError } = await service.from("connections").delete().in("tenant_id", ids).eq("provider", "xero");
-  if (connError) throw new Error("Could not remove leftover test connections.");
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error: connError } = await service.from("connections").delete().in("tenant_id", ids.slice(i, i + 100)).eq("provider", "xero");
+    if (connError) throw new Error("Could not remove leftover test connections.");
+  }
 }
 
 export default async function setup(): Promise<() => Promise<void>> {

@@ -62,6 +62,21 @@ Department approval (phase 2) is now built first: docs/department-approval-plan.
    bill with the PDF in the Demo Company, with the full audit trail. Re-running every job creates no second
    bill. Done with you watching.
 
+**Stage A as built (2026-12-02).**
+- Retention: `modules/ap/pipeline/retention.ts`, scheduled daily per tenant (`invoice.retention`). Dry run by
+  default; `RETENTION_MODE=delete` to delete. Counted from `posted_at` or the latest AP rejection. Kept, with a
+  reason: pending department request, no time to count from, a path that is not the invoice's own. Each
+  deletion: storage removed, `file_path` cleared, `file_deleted_at` set (users can never set it), audited.
+- Live posting switch: `tenants.live_posting_enabled` + `set_live_posting()` (service role only, audited as
+  `tenant.live_posting_changed` with operator and reason). `npm run operator:live-posting -- --tenant <slug>
+  --status|--on|--off --operator "<name>" --reason "<why>" [--local]`. Effective only when `NODE_ENV=production`.
+- Sentry: `instrumentation.ts` + `lib/observability`. Server only (browser errors deferred). `SENTRY_DSN` must be
+  an https `*.de.sentry.io` DSN or Sentry stays off. No tracing, no replay, no breadcrumbs, no default
+  integrations, every `dataCollection` switch off; `beforeSend` rebuilds each event from an allow-list.
+- Metrics: `/settings/metrics` (admins), per calendar month.
+- Gate run: `npm run gate:week3` (`tests/live/gateRun.live.ts`); passed on 2026-12-02 in one run, report in
+  `test-results/gate-run/report.json`.
+
 ### B. Production environments
 - **A separate production Supabase project** in London (`eu-west-2`):
   - migrations applied by you, from a clean history;

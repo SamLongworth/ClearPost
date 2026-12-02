@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { PersistenceError } from "@/lib/jobs/errors";
+import { selectInChunks } from "@/lib/supabase/inChunks";
 import { INVOICE_BUCKET, ownFilePath } from "@/lib/storage/invoices";
 
 /*
@@ -52,17 +53,20 @@ export async function runRetention(service: SupabaseClient, tenantId: string, op
   const ids = candidates.map((c) => c.id);
   if (!ids.length) return { mode: options.mode, retentionDays, due: [], deleted: 0, kept: [] };
 
-  const [{ data: pending, error: pErr }, { data: rejections, error: rErr }] = await Promise.all([
-    service.from("approval_requests").select("invoice_id").eq("tenant_id", tenantId).eq("state", "pending").in("invoice_id", ids),
-    service.from("invoice_approvals").select("invoice_id, created_at").eq("tenant_id", tenantId).eq("decision", "rejected").eq("kind", "ap").in("invoice_id", ids),
+  // In batches (lib/supabase/inChunks.ts). A failed lookup throws: nothing is deleted without it.
+  const [pending, rejections] = await Promise.all([
+    selectInChunks<{ invoice_id: string }>(ids, "approval requests", (batch) =>
+      service.from("approval_requests").select("invoice_id").eq("tenant_id", tenantId).eq("state", "pending").in("invoice_id", batch),
+    ),
+    selectInChunks<{ invoice_id: string; created_at: string }>(ids, "approvals", (batch) =>
+      service.from("invoice_approvals").select("invoice_id, created_at").eq("tenant_id", tenantId).eq("decision", "rejected").eq("kind", "ap").in("invoice_id", batch),
+    ),
   ]);
-  if (pErr) throw new PersistenceError("approval requests", pErr.code, "load");
-  if (rErr) throw new PersistenceError("approvals", rErr.code, "load");
-  const hasPending = new Set((pending ?? []).map((p) => p.invoice_id as string));
+  const hasPending = new Set(pending.map((p) => p.invoice_id));
   const rejectedAt = new Map<string, string>();
-  for (const r of rejections ?? []) {
-    const prev = rejectedAt.get(r.invoice_id as string);
-    if (!prev || (r.created_at as string) > prev) rejectedAt.set(r.invoice_id as string, r.created_at as string);
+  for (const r of rejections) {
+    const prev = rejectedAt.get(r.invoice_id);
+    if (!prev || r.created_at > prev) rejectedAt.set(r.invoice_id, r.created_at);
   }
 
   const due: RetentionItem[] = [];

@@ -2,6 +2,7 @@ import { canWrite } from "@/lib/auth/roles";
 import type { Metadata } from "next";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { formatMoney, formatMonth, formatMonthLong, londonToday, periodRange, recentMonths, shortName } from "@/lib/format";
+import { selectInChunks } from "@/lib/supabase/inChunks";
 import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 import { InboundAlerts, type InboundAlert } from "@/modules/ap/components/InboundAlerts";
@@ -115,13 +116,17 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
   // Department approval labels: the latest request per invoice (departments are labels only).
   const listed = [...openRows, ...postedRows].map((r) => r.id);
   if (listed.length) {
-    const [{ data: reqs }, { data: depts }] = await Promise.all([
-      supabase.from("approval_requests").select("invoice_id, state, department_id, created_at").eq("tenant_id", ctx.tenant.id).in("invoice_id", listed).order("created_at", { ascending: false }),
+    // In batches: one request with every listed id is too long once a tenant has a few hundred invoices.
+    const [reqs, { data: depts }] = await Promise.all([
+      selectInChunks<{ invoice_id: string; state: string; department_id: string; created_at: string }>(listed, "approval requests", (batch) =>
+        supabase.from("approval_requests").select("invoice_id, state, department_id, created_at").eq("tenant_id", ctx.tenant.id).in("invoice_id", batch),
+      ),
       supabase.from("departments").select("id, name").eq("tenant_id", ctx.tenant.id),
     ]);
+    reqs.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0)); // newest first
     const deptName = new Map((depts ?? []).map((d) => [d.id as string, d.name as string]));
     const latest = new Map<string, { state: string; department_id: string }>();
-    for (const r of reqs ?? []) if (!latest.has(r.invoice_id as string)) latest.set(r.invoice_id as string, r as { state: string; department_id: string });
+    for (const r of reqs) if (!latest.has(r.invoice_id)) latest.set(r.invoice_id, r);
     for (const row of [...openRows, ...postedRows]) {
       const r = latest.get(row.id);
       row.department = r ? departmentLabel(r.state, deptName.get(r.department_id)) : null;
@@ -130,13 +135,10 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
 
   let edited = new Set<string>();
   if (postedRows.length) {
-    const { data } = await supabase
-      .from("invoice_events")
-      .select("invoice_id")
-      .eq("tenant_id", ctx.tenant.id)
-      .eq("event_type", "invoice.field_edited")
-      .in("invoice_id", postedRows.map((r) => r.id));
-    edited = new Set((data ?? []).map((e) => e.invoice_id as string));
+    const data = await selectInChunks<{ invoice_id: string }>(postedRows.map((r) => r.id), "edits", (batch) =>
+      supabase.from("invoice_events").select("invoice_id").eq("tenant_id", ctx.tenant.id).eq("event_type", "invoice.field_edited").in("invoice_id", batch),
+    );
+    edited = new Set(data.map((e) => e.invoice_id));
   }
 
   const kpis = computeKpis(openRows, postedRows, edited, londonToday());

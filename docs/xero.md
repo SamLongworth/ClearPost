@@ -80,4 +80,4 @@ To investigate one invoice: `select attempt, state, xero_document_id, adopted, f
 | `CRON_SECRET` | Shared secret Vercel Cron sends to `/api/worker` |
 | `XERO_POSTING_ENABLED` | `true` turns posting on. Off by default: posting jobs wait and nothing is sent |
 | `APP_BASE_URL` | The link back to Clearpost on each bill (`Url`), invoice id only. Sent only for a public `https` address without a port: Xero refuses ports, so it is left out locally |
-| `XERO_ALLOW_LIVE_POSTING` | `true` allows posting to a non-demo organisation, in production only. Becomes a per-tenant operator switch before the pilot |
+| (removed) `XERO_ALLOW_LIVE_POSTING` | Replaced by the per-tenant live posting switch (`tenants.live_posting_enabled`, migration 0034): off by default, changed only by an operator with `npm run operator:live-posting` (service role; audited with operator and reason), read before every post, and honoured on a production server only. Every other tenant stays demo-company only |
