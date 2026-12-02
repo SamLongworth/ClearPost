@@ -263,27 +263,25 @@ describe("H3 and M8: spending limits hold under concurrency", () => {
     expect(count).toBe(0);
   });
 
-  it("applies the global limit across tenants", async () => {
-    // Read the current global total (spent plus reserved) with a reservation of nothing.
-    const probe = createLedgerGuard(service, SPEND_TENANT, { globalUsd: 1_000_000, tenantUsd: 1_000_000 });
-    const { data } = await service.rpc("ai_reserve_spend", { p_tenant: SPEND_TENANT, p_estimate: 0, p_global_cap: 1_000_000, p_tenant_cap: 1_000_000 });
-    const baseline = Number(data![0].spent_usd);
-    await probe.settle({ id: data![0].reservation_id, estimateUsd: 0 }, 0);
-
-    const caps = { globalUsd: baseline + 0.5, tenantUsd: 1_000_000 };
+  it("applies the global limit across tenants, exactly, whatever earlier runs spent", async () => {
+    // As of a fixed time far in the future: no real call or reservation counts there, so the total starts at
+    // exactly 0 and the outcome is exact (migration 0032; the app never sets asOf).
+    const caps = { globalUsd: 0.5, tenantUsd: 1_000_000, asOf: new Date("2100-01-01T00:00:00Z") };
     const a = createLedgerGuard(service, SPEND_TENANT, caps);
     const b = createLedgerGuard(service, SPEND_TENANT_2, caps);
     const results = await Promise.allSettled([...Array.from({ length: 6 }, () => a.reserve(0.1)), ...Array.from({ length: 6 }, () => b.reserve(0.1))]);
     const ok = results.filter((r) => r.status === "fulfilled") as PromiseFulfilledResult<{ id: string | null; estimateUsd: number }>[];
-    // The global total counts a rolling 24 hours, so older calls can age out between the readings: then one
-    // more reservation may fit. What must hold is that the reservations never take the total over the cap.
-    const { data: after } = await service.rpc("ai_reserve_spend", { p_tenant: SPEND_TENANT, p_estimate: 0, p_global_cap: 1_000_000, p_tenant_cap: 1_000_000 });
-    await probe.settle({ id: after![0].reservation_id, estimateUsd: 0 }, 0);
-    expect(Number(after![0].spent_usd)).toBeLessThanOrEqual(caps.globalUsd + 1e-9);
-    expect(ok.length).toBeGreaterThanOrEqual(5);
-    expect(ok.length).toBeLessThan(12); // some parallel reservations were refused
-    expect(results.filter((r) => r.status === "rejected").every((r) => (r as PromiseRejectedResult).reason.scope === "global")).toBe(true);
-    for (const r of ok) await a.settle(r.value, 0);
+    const refused = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+    try {
+      expect(ok).toHaveLength(5); // 5 x 0.10 = 0.50, the limit; the sixth would exceed it
+      expect(refused).toHaveLength(7);
+      expect(refused.every((r) => r.reason.scope === "global")).toBe(true);
+      // Both tenants count towards the one global limit.
+      const { data: held } = await service.from("ai_spend_reservations").select("tenant_id, amount_usd").in("id", ok.map((r) => r.value.id!));
+      expect(held!.reduce((t, r) => t + Number(r.amount_usd), 0)).toBeCloseTo(0.5, 9);
+    } finally {
+      for (const r of ok) await a.settle(r.value, 0);
+    }
   });
 
   it("records the calls and releases their reservations together", async () => {

@@ -14,7 +14,11 @@ import type { SpendGuard, SpendTicket } from "@/lib/ai/spend";
  * settle does nothing here: the reservation stays until ai_record_calls records the call and releases it
  * in one transaction. If the worker dies first, the reservation expires after 15 minutes.
  */
-export function createLedgerGuard(service: SupabaseClient, tenantId: string, caps: { globalUsd: number; tenantUsd: number }): SpendGuard {
+/**
+ * `asOf` is for tests only (exact, independent of earlier runs; migration 0032). The app never sets it, so
+ * the limits always count the rolling 24 hours up to now.
+ */
+export function createLedgerGuard(service: SupabaseClient, tenantId: string, caps: { globalUsd: number; tenantUsd: number; asOf?: Date }): SpendGuard {
   return {
     async reserve(estimateUsd: number): Promise<SpendTicket> {
       const { data, error } = await service.rpc("ai_reserve_spend", {
@@ -22,6 +26,7 @@ export function createLedgerGuard(service: SupabaseClient, tenantId: string, cap
         p_estimate: estimateUsd,
         p_global_cap: caps.globalUsd,
         p_tenant_cap: caps.tenantUsd,
+        ...(caps.asOf ? { p_as_of: caps.asOf.toISOString() } : {}),
       });
       if (error) throw new Error("Could not check the AI spending limit."); // fail closed: no check, no call
       const row = (data as { reservation_id: string | null; blocked_by: "global" | "tenant" | null; spent_usd: number }[] | null)?.[0];

@@ -16,9 +16,9 @@ select ok(not has_table_privilege('authenticated', 'public.ai_spend_reservations
 select ok(not has_table_privilege('anon', 'public.ai_spend_reservations', 'select'), 'anon cannot read reservations');
 select ok(not has_table_privilege('authenticated', 'public.ai_spend_reservations', 'insert'), 'authenticated cannot add reservations');
 
-select ok(not has_function_privilege('authenticated', 'public.ai_reserve_spend(uuid, numeric, numeric, numeric, integer)', 'execute'), 'authenticated cannot reserve spend');
-select ok(not has_function_privilege('anon', 'public.ai_reserve_spend(uuid, numeric, numeric, numeric, integer)', 'execute'), 'anon cannot reserve spend');
-select ok(has_function_privilege('service_role', 'public.ai_reserve_spend(uuid, numeric, numeric, numeric, integer)', 'execute'), 'service_role can reserve spend');
+select ok(not has_function_privilege('authenticated', 'public.ai_reserve_spend(uuid, numeric, numeric, numeric, integer, timestamptz)', 'execute'), 'authenticated cannot reserve spend');
+select ok(not has_function_privilege('anon', 'public.ai_reserve_spend(uuid, numeric, numeric, numeric, integer, timestamptz)', 'execute'), 'anon cannot reserve spend');
+select ok(has_function_privilege('service_role', 'public.ai_reserve_spend(uuid, numeric, numeric, numeric, integer, timestamptz)', 'execute'), 'service_role can reserve spend');
 select ok(not has_function_privilege('authenticated', 'public.ai_release_spend(uuid)', 'execute'), 'authenticated cannot release spend');
 select ok(not has_function_privilege('authenticated', 'public.ai_record_calls(jsonb, uuid[])', 'execute'), 'authenticated cannot record calls');
 select ok(not has_function_privilege('anon', 'public.ai_record_calls(jsonb, uuid[])', 'execute'), 'anon cannot record calls');
