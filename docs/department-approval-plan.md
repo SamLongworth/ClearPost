@@ -1,233 +1,209 @@
 # Department approver portal (phase 2): plan
 
-**Status: draft for the founder's approval (2026-12-02). Nothing here is built until it is approved.**
-Built first in Week 4, before stages A to J (docs/week4-plan.md, "Order"). It builds on the phase 1 design in
-docs/week3-plan.md, sections 7 and 8.
+**Status: approved by the founder on 2026-12-02 with the decisions below, which override anything else.**
+Built first in Week 4, in the stages at the end, with a report after each. Before it, as a separate commit:
+every role check in the app became an allow-list, and an unknown role is refused (commit b5679f2). It builds on
+the phase 1 design in docs/week3-plan.md, sections 7 and 8.
 
-## What it does
+## Decisions (2026-12-02)
 
-1. An AP user (admin or approver) sends an invoice awaiting approval to a named **budget holder**, for
-   example the Head of Marketing, with an optional note.
-2. The budget holder gets an email holding **only a link, the invoice number and the supplier name**. Never
-   amounts, bank details or document content.
-3. They sign in with **two-step verification**, every session, and land in a separate **portal**. It shows
-   only invoices sent to them, and nothing else in the organisation.
-4. In the portal they **approve** (comment optional) or **reject** (comment required). Decisions happen
-   only there. The email link opens a page and never decides anything, and replying to the email does
-   nothing.
-5. The invoice returns to AP as "Approved by Marketing" (or rejected, with the reason). AP posts it to Xero
-   as now. The approval is recorded with its type (`department`) and the request it answers.
+1. **Who a request goes to.** A request goes to one named budget holder. The department is a label only.
+2. **A rejection.** It goes back to AP as needs review, with the reason. AP decides whether to reject
+   outright.
+3. **After a department approval.** AP clicks "Approve and post" as normal, so their own approval still
+   counts and segregation of duties applies. The department approval is recorded but does not approve the
+   invoice by itself. Auto-posting after a department approval may become a tenant setting later. It is not
+   built now.
+4. **What budget holders can read.** Only through portal-only functions, which return what the portal screen
+   needs: supplier, invoice number, dates, amounts, lines, the document and the check status. Never bank
+   details, model confidence or internal fields. Budget holders have no direct table access.
+5. **Editing.** It is refused while a request is pending, until the request is cancelled.
+6. **Who can send for approval.** Admins and approvers. Nobody else.
+7. **Inviting budget holders.**
+   - Admins invite budget holders by email, through Supabase's invitation.
+   - In development the invitation goes to the outbox. In production it needs custom SMTP (stage D).
+   - Budget holders enrol in two-step verification at first sign-in.
+8. **Emails.** Request arrived (to the budget holder), decision made (to the requester), and a cancellation
+   notice (to the budget holder).
+9. **Outbox.** A database outbox with /dev/outbox, which becomes the real send queue later. /dev/outbox must
+   be unreachable outside development.
+10. **Seed.** A budget holder, budget@hartley-webb.example.test, in a Marketing department, in the local seed
+    only.
+11. **The chatbot** is deferred and will be planned later.
 
-Every step is audited. Segregation of duties applies. Not in this phase: routing rules by supplier or
-amount, reminders, delegation, thresholds.
+## The flow
+
+1. An admin or approver chooses **Send for approval** on an invoice awaiting approval. They pick a budget
+   holder (shown with their department) and may add a note.
+2. The budget holder gets an email containing **only a link, the invoice number and the supplier name**.
+3. They sign in with two-step verification (enrolling at first sign-in) and land in the **portal**. They see
+   only invoices sent to them.
+4. They **approve** (comment optional) or **reject** (comment required), only in the portal. The link opens
+   a page and never decides, and replying to the email does nothing.
+5. The requester gets a "decision made" email. The invoice shows "Approved by Marketing" (or "Rejected by
+   Marketing" with the reason, back in needs review).
+6. AP approves and posts as normal. Their approval counts, with every segregation rule.
 
 ## Data (migrations 0029 and 0030)
 
-0029 only adds the enum value, because Postgres cannot use a new enum value in the transaction that adds it.
+0029 only adds the enum value: Postgres cannot use a new enum value in the transaction that adds it.
 
-- **`membership_role` gains `budget_holder`.** One membership per user per tenant, as now, so a budget
-  holder can't also be an AP user in the same organisation.
-- **`departments`** (tenant, name) and **`department_members`** (department, user): labels for display
-  ("Approved by Marketing") and for choosing a budget holder.
+- **`membership_role` gains `budget_holder`.** There is one membership per user per tenant, so a budget
+  holder can't also be AP staff there.
+- **`departments`** (tenant, name) and **`department_members`** (department, user).
 - **`approval_requests`:**
+  - id, tenant, invoice, `requested_by`, `assignee`, `department_id`, `note`;
+  - state: `pending`, `approved`, `rejected` or `cancelled`;
+  - `decision_comment`, `decided_at`, `cancelled_by`, `created_at`.
 
-  | Group | Fields |
-  | --- | --- |
-  | Identity | id, tenant, invoice |
-  | Who | `requested_by`, `assignee` (a budget holder), `department_id` |
-  | Content | `note` (optional), `decision_comment` |
-  | State | `pending`, `approved`, `rejected` or `cancelled` |
-  | Times | `created_at`, `decided_at` |
+  At most one pending request per invoice. Recorded fields are immutable, state moves only through the
+  functions, and nothing is deleted.
+- **`invoice_approvals`** records a department decision as `kind = 'department'` with its `request_id`. AP
+  approvals stay `kind = 'ap'`, and only AP approvals approve the invoice.
+- **`email_outbox`** (service role only):
+  - template, recipient user and address, subject, text, link, related invoice and request;
+  - state: `outbox` (development), `queued`, `sent` or `failed`, with times.
 
-  - At most one pending request per invoice.
-  - Recorded fields are immutable. Only the decision functions move the state on, and nothing is ever
-    deleted.
-- **`email_outbox`** (service role only): every email the app sends.
-
-  | Group | Fields |
-  | --- | --- |
-  | What | template, recipient user and address, subject, text, link |
-  | Links | invoice and request ids |
-  | State | `outbox` (development), `queued`, `sent` or `failed`, with times |
-
-  It is the send queue in production too. Bodies are short, fixed templates.
+  An invitation's sign-in link is kept only until it is sent, or until it is opened in /dev/outbox in
+  development, then blanked.
 
 ## Who sees what
 
-One rule: **`can_view_invoice(tenant, invoice)`** becomes:
-- AP staff (`admin`, `approver`, `viewer`) with two-step verification: every invoice in their tenant, as
-  now;
-- a budget holder with two-step verification: only invoices with a request **assigned to them** (pending
-  or decided).
+- **`can_view_invoice(tenant, invoice)`** is the single rule for "may this user see this invoice":
+  - AP staff with two-step verification: every invoice in their tenant, as now;
+  - a budget holder with two-step verification: only invoices with a request assigned to them (pending or
+    decided).
+- **Table policies.** Every invoice table, and every table that today uses `is_member`, require
+  `is_staff(tenant)` (an AP role). Budget holders therefore read no table directly, apart from their own
+  membership row and their tenant's name.
+- **The portal reads only through security definer functions,** which check `can_view_invoice`, the
+  budget-holder role and the assignment:
+  - `portal_requests()`: the caller's requests. For each: invoice number, supplier, invoice date, total,
+    department, state, dates and the requester's name.
+  - `portal_invoice(request)`: supplier name, invoice number, invoice and due dates, currency, net, VAT and
+    total, the lines (description, quantity, unit price, net, VAT), the check status (overall status and each
+    check's pass, warn, fail or not applicable, without reason texts), the requester's name and note, and the
+    request's state and comments.
+  - The document: a portal file route that checks `portal_can_open(request)`, then serves the file the same
+    way as the AP route.
+- **Never returned to a budget holder:** bank details or their masked display, check reasons, model
+  confidence, extraction, coding source or reasons, cost, error text, Xero ids, other requests, other members.
 
-A new **`is_staff(tenant)`** (a member with an AP role) replaces `is_member` wherever a budget holder must
-see nothing. Budget holders then see only:
-- their invoices and their lines;
-- the document (through the existing access-checked file route);
-- their own requests and decisions;
-- the request-related audit events on their invoices;
-- their own membership and their tenant's name.
-
-Everything else is staff-only: suppliers, bank details of any kind, bank verifications, postings, Xero
-data, checks history events, AI calls, settings and connections.
-
-**Exposure to agree (question 4).** Postgres column grants apply to all signed-in users alike. So a budget
-holder who calls the API directly could read every column of *their own* invoices, including the check
-results text and coding, not only what the portal shows. None of those columns holds bank details or
-document text. The alternative is a portal-only read function returning just the fields shown, with invoices
-otherwise staff-only.
-
-## Database functions (all two-step verified, audited, in one transaction each)
+## Database functions (two-step verified, audited, one transaction each)
 
 | Function | Who | What |
 | --- | --- | --- |
-| `request_department_approval(invoice, assignee, department, note)` | admin, approver | Invoice awaiting approval and checked, no pending request; the assignee is a budget holder of the tenant and did not upload, code or verify the bank details. Queues the email. |
-| `cancel_department_request(request, comment)` | the requester or an admin | Pending only; comment required. |
-| `department_approve(request, comment)` | the assignee only (budget holder) | Pending, invoice still awaiting approval and not on hold, segregation rules hold. Approves the invoice (approver recorded, `invoice_approvals.kind = 'department'`, `request_id`), **without posting**. |
-| `department_reject(request, comment)` | the assignee only | Comment required. The invoice goes back to AP (question 2). |
-| `request_posting(invoice)` | admin, approver | Posts an approved invoice that was not posted at approval (needed for department approvals; today only "approve and post" exists). |
+| `request_department_approval(invoice, assignee, department, note)` | admin, approver | Invoice awaiting approval with checks run and no pending request. The assignee is a budget holder in the tenant who did not upload, code or verify the bank details. Queues the email. |
+| `cancel_department_request(request, comment)` | the requester or an admin | Pending only, comment required. Queues the cancellation notice. |
+| `department_approve(request, comment)` | the assignee only | Pending; the invoice is still awaiting approval and not on hold. Records the department approval, and the invoice stays awaiting AP's approval. Queues the decision email. |
+| `department_reject(request, comment)` | the assignee only | Comment required. The invoice goes back to needs review with the reason. Queues the decision email. |
+| `invite_budget_holder(email, name, department)` | admin | Queues the invitation (the app creates the user and link with the service role, then sends it through the outbox). |
+| `remove_budget_holder(user)` | admin | Removes the membership. Pending requests to them are cancelled, audited. |
 
-While a request is pending:
+**While a request is pending:**
 - AP approval is refused ("Waiting for approval from Marketing");
-- editing the invoice's figures, supplier or coding is refused (question 5);
-- AP rejecting it or sending it back cancels the request, audited.
+- editing figures, supplier, coding or lines is refused (decision 5);
+- AP rejecting or sending back cancels the request (audited).
 
-**Audit events** (users cannot forge them; `log_event`'s deny list is extended):
+**Segregation of duties.** Every phase 1 rule still applies to AP's own approval. A budget holder can never
+give the AP approval (different role). The budget holder must not have uploaded, coded or verified the bank
+details on that invoice.
+
+**Audit events** (`log_event`'s deny list is extended, so users can't forge them):
 - `invoice.approval_requested`, `invoice.approval_request_cancelled`;
 - `invoice.department_approved`, `invoice.department_rejected`;
-- `invoice.posting_requested`;
-- `invoice.approval_request_email_queued` (system; records that an email was queued, never its content).
+- `invoice.approval_email_queued` (system; records that an email was queued, never its content);
+- `tenant.budget_holder_invited`, `tenant.budget_holder_removed`.
 
-## Emails: a sending interface with a local outbox
+## Emails: one sending interface, a local outbox
 
-`lib/email` has one interface, `sendEmail({ template, to, data })`, with fixed templates whose only data is
-the link, the invoice number and the supplier name. Unit tests assert that nothing else can appear.
+- **`lib/email`: `sendEmail({ template, to, data })`.** Fixed templates:
+  - invoice emails carry only the link, the invoice number and the supplier name;
+  - the invitation carries only the organisation's name and the sign-in link.
 
-- **Transport `outbox`** (default, and the only one until stage D): writes to `email_outbox` and sends
-  nothing. In development, **/dev/outbox** shows every message as the recipient would see it. The page
-  exists only when `NODE_ENV` is not `production`.
-- **Transport `postmark`**: added in stage D. It sends queued rows, and failures are retried and shown on
-  the Errors page.
-- **Sent by a job** (`email.send`) after the request is committed, so a failed send never undoes a decision.
-- **Links** are `<APP_BASE_URL>/portal/<request id>`. A link carries no token and opens nothing without
-  signing in.
-- **Templates:**
-  - to the budget holder: "An invoice needs your approval";
-  - to the requester: "Marketing approved / rejected an invoice" (question 8).
+  Unit tests assert that nothing else can appear, including amounts.
+- **Transport `outbox`,** the only one until stage D: writes the message to `email_outbox` and sends nothing.
+- **/dev/outbox** lists messages as the recipient would see them. It exists only when `NODE_ENV` is
+  `development`. Outside that it returns 404 from the route, and the proxy blocks the path as well. Both are
+  tested.
+- **Sent by a job** (`email.send`) after the decision commits, so a failed send never undoes a decision.
+- **Links** are `<APP_BASE_URL>/portal/<request id>`. They carry no token and open nothing without signing
+  in.
 
 ## Screens
 
-- **Portal** (`/portal`): a separate layout with no AP navigation, using the same design tokens.
-  - A list: waiting for you, then decided.
-  - A detail page: the document, supplier, number, dates, amounts and lines, the requester and their note,
-    and Approve (optional comment) or Reject (required comment). Read-only once decided.
-- **AP detail screen:**
-  - "Send for approval": choose the budget holder (and department), with an optional note.
-  - The Approval section shows the request and its outcome.
-  - "Post to Xero" for an approved invoice that hasn't been posted.
-- **Queue:** labels "Awaiting Marketing" and "Approved by Marketing".
-- **Admin page "Budget holders":**
-  - invite by name, email and department (Supabase's invitation; locally it arrives in Mailpit);
-  - remove a budget holder;
-  - manage departments.
-- **Routing:** a budget holder is always sent to `/portal`. Every AP page and API route refuses them.
+- **Portal** (`/portal`), with its own layout, no AP navigation, and the same design tokens:
+  - a list of requests waiting for you, then decided ones;
+  - a detail page with the document and the fields above, plus Approve (optional comment) and Reject
+    (required comment), read-only once decided.
+- **Two-step verification.** Budget holders enrol at first sign-in, and every session needs it.
+- **AP invoice screen:**
+  - "Send for approval": budget holder and department, optional note;
+  - the Approval section shows the request, its state, comments and "Approved by Marketing";
+  - "Cancel request".
+- **Queue:** labels "Awaiting Marketing", "Approved by Marketing" and "Rejected by Marketing".
+- **Admin "Budget holders" page:** invite, remove, departments.
+- **Routing.** A budget holder always goes to `/portal`, and every AP page and API route refuses them
+  (allow-lists, already in place).
 
 ## What existing code and tests change
 
 **Database**
-1. `can_view_invoice`: the budget-holder branch above.
-2. Read policies on `is_member` move to `is_staff`:
-   - `suppliers`, `supplier_bank_accounts`, `nominal_accounts`, `tax_rates`, `tracking_options`;
-   - `coding_rules`, `supplier_coding_history`;
-   - `connections`, `tenant_settings`, `module_entitlements`;
-   - `inbound_messages`, `ai_calls`.
-
-   `tenants` and `memberships` (own row) stay as they are.
-3. Policies on `can_view_invoice` that budget holders must not use move to staff-only:
-   - `invoice_bank_details`, `bank_verifications`, `xero_postings`.
-
-   Split rules for two tables: `invoice_events` (staff see all; budget holders see only request events) and
-   `invoice_approvals` (staff see all; budget holders see only their own).
-4. **`tenant_member_names`** returns every member to any member today. For a budget holder, it returns only
-   themselves and the people who sent them requests. **`tenant_approvers`** returns nothing to a budget
-   holder. A new `tenant_budget_holders` serves AP's picker (staff only).
-5. Decision rules:
-   - `approval_blocker`: the pending-request message;
-   - `invoices_protect_decided` and `invoice_lines_record_coder`: frozen while a request is pending;
+1. `can_view_invoice` gains the budget-holder branch. Every table policy on invoice tables and on
+   `is_member` moves to `is_staff`:
+   - the invoice tables: `invoices`, `invoice_lines`, `invoice_events`, `invoice_bank_details`,
+     `invoice_approvals`, `bank_verifications`, `xero_postings`;
+   - the others: `suppliers`, `supplier_bank_accounts`, `nominal_accounts`, `tax_rates`,
+     `tracking_options`, `coding_rules`, `supplier_coding_history`, `connections`, `tenant_settings`,
+     `module_entitlements`, `inbound_messages`, `ai_calls`.
+2. **`tenant_member_names`** returns every member to any member today. For a budget holder, it returns only
+   themselves and the people who sent them requests. **`tenant_approvers`** returns nothing to them. A new
+   **`tenant_budget_holders`** serves AP's picker (staff only).
+3. Decision rules:
+   - `approval_blocker`: pending request;
+   - `invoices_protect_decided` and `invoice_lines_record_coder`: frozen while pending;
    - `reject_invoice` and `send_back_to_review`: cancel a pending request;
    - `log_event`: the deny list.
-6. Unchanged, but pinned by tests: every `has_role(...)` list omits `budget_holder`, so the AP decision
-   functions, `log_event` and `posting_xero_message` refuse budget holders.
+4. Unchanged, pinned by tests: every `has_role` list omits `budget_holder`.
 
-**App: role checks that would let a new role through**
-Several routes check roles with a deny-list (`role === "viewer"`). A budget holder would pass:
-- `app/api/invoices/upload/start` (it issues a signed upload URL with the service role) and `.../complete`;
-- `app/api/xero/sync` (it queues a sync with the service role);
-- `modules/ap/actions.ts` (coding) and `modules/ap/inboundActions.ts`;
-- the UI checks `canUpload`, `CodingForm` `editable` and `InboundAlerts` `canAcknowledge`.
-
-These all become allow-lists, through one helper (`isStaff(role)`, `canWrite(role)`). The database refuses
-most of these anyway, but the upload start and sync routes act with the service role, so the app check is
-the only guard there.
-
-**App: other changes**
-- The `Role` type.
-- `MFA_REQUIRED_ROLES` gains `budget_holder`.
-- `getShellContext` and the proxy send budget holders to `/portal`. The shell layout and every AP page
-  refuse them.
+**App**
+- The portal context (`getPortalContext`): role budget holder, two-step required.
+- The shell sends budget holders to `/portal` instead of `/no-access`.
+- The proxy keeps budget holders inside `/portal` (and `/mfa`, `/login`).
 
 **Tests**
 
 | Test | Change |
 | --- | --- |
-| `010_rls_enabled`, `020_tenant_isolation` | The new tables |
-| `030_roles` | The new role can't write anything AP can |
-| `070_mfa` | Budget holders need two-step verification |
-| `100`, `110`, `120` | Budget-holder negatives for every staff-only table |
-| `130_status_bypass` | The reviewed function list |
-| `140_approval` | Blocker order, and reject or send back cancelling a request |
-| `150_posting` | `request_posting` |
-| `160`, `170` (bank) | Staff-only checks |
-| Unit | The MFA roles in config; role helpers |
-| e2e | `globalSetup` resets the new seed budget holder's two-step setup |
+| `010`, `020` | The new tables |
+| `030_roles` | The budget holder writes nothing |
+| `070_mfa` | Two-step verification for budget holders |
+| `100`, `110`, `120` | Budget-holder negatives on every staff table |
+| `130` | The reviewed function list |
+| `140` | Pending request in the blocker, reject and send back cancel it |
+| `160`, `170` | Bank tables are staff-only |
+| e2e `globalSetup` | Resets the seed budget holder's two-step setup |
+| Unit | `roles.test.ts` gains the portal side |
 
-A new database test, **`180_department_approval`**, covers every rule above, including a budget holder
-trying every other table and function, other tenants, and the URL of an invoice not assigned to them.
-- **Integration:** the request, then the email job, then the outbox row (link, number and supplier only).
+A new database test, **`180_department_approval`**, covers every rule, including a budget holder trying every
+table and function, other tenants' invoices, and a request not assigned to them.
+- **Integration:** request, then email job, then outbox row (link, number and supplier only); invitation,
+  then outbox, then the link blanked once sent.
 - **e2e:**
   - AP sends for approval;
-  - the budget holder enrols in two-step verification, sees only their invoice, can't open the AP queue or
-    another invoice, approves with a comment;
-  - AP posts;
-  - a rejection without a comment is refused.
+  - the budget holder enrols, sees only their invoice, can't reach the AP queue, another invoice or
+    /dev/outbox, and approves with a comment;
+  - AP approves and posts;
+  - a rejection without a comment is refused;
+  - /dev/outbox is 404 in a production build.
 
-## Order of work, each with its tests
+## Stages (report after each)
 
-1. Migration 0029 (enum value), then 0030:
-   - tables;
-   - policies and functions;
-   - database test 180 and the changed tests.
-2. Role allow-lists and routing (before the role can be granted to anyone).
-3. The sending interface and outbox, with `/dev/outbox`.
-4. The portal, the AP screens and the budget-holder admin page.
-5. Integration and e2e tests. Then the full suite and a report.
-
-## Questions for you
-
-1. **Who a request goes to:** a named budget holder, with the department as a label (proposed), or a
-   department where any of its members can decide?
-2. **A rejection:** back to AP as needs review with the reason, so AP decides what next (proposed), or the
-   invoice rejected outright?
-3. **After a department approval:** AP clicks "Post to Xero" (proposed), or it posts automatically?
-4. **What a budget holder can read:** accept that they could read every column of their own invoices
-   through the API (check results, coding; never bank details), or a narrower portal-only read function?
-5. **Editing while a request is pending:** refused until the request is cancelled (proposed)?
-6. **Who can send for approval:** admins and approvers (proposed)?
-7. **Inviting budget holders:** admins invite by email through Supabase's invitation (proposed)? In
-   production that email needs custom SMTP, set in stage D.
-8. **Which emails:** to the budget holder when a request arrives, and to the requester on a decision
-   (proposed)? A cancellation notice too? Reminders are deferred.
-9. **The development outbox:** a database outbox with a `/dev/outbox` page (proposed: the same table is the
-   production send queue), or Supabase's local Mailpit?
-10. **The seed:** a budget holder `budget@hartley-webb.example.test` in department "Marketing" for
-    development and tests?
+1. **Database:** migration 0029 (enum value), then 0030 (tables, policies, functions, portal read
+   functions), with database test 180 and the changed tests.
+2. **Email:** the sending interface, outbox, `email.send` job and /dev/outbox (development only), with tests.
+3. **Portal and routing:** the portal context and routing, the portal screens and file route, and two-step
+   enrolment at first sign-in.
+4. **AP side:** "Send for approval", request state, cancel, queue labels, and the Budget holders admin page
+   with invitations.
+5. **Seed and tests:** the local budget holder, integration and e2e tests, then the full suite and a report.
