@@ -1,4 +1,5 @@
 import "server-only";
+import { isDeployment } from "@/lib/env/appEnv";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { CodingInterrupted, createAnthropicCodingProvider, createFixtureCodingProvider, suggestNominalWithAi } from "@/lib/ai/coding";
@@ -48,7 +49,7 @@ export function defaultCheckDeps(service: SupabaseClient): CheckJobDeps {
       usdGbpRate: cfg.usdGbpRate,
     };
   }
-  if (process.env.NODE_ENV === "production") throw new AiConfigError("AI_PROVIDER=fixture is not allowed in production. Set AI_PROVIDER=live.");
+  if (process.env.NODE_ENV === "production" || isDeployment()) throw new AiConfigError("AI_PROVIDER=fixture is not allowed on a deployment. Set AI_PROVIDER=live.");
   let index: ReturnType<typeof loadFixtureIndex> | null = null;
   return {
     codingProvider: createFixtureCodingProvider((docKey) => {

@@ -103,7 +103,8 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent | null {
 export function sentryOptions(dsn: string, env: Record<string, string | undefined> = process.env) {
   return {
     dsn,
-    environment: env.SENTRY_ENVIRONMENT || env.NODE_ENV || "production",
+    // CLEARPOST_ENV (staging or production) tells deployments apart; NODE_ENV is "production" on both.
+    environment: env.SENTRY_ENVIRONMENT || env.CLEARPOST_ENV || env.NODE_ENV || "production",
     // No tracing: no sample rate or sampler, so no transactions or spans are ever created.
     tracesSampleRate: undefined,
     tracesSampler: undefined,

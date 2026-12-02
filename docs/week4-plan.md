@@ -93,6 +93,23 @@ Department approval (phase 2) is now built first: docs/department-approval-plan.
 - **A runbook section for releases:** order of migration push and deploy, and how to roll back.
 - **Health endpoint** for uptime checks (no data in the response).
 
+**Stage B as built (2026-12-02; code only, nothing deployed).** The founder stays on the free plans until a pilot
+client's real data goes in, so staging is the first target; production is built for but refused until the paid
+plans are in place. Dashboard steps: docs/deployment-checklist.md. Releases and rollback: docs/runbook.md.
+- Environments: CLEARPOST_ENV (staging | production; unset on a developer machine), lib/env/appEnv.ts. NODE_ENV
+  is production on every deployment, so it no longer decides anything that differs between them: live posting
+  needs CLEARPOST_ENV=production (staging never posts to a real organisation); outside production only a Xero
+  demo company can be connected (checked with Xero at connection time); staging shows a "fake data only" bar.
+- Deployment guard: lib/env/deployConfig.ts, run as the first step of every Vercel build (vercel.ts
+  buildCommand -> scripts/deploy-guard.mts) and again when a server starts (instrumentation.ts). Names only,
+  never values. Production also needs CLEARPOST_PLAN=paid and the worker every ten minutes; staging can never
+  point at the production Supabase project (CLEARPOST_PRODUCTION_SUPABASE_REF); previews can never be production.
+- Cron: vercel.ts replaces vercel.json; the worker schedule comes from CLEARPOST_WORKER_SCHEDULE (unset: daily
+  at 06:00 UTC, the Hobby limit). Region lhr1.
+- Security headers: nonce-based Content Security Policy on every page (proxy.ts; pages now render per request),
+  HSTS on deployments, nosniff, SAMEORIGIN framing, strict referrer policy, permissions policy.
+- Health: /api/health, public, {"status":"ok"} or 503 naming only "settings" or "database".
+
 ### C. Live email intake (once you have a domain and mailbox)
 - **Postmark inbound,** with the addresses on your domain (for example `invoices+<token>@in.<domain>`).
   - MX records for the inbound subdomain (DNS set by you), basic auth on the webhook, and your mailbox's

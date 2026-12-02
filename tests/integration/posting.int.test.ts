@@ -215,8 +215,11 @@ describe("invoice.post job", () => {
     expect((await state(id)).post.failure_code).toBe("not_demo");
     // Live posting needs the tenant's operator-set switch AND a production server.
     expect(liveAllowedFor(true, { NODE_ENV: "development" })).toBe(false);
-    expect(liveAllowedFor(false, { NODE_ENV: "production" })).toBe(false);
-    expect(liveAllowedFor(true, { NODE_ENV: "production" })).toBe(true);
+    // Staging runs with NODE_ENV=production too: only CLEARPOST_ENV=production counts.
+    expect(liveAllowedFor(true, { NODE_ENV: "production" })).toBe(false);
+    expect(liveAllowedFor(true, { NODE_ENV: "production", CLEARPOST_ENV: "staging" })).toBe(false);
+    expect(liveAllowedFor(false, { NODE_ENV: "production", CLEARPOST_ENV: "production" })).toBe(false);
+    expect(liveAllowedFor(true, { NODE_ENV: "production", CLEARPOST_ENV: "production" })).toBe(true);
     // Even with the switch on, this (non-production) run still refused the non-demo organisation above.
     await service.from("tenants").update({ live_posting_enabled: true }).eq("id", TENANT);
     try {
@@ -232,7 +235,7 @@ describe("invoice.post job", () => {
       const id3 = await approvedInvoice();
       xero.org.IsDemoCompany = false;
       try {
-        await runPost(service, id3, TENANT, deps({ liveAllowed: (on) => liveAllowedFor(on, { NODE_ENV: "production" }) }));
+        await runPost(service, id3, TENANT, deps({ liveAllowed: (on) => liveAllowedFor(on, { NODE_ENV: "production", CLEARPOST_ENV: "production" }) }));
       } finally {
         xero.org.IsDemoCompany = true;
       }

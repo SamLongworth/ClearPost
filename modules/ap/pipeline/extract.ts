@@ -1,4 +1,5 @@
 import "server-only";
+import { isDeployment } from "@/lib/env/appEnv";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { createAnthropicProvider } from "@/lib/ai/anthropic";
@@ -61,7 +62,7 @@ export function defaultExtractDeps(service: SupabaseClient): ExtractJobDeps {
       usdGbpRate: cfg.usdGbpRate,
     };
   }
-  if (process.env.NODE_ENV === "production") throw new AiConfigError("AI_PROVIDER=fixture is not allowed in production. Set AI_PROVIDER=live.");
+  if (process.env.NODE_ENV === "production" || isDeployment()) throw new AiConfigError("AI_PROVIDER=fixture is not allowed on a deployment. Set AI_PROVIDER=live.");
   return { ...base, provider: createFixtureProvider(() => loadFixtureIndex()), guardFor: () => new NoSpendGuard(), usdGbpRate: usdGbpRate() };
 }
 

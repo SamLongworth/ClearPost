@@ -17,6 +17,8 @@ import {
   type TokenSet,
 } from "@/lib/xero/oauth";
 import { redirectTo } from "@/lib/xero/routeHelpers";
+import { XeroApi } from "@/lib/xero/api";
+import { mustRefuseNonDemo } from "@/lib/xero/demoOnly";
 import { supabaseSecretStore } from "@/lib/xero/stores";
 import { sealTokens } from "@/lib/xero/tokens";
 
@@ -65,6 +67,13 @@ export async function GET(req: NextRequest) {
       return done("/?xero=choose_one");
     }
     const org = orgs[0];
+
+    // Outside production (staging, development) only a Xero demo company may be connected: staging holds fake
+    // data only, never a real client's organisation. Checked with Xero itself before anything is stored.
+    if (await mustRefuseNonDemo(new XeroApi({ xeroTenantId: org.tenantId, getAccessToken: async () => tokens.accessToken }))) {
+      await revokeQuietly(config, tokens);
+      return done("/?xero=demo_only");
+    }
 
     const { data: existing } = await service
       .from("connections")

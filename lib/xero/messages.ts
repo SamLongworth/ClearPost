@@ -18,6 +18,10 @@ export const XERO_MESSAGES: Record<string, { tone: "ok" | "error"; text: string 
     tone: "error",
     text: "This account was previously connected to a different Xero organisation. Contact Clearpost support to switch organisations.",
   },
+  demo_only: {
+    tone: "error",
+    text: "This is not the production service, so only a Xero demo company can be connected. Nothing was connected.",
+  },
   org_in_use: { tone: "error", text: "That Xero organisation is already connected to another Clearpost account." },
   failed: { tone: "error", text: "Connecting to Xero failed. Try again, and contact Clearpost support if it keeps happening." },
 };

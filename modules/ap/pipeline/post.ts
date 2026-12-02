@@ -1,4 +1,5 @@
 import "server-only";
+import { isProduction } from "@/lib/env/appEnv";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { detectMime } from "@/lib/intake/sniff";
@@ -43,11 +44,12 @@ export type PostJobDeps = {
 
 /**
  * Live posting (to a non-demo organisation) needs the tenant's switch, which only an operator can turn on
- * (set_live_posting), AND a production server: a development machine never posts to a real organisation.
- * Replaces XERO_ALLOW_LIVE_POSTING (decision 11).
+ * (set_live_posting), AND the production service (CLEARPOST_ENV=production): staging and developer machines
+ * never post to a real organisation, whatever the switch says. NODE_ENV is not enough: staging also runs
+ * with NODE_ENV=production. Replaces XERO_ALLOW_LIVE_POSTING (decision 11).
  */
 export function liveAllowedFor(tenantSwitchOn: boolean, env: Record<string, string | undefined> = process.env): boolean {
-  return tenantSwitchOn === true && env.NODE_ENV === "production";
+  return tenantSwitchOn === true && isProduction(env);
 }
 
 /** XERO_POSTING_ENABLED must be exactly "true". */

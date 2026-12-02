@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { connection } from "next/server";
+import { appEnv } from "@/lib/env/appEnv";
 import { PRODUCT_NAME } from "@/lib/config";
 import "./globals.css";
 
@@ -17,10 +19,21 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Every page is rendered per request, so Next.js can put the request's Content Security Policy nonce on its
+  // scripts (proxy.ts). A page built ahead of time would have no nonce, and its scripts would be blocked.
+  await connection();
+  const staging = appEnv() === "staging";
   return (
     <html lang="en-GB" className={`${inter.variable} ${jetbrains.variable}`}>
-      <body>{children}</body>
+      <body>
+        {staging && (
+          <div role="note" aria-label="Environment" className="bg-[#7a4b00] px-4 py-1 text-center text-[12px] font-medium text-white">
+            Staging: fake data only. Never upload a real invoice or connect a real Xero organisation here.
+          </div>
+        )}
+        {children}
+      </body>
     </html>
   );
 }

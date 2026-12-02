@@ -1,0 +1,199 @@
+import { randomBytes } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { appEnv, isDeployment, isProduction } from "@/lib/env/appEnv";
+import { checkDeployConfig, DAILY_WORKER_SCHEDULE, isValidCron, PRODUCTION_WORKER_SCHEDULE, runsAtMostDaily, supabaseRef, workerSchedule } from "@/lib/env/deployConfig";
+import { contentSecurityPolicy, newNonce, staticSecurityHeaders } from "@/lib/security/headers";
+import { mustRefuseNonDemo } from "@/lib/xero/demoOnly";
+import { config as vercelConfig } from "@/vercel";
+
+// Throwaway values made up inside this test (random each run): never real settings.
+const b64 = (n: number) => randomBytes(n).toString("base64");
+const STAGING_REF = "abcdefghijklmnopqrst";
+const PROD_REF = "zyxwvutsrqponmlkjihg";
+function stagingEnv(over: Record<string, string | undefined> = {}): Record<string, string | undefined> {
+  return {
+    NODE_ENV: "production",
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    CLEARPOST_ENV: "staging",
+    CLEARPOST_PRODUCTION_SUPABASE_REF: PROD_REF,
+    NEXT_PUBLIC_SUPABASE_URL: `https://${STAGING_REF}.supabase.co`,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: `anon-${b64(24)}`,
+    SUPABASE_SERVICE_ROLE_KEY: `service-${b64(24)}`,
+    APP_BASE_URL: "https://staging.example.test",
+    ENCRYPTION_KEYS: `1:${b64(32)}`,
+    BANK_HASH_KEY: b64(32),
+    CRON_SECRET: randomBytes(24).toString("hex"),
+    XERO_CLIENT_ID: "client-id",
+    XERO_CLIENT_SECRET: b64(30),
+    XERO_REDIRECT_URI: "https://staging.example.test/api/xero/callback",
+    AI_PROVIDER: "live",
+    ANTHROPIC_API_KEY: `key-${b64(20)}`,
+    AI_SPEND_CAP_USD: "20",
+    AI_TENANT_SPEND_CAP_USD: "5",
+    USD_GBP_RATE: "0.79",
+    ...over,
+  };
+}
+const prodEnv = (over: Record<string, string | undefined> = {}) =>
+  stagingEnv({
+    CLEARPOST_ENV: "production",
+    NEXT_PUBLIC_SUPABASE_URL: `https://${PROD_REF}.supabase.co`,
+    APP_BASE_URL: "https://app.example.test",
+    XERO_REDIRECT_URI: "https://app.example.test/api/xero/callback",
+    AI_SPEND_CAP_USD: "200",
+    RETENTION_MODE: "dry-run",
+    SENTRY_DSN: "https://abc@o1.ingest.de.sentry.io/1",
+    CLEARPOST_PLAN: "paid",
+    CLEARPOST_WORKER_SCHEDULE: PRODUCTION_WORKER_SCHEDULE,
+    ...over,
+  });
+const errorsFor = (env: Record<string, string | undefined>, phase: "build" | "runtime" = "build") => checkDeployConfig(env, phase).errors;
+
+describe("which environment", () => {
+  it("is explicit on deployments; NODE_ENV=production alone is not production", () => {
+    expect(appEnv({ NODE_ENV: "production" })).toBe("development");
+    expect(appEnv({ NODE_ENV: "test" })).toBe("test");
+    expect(appEnv({ CLEARPOST_ENV: "staging", NODE_ENV: "production" })).toBe("staging");
+    expect(isProduction({ CLEARPOST_ENV: "production" })).toBe(true);
+    expect(isProduction({ CLEARPOST_ENV: "staging", NODE_ENV: "production" })).toBe(false);
+    expect(() => appEnv({ CLEARPOST_ENV: "prod" })).toThrow('must be "staging" or "production"');
+    expect(isDeployment({ VERCEL: "1" })).toBe(true);
+    expect(isDeployment({ NODE_ENV: "production" })).toBe(false);
+  });
+});
+
+describe("deployment guard", () => {
+  it("a complete staging setup on the free plan passes, with the daily worker", () => {
+    expect(errorsFor(stagingEnv())).toEqual([]);
+    expect(workerSchedule(stagingEnv())).toBe(DAILY_WORKER_SCHEDULE);
+  });
+
+  it("a complete production setup on the paid plans passes", () => {
+    expect(errorsFor(prodEnv())).toEqual([]);
+  });
+
+  it("a deploy with nothing set is refused, naming every variable and never a value", () => {
+    const errors = errorsFor({ VERCEL: "1", NODE_ENV: "production" });
+    const text = errors.join("\n");
+    for (const name of ["CLEARPOST_ENV", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET", "XERO_CLIENT_ID", "XERO_REDIRECT_URI", "ANTHROPIC_API_KEY", "AI_SPEND_CAP_USD", "APP_BASE_URL"]) {
+      expect(text, name).toContain(name);
+    }
+  });
+
+  it("never prints a value", () => {
+    const env = stagingEnv({ CRON_SECRET: "short-secret-value", BANK_HASH_KEY: "not-base64-secret!!", XERO_CLIENT_SECRET: "xero-secret-value-1" });
+    const text = errorsFor(env).join("\n");
+    for (const v of ["short-secret-value", "not-base64-secret!!", "xero-secret-value-1", env.SUPABASE_SERVICE_ROLE_KEY!, env.ANTHROPIC_API_KEY!]) expect(text).not.toContain(v);
+  });
+
+  it("refuses production without the paid-plan settings", () => {
+    expect(errorsFor(prodEnv({ CLEARPOST_PLAN: undefined })).join()).toContain("CLEARPOST_PLAN=paid");
+    expect(errorsFor(prodEnv({ CLEARPOST_PLAN: "free" })).join()).toContain("Production needs the paid plans");
+    expect(errorsFor(prodEnv({ CLEARPOST_WORKER_SCHEDULE: undefined })).join()).toContain("every ten minutes");
+    expect(errorsFor(prodEnv({ CLEARPOST_WORKER_SCHEDULE: "0 6 * * *" })).join()).toContain("every ten minutes");
+  });
+
+  it("on the free plan, refuses a worker schedule more often than daily (Vercel would fail the deploy anyway)", () => {
+    expect(errorsFor(stagingEnv({ CLEARPOST_WORKER_SCHEDULE: "*/10 * * * *" })).join()).toContain("needs Vercel Pro");
+    expect(errorsFor(stagingEnv({ CLEARPOST_WORKER_SCHEDULE: "0 */6 * * *" })).join()).toContain("needs Vercel Pro");
+    expect(errorsFor(stagingEnv({ CLEARPOST_WORKER_SCHEDULE: "30 5 * * *" }))).toEqual([]);
+    expect(errorsFor(stagingEnv({ CLEARPOST_WORKER_SCHEDULE: "*/10 * * * *", CLEARPOST_PLAN: "paid" }))).toEqual([]);
+    expect(errorsFor(stagingEnv({ CLEARPOST_WORKER_SCHEDULE: "@daily" })).join()).toContain("five-field cron");
+    // The schedule matters for the deploy, not for a running server.
+    expect(errorsFor(stagingEnv({ CLEARPOST_WORKER_SCHEDULE: "*/10 * * * *" }), "runtime")).toEqual([]);
+  });
+
+  it("keeps staging and production apart", () => {
+    expect(errorsFor(stagingEnv({ NEXT_PUBLIC_SUPABASE_URL: `https://${PROD_REF}.supabase.co` })).join()).toContain("points at the PRODUCTION Supabase project");
+    expect(errorsFor(prodEnv({ NEXT_PUBLIC_SUPABASE_URL: `https://${STAGING_REF}.supabase.co` })).join()).toContain("is not the production project");
+    expect(errorsFor(stagingEnv({ CLEARPOST_PRODUCTION_SUPABASE_REF: undefined })).join()).toContain("CLEARPOST_PRODUCTION_SUPABASE_REF");
+    // Until production exists, staging says so explicitly; production can never.
+    expect(errorsFor(stagingEnv({ CLEARPOST_PRODUCTION_SUPABASE_REF: "not-created" }))).toEqual([]);
+    expect(errorsFor(prodEnv({ CLEARPOST_PRODUCTION_SUPABASE_REF: "not-created" })).join()).toContain("CLEARPOST_PRODUCTION_SUPABASE_REF");
+    // A preview deployment can never be production.
+    expect(errorsFor(prodEnv({ VERCEL_ENV: "preview" })).join()).toContain("only allowed on the production deployment");
+    expect(errorsFor(stagingEnv({ VERCEL_ENV: "preview" }))).toEqual([]);
+    expect(errorsFor(stagingEnv({ NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54521" })).join()).toContain("NEXT_PUBLIC_SUPABASE_URL");
+    expect(errorsFor(stagingEnv({ AI_SPEND_CAP_USD: "500", AI_TENANT_SPEND_CAP_USD: "5" })).join()).toContain("50 or less");
+  });
+
+  it("checks each setting's shape", () => {
+    const one = (over: Record<string, string | undefined>, expected: string) => expect(errorsFor(stagingEnv(over)).join("\n")).toContain(expected);
+    one({ CLEARPOST_ENV: "prod" }, "CLEARPOST_ENV");
+    one({ NODE_ENV: "development" }, "NODE_ENV");
+    one({ SUPABASE_SERVICE_ROLE_KEY: "same-key-value", NEXT_PUBLIC_SUPABASE_ANON_KEY: "same-key-value" }, "not the anon key");
+    one({ APP_BASE_URL: "http://staging.example.test" }, "APP_BASE_URL");
+    one({ APP_BASE_URL: "https://staging.example.test/app" }, "APP_BASE_URL");
+    one({ ENCRYPTION_KEYS: `1:${b64(16)}` }, "ENCRYPTION_KEYS");
+    one({ BANK_HASH_KEY: b64(16) }, "BANK_HASH_KEY");
+    one({ CRON_SECRET: "x".repeat(20) }, "CRON_SECRET");
+    one({ XERO_REDIRECT_URI: "https://other.example.test/api/xero/callback" }, "XERO_REDIRECT_URI");
+    one({ XERO_REDIRECT_URI: "http://localhost:3000/api/xero/callback" }, "XERO_REDIRECT_URI");
+    one({ XERO_ALLOW_LIVE_POSTING: "true" }, "no longer used");
+    one({ XERO_POSTING_ENABLED: "yes" }, "XERO_POSTING_ENABLED");
+    one({ AI_PROVIDER: "fixture" }, "AI_PROVIDER must be live");
+    one({ AI_TENANT_SPEND_CAP_USD: "30" }, "must not be more than AI_SPEND_CAP_USD");
+    one({ USD_GBP_RATE: "" }, "USD_GBP_RATE");
+    one({ EMAIL_TRANSPORT: "postmark" }, "EMAIL_TRANSPORT");
+    one({ POSTMARK_INBOUND_USER: "postmark" }, "set together");
+    one({ RETENTION_MODE: "yes" }, "RETENTION_MODE");
+    one({ SENTRY_DSN: "https://abc@o1.ingest.us.sentry.io/1" }, "SENTRY_DSN");
+    one({ AI_FIXTURE_INDEX: "x.json" }, "AI_FIXTURE_INDEX");
+    const shared = stagingEnv();
+    one({ XERO_CLIENT_SECRET: shared.CRON_SECRET, CRON_SECRET: shared.CRON_SECRET }, "Each secret must be different");
+    expect(errorsFor(prodEnv({ RETENTION_MODE: undefined })).join()).toContain("RETENTION_MODE must be set explicitly");
+    expect(errorsFor(prodEnv({ SENTRY_DSN: undefined })).join()).toContain("SENTRY_DSN must be set in production");
+  });
+
+  it("cron helpers", () => {
+    expect(isValidCron("*/10 * * * *")).toBe(true);
+    expect(isValidCron("0 6 * * *")).toBe(true);
+    expect(isValidCron("0 6 * *")).toBe(false);
+    expect(runsAtMostDaily("0 6 * * *")).toBe(true);
+    expect(runsAtMostDaily("0 6,18 * * *")).toBe(false);
+    expect(supabaseRef(`https://${STAGING_REF}.supabase.co`)).toBe(STAGING_REF);
+    expect(supabaseRef("https://example.com")).toBeNull();
+  });
+});
+
+describe("vercel.ts", () => {
+  it("London region, the guard before every build, and the daily worker by default", () => {
+    expect(vercelConfig.regions).toEqual(["lhr1"]);
+    expect(vercelConfig.buildCommand).toBe("node scripts/deploy-guard.mts && next build");
+    expect(vercelConfig.crons).toEqual([{ path: "/api/worker", schedule: DAILY_WORKER_SCHEDULE }]);
+  });
+});
+
+describe("security headers", () => {
+  it("a nonce-based policy with no inline or eval scripts on deployments", () => {
+    const csp = contentSecurityPolicy({ nonce: "abc123", supabaseUrl: `https://${STAGING_REF}.supabase.co`, dev: false });
+    expect(csp).toContain("script-src 'self' 'nonce-abc123' 'strict-dynamic';");
+    expect(csp).not.toContain("unsafe-eval");
+    expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
+    expect(csp).toContain(`connect-src 'self' https://${STAGING_REF}.supabase.co wss://${STAGING_REF}.supabase.co`);
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("form-action 'self' https://login.xero.com");
+    expect(csp).toContain("upgrade-insecure-requests");
+    expect(contentSecurityPolicy({ nonce: "n", supabaseUrl: "http://127.0.0.1:54521", dev: true })).toContain("'unsafe-eval'");
+    expect(newNonce()).not.toBe(newNonce());
+  });
+
+  it("static headers; HSTS only on deployments", () => {
+    const keys = (hsts: boolean) => staticSecurityHeaders({ hsts }).map((h) => h.key);
+    expect(keys(true)).toEqual(expect.arrayContaining(["X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy", "Strict-Transport-Security"]));
+    expect(keys(false)).not.toContain("Strict-Transport-Security");
+  });
+});
+
+describe("Xero: demo companies only outside production", () => {
+  const api = (isDemo: unknown) => ({ get: async <T,>() => ({ Organisations: [{ IsDemoCompany: isDemo }] }) as T });
+  it("refuses a real organisation on staging and in development, allows it in production", async () => {
+    expect(await mustRefuseNonDemo(api(false), { CLEARPOST_ENV: "staging" })).toBe(true);
+    expect(await mustRefuseNonDemo(api(undefined), { CLEARPOST_ENV: "staging" })).toBe(true);
+    expect(await mustRefuseNonDemo(api(false), { NODE_ENV: "development" })).toBe(true);
+    expect(await mustRefuseNonDemo(api(true), { CLEARPOST_ENV: "staging" })).toBe(false);
+    expect(await mustRefuseNonDemo(api(false), { CLEARPOST_ENV: "production" })).toBe(false);
+  });
+});
