@@ -387,7 +387,7 @@
 }
 @media (min-width: 1024px) {
   .mk-hero-grid {
-    grid-template-columns: minmax(0, 1fr) 600px;
+    grid-template-columns: minmax(0, 1fr) 580px;
     gap: 56px;
     align-items: center;
   }
@@ -395,7 +395,7 @@
 .mk-seq {
   position: relative;
   width: 100%;
-  max-width: 600px;
+  max-width: 580px;
   padding: 20px;
   border: 1px solid var(--mk-band-line);
   border-radius: 4px;
@@ -441,7 +441,7 @@
 }
 @media (min-width: 640px) {
   .sq-stage {
-    grid-template-columns: 266px minmax(0, 1fr);
+    grid-template-columns: 230px minmax(0, 1fr);
     align-items: start;
   }
   .sq-left {
@@ -567,9 +567,8 @@
 .mk .sq-approve {
   width: 100%;
   height: 40px;
-  padding: 0 8px;
   font-size: 14px;
-  white-space: nowrap;
+  white-space: normal;
   line-height: 18px;
 }
 .mk-seq-foot {
@@ -642,33 +641,33 @@
     animation: none !important;
   }
 }
-@keyframes sq-fade { 0% { opacity: 0; } 1.5%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
-@keyframes sq-invoice { 0% { opacity: 0; transform: translateX(56px); } 7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-cap1 { 0% { opacity: 0; } 2%, 23% { opacity: 1; } 25%, 100% { opacity: 0; } }
-@keyframes sq-cap2 { 0%, 25% { opacity: 0; } 27%, 48% { opacity: 1; } 50%, 100% { opacity: 0; } }
-@keyframes sq-cap3 { 0%, 50% { opacity: 0; } 52%, 73% { opacity: 1; } 75%, 100% { opacity: 0; } }
-@keyframes sq-cap4 { 0%, 75% { opacity: 0; } 77%, 100% { opacity: 1; } }
-@keyframes sq-panelA { 0%, 27% { opacity: 0; } 29%, 48% { opacity: 1; } 50%, 100% { opacity: 0; } }
-@keyframes sq-a1 { 0%, 29% { opacity: 0; transform: translateY(8px); } 31%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-a2 { 0%, 33% { opacity: 0; transform: translateY(8px); } 35%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-a3 { 0%, 37% { opacity: 0; transform: translateY(8px); } 39%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-a4 { 0%, 41% { opacity: 0; transform: translateY(8px); } 43%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-a5 { 0%, 45% { opacity: 0; transform: translateY(8px); } 47%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-panelB { 0%, 50% { opacity: 0; transform: none; } 52%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n1 { 0%, 54% { opacity: 1; } 55.5%, 100% { opacity: 0; } }
-@keyframes sq-r1 { 0%, 54% { opacity: 0; transform: none; } 55.5%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n2 { 0%, 58.5% { opacity: 1; } 60%, 100% { opacity: 0; } }
-@keyframes sq-r2 { 0%, 58.5% { opacity: 0; transform: none; } 60%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n3 { 0%, 63% { opacity: 1; } 64.5%, 100% { opacity: 0; } }
-@keyframes sq-r3 { 0%, 63% { opacity: 0; transform: none; } 64.5%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n4 { 0%, 67.5% { opacity: 1; } 69%, 100% { opacity: 0; } }
-@keyframes sq-r4 { 0%, 67.5% { opacity: 0; transform: none; } 69%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n5 { 0%, 72% { opacity: 1; } 73.5%, 100% { opacity: 0; } }
-@keyframes sq-r5 { 0%, 72% { opacity: 0; transform: none; } 73.5%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-reason { 0%, 69% { opacity: 0; transform: none; } 71%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-btn { 0%, 76% { opacity: 0; transform: translateY(8px); } 78%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-held { 0%, 79% { opacity: 0; transform: none; } 81%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-approver { 0%, 83% { opacity: 0; transform: none; } 85%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-fade { 0% { opacity: 0; } 0.5%, 94% { opacity: 1; } 95.3%, 100% { opacity: 0; } }
+@keyframes sq-invoice { 0% { opacity: 0; transform: translateX(56px); } 2.5%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-cap1 { 0% { opacity: 0; } 0.7%, 24.3% { opacity: 1; } 25%, 100% { opacity: 0; } }
+@keyframes sq-cap2 { 0%, 25% { opacity: 0; } 25.7%, 49.3% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes sq-cap3 { 0%, 50% { opacity: 0; } 50.7%, 74.3% { opacity: 1; } 75%, 100% { opacity: 0; } }
+@keyframes sq-cap4 { 0%, 75% { opacity: 0; } 75.7%, 100% { opacity: 1; } }
+@keyframes sq-panelA { 0%, 27% { opacity: 0; } 27.7%, 49.3% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes sq-a1 { 0%, 29% { opacity: 0; transform: translateY(8px); } 29.7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-a2 { 0%, 33% { opacity: 0; transform: translateY(8px); } 33.7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-a3 { 0%, 37% { opacity: 0; transform: translateY(8px); } 37.7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-a4 { 0%, 41% { opacity: 0; transform: translateY(8px); } 41.7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-a5 { 0%, 45% { opacity: 0; transform: translateY(8px); } 45.7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-panelB { 0%, 50% { opacity: 0; transform: none; } 50.7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n1 { 0%, 54% { opacity: 1; } 54.5%, 100% { opacity: 0; } }
+@keyframes sq-r1 { 0%, 54% { opacity: 0; transform: none; } 54.5%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n2 { 0%, 58.5% { opacity: 1; } 59%, 100% { opacity: 0; } }
+@keyframes sq-r2 { 0%, 58.5% { opacity: 0; transform: none; } 59%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n3 { 0%, 63% { opacity: 1; } 63.5%, 100% { opacity: 0; } }
+@keyframes sq-r3 { 0%, 63% { opacity: 0; transform: none; } 63.5%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n4 { 0%, 67.5% { opacity: 1; } 68%, 100% { opacity: 0; } }
+@keyframes sq-r4 { 0%, 67.5% { opacity: 0; transform: none; } 68%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-n5 { 0%, 72% { opacity: 1; } 72.5%, 100% { opacity: 0; } }
+@keyframes sq-r5 { 0%, 72% { opacity: 0; transform: none; } 72.5%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-reason { 0%, 69% { opacity: 0; transform: none; } 69.7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-btn { 0%, 76% { opacity: 0; transform: translateY(8px); } 76.7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-held { 0%, 79% { opacity: 0; transform: none; } 79.7%, 100% { opacity: 1; transform: none; } }
+@keyframes sq-approver { 0%, 83% { opacity: 0; transform: none; } 83.7%, 100% { opacity: 1; transform: none; } }
 
 /* How it works: off-white, like the page, so the blue hero is the only band */
 .mk-band {
