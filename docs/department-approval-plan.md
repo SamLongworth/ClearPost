@@ -202,6 +202,11 @@ table and function, other tenants' invoices, and a request not assigned to them.
 1. **Database:** migration 0029 (enum value), then 0030 (tables, policies, functions, portal read
    functions), with database test 180 and the changed tests.
 2. **Email:** the sending interface, outbox, `email.send` job and /dev/outbox (development only), with tests.
+   *Built 2026-12-02.* `lib/email` (templates, links, send), the `email.send` job and /dev/outbox.
+   - Links open a page only: an id, no query, no action. Budget holders' emails link to
+     `/portal/<request id>`. The "decision made" email goes to the AP requester, who cannot open the
+     portal, so it links to `/review-queue/<invoice id>`.
+   - /dev/outbox returned 404 from a real production build (`next start`), as well as in the unit tests.
 3. **Portal and routing:** the portal context and routing, the portal screens and file route, and two-step
    enrolment at first sign-in.
 4. **AP side:** "Send for approval", request state, cancel, queue labels, and the Budget holders admin page

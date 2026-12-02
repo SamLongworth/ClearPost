@@ -6,6 +6,8 @@ import { bankHashKeyFromEnv } from "@/lib/crypto/bank";
 import type { BankCrypto } from "./bankSync";
 import { AiConfigError, AiRequestError, AiTransientError, SpendCapError } from "@/lib/ai/errors";
 import { PersistenceError } from "@/lib/jobs/errors";
+import { EmailConfigError } from "@/lib/email/links";
+import { EmailContentError } from "@/lib/email/templates";
 import { XeroApi } from "./api";
 import { xeroConfigFromEnv } from "./config";
 import { RateLimitError, ReauthRequiredError, TransientXeroError, XeroRequestError, XeroValidationError, XeroWaitError } from "./errors";
@@ -28,7 +30,9 @@ export function safeErrorMessage(err: unknown): string {
     err instanceof AiRequestError ||
     err instanceof SpendCapError ||
     err instanceof AiConfigError ||
-    err instanceof PersistenceError
+    err instanceof PersistenceError ||
+    err instanceof EmailConfigError ||
+    err instanceof EmailContentError
   ) {
     return err.message;
   }

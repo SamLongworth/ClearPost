@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { devToolsEnabled, isDevToolPath } from "@/lib/devTools";
 
 // Refreshes the Supabase session cookie and sends signed-out visitors to /login.
 // Authorisation is not decided here: RLS and the server-side checks do that.
@@ -7,6 +8,10 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC_PATHS = ["/login", "/api/worker", "/api/intake/postmark"];
 
 export async function proxy(request: NextRequest) {
+  // Development-only tools (/dev/outbox) do not exist outside development: 404 before anything else runs.
+  if (isDevToolPath(request.nextUrl.pathname) && !devToolsEnabled()) {
+    return new NextResponse(null, { status: 404 });
+  }
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

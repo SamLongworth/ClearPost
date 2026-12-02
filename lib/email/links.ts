@@ -1,0 +1,47 @@
+// Links in emails. A link only ever OPENS a page in Clearpost: it carries no token, no query string and no
+// action, and the page needs a signed-in session with two-step verification. Decisions are made only by the
+// buttons on the page (POST server actions calling the database functions), never by following a link.
+//   - Budget holders' emails link to the portal: <base>/portal/<request id>.
+//   - The requester (AP staff, who cannot open the portal) gets their own invoice screen:
+//     <base>/review-queue/<invoice id>.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export class EmailConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EmailConfigError";
+  }
+}
+
+/** The app's base address from APP_BASE_URL (http or https, no query or fragment). Names the variable only. */
+export function appBase(env: Record<string, string | undefined> = process.env): string {
+  const raw = env.APP_BASE_URL?.trim();
+  let u: URL | null = null;
+  try {
+    u = raw ? new URL(raw) : null;
+  } catch {
+    u = null;
+  }
+  if (!u || !/^https?:$/.test(u.protocol) || u.search || u.hash || u.username || u.password) {
+    throw new EmailConfigError("APP_BASE_URL is missing or is not a plain http(s) address, so email links cannot be built.");
+  }
+  return `${u.origin}${u.pathname.replace(/\/+$/, "")}`;
+}
+
+function link(base: string, path: "portal" | "review-queue", id: string): string {
+  if (!UUID.test(id)) throw new EmailConfigError("An email link needs a valid id.");
+  return `${base}/${path}/${id.toLowerCase()}`;
+}
+
+/** A budget holder's link: their request in the portal. */
+export const portalLink = (base: string, requestId: string) => link(base, "portal", requestId);
+
+/** The requester's link: the invoice in the AP app. */
+export const invoiceLink = (base: string, invoiceId: string) => link(base, "review-queue", invoiceId);
+
+/** True only for a link this module builds: an id-only page path, nothing else. */
+export function isOpenOnlyLink(value: string, base: string): boolean {
+  const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^${escaped}/(portal|review-queue)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`).test(value);
+}
