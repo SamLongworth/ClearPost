@@ -53,6 +53,8 @@ or an IBAN with a valid checksum:
 - `source = xero`, and when the details replaced different ones in a later sync, the date of the change and
   who acknowledged it.
 
+A field that is empty, or missing from Xero's response, counts as no details.
+
 What is not stored: Xero's raw text, ever. When the field cannot be read strictly, only the fact that Xero
 holds unreadable details is kept (`suppliers.xero_bank_unreadable`). The bank account name and payment
 reference that Xero also returns (`BatchPayments`) are not read.

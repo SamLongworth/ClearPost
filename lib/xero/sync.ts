@@ -18,8 +18,13 @@ export const CURSOR_OVERLAP_MS = 5 * 60 * 1000;
 export const FULL_CONTACT_RESYNC_DAYS = 7;
 export const CONTACTS_PAGE_SIZE = 100;
 
-/** bankBaseline: a full contacts pass has run with bank details applied (so every supplier has a baseline). */
-export type SyncCursors = { accounts?: string; contacts?: string; contactsFull?: string; bankBaseline?: boolean };
+/**
+ * bankBaseline: the version of the bank-details reading that a full contacts pass has run with, so every
+ * supplier has a baseline. Raising BANK_BASELINE_VERSION forces one more full pass.
+ */
+export type SyncCursors = { accounts?: string; contacts?: string; contactsFull?: string; bankBaseline?: boolean | number };
+/** 2: a missing BankAccountDetails field counts as "no details" (2026-12-02). */
+export const BANK_BASELINE_VERSION = 2;
 
 export type SupplierRow = {
   xero_contact_id: string;
@@ -182,7 +187,7 @@ export async function syncReferenceData(
     const lastFull = cursors.contactsFull ? new Date(cursors.contactsFull).getTime() : 0;
     // A connection synced before bank details were read needs one full pass, or unchanged contacts would never
     // be read and their bank details never baselined.
-    const needsBankBaseline = !!store.applyBankDetails && cursors.bankBaseline !== true;
+    const needsBankBaseline = !!store.applyBankDetails && cursors.bankBaseline !== BANK_BASELINE_VERSION;
     const full = !cursors.contacts || started.getTime() - lastFull > FULL_CONTACT_RESYNC_DAYS * 86_400_000 || needsBankBaseline;
     const since = full ? null : new Date(cursors.contacts!);
     result.fullContacts = full;
@@ -203,7 +208,7 @@ export async function syncReferenceData(
     }
     cursors.contacts = cursorFrom(started);
     if (full) cursors.contactsFull = started.toISOString();
-    if (full && store.applyBankDetails) cursors.bankBaseline = true;
+    if (full && store.applyBankDetails) cursors.bankBaseline = BANK_BASELINE_VERSION;
     await store.saveCursors(cursors);
   }
 

@@ -8,6 +8,7 @@ import {
   syncReferenceData,
   type ReferenceStore,
   type SyncCursors,
+  BANK_BASELINE_VERSION,
 } from "@/lib/xero/sync";
 
 // Mocked Xero responses, shaped like the examples in Xero's Accounting API docs.
@@ -105,7 +106,9 @@ describe("syncReferenceData", () => {
     const r1 = await syncReferenceData(api(first.fetchMock), store, earlier, () => t0);
     expect(r1.fullContacts).toBe(true);
     expect(first.seen.find((x) => x.url.pathname.endsWith("/Contacts"))!.headers["If-Modified-Since"]).toBeUndefined();
-    const saved = { ...earlier, contactsFull: t0.toISOString(), bankBaseline: true };
+    // An earlier baseline version (true, before missing fields counted as "no details") also gets a full pass.
+    expect((await syncReferenceData(api(xeroMock(routes).fetchMock), store, { ...earlier, bankBaseline: true }, () => t0)).fullContacts).toBe(true);
+    const saved = { ...earlier, contactsFull: t0.toISOString(), bankBaseline: BANK_BASELINE_VERSION };
     const second = xeroMock(routes);
     const r2 = await syncReferenceData(api(second.fetchMock), store, saved, () => new Date(t0.getTime() + 3_600_000));
     expect(r2.fullContacts).toBe(false);
@@ -126,7 +129,7 @@ describe("syncReferenceData", () => {
     const banks: { xeroContactId: string; bank: { kind: string } }[] = [];
     store.applyBankDetails = async (items) => void banks.push(...items);
     await syncReferenceData(api(fetchMock), store, {}, () => t0);
-    expect(banks.map((b) => `${b.xeroContactId}:${b.bank.kind}`)).toEqual(["c-1:bank", "c-2:unreadable", "c-3:none", "c-4:absent"]);
+    expect(banks.map((b) => `${b.xeroContactId}:${b.bank.kind}`)).toEqual(["c-1:bank", "c-2:unreadable", "c-3:none", "c-4:none"]);
     const first = banks[0].bank as { kind: "bank"; normalised: { key: string } };
     expect(first.normalised.key).toBe("uk:990123:12345678");
   });

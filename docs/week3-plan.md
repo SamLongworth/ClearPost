@@ -163,15 +163,17 @@ Approved by the founder on 2026-12-02 with the strict parser and two additions.
    acknowledgement), the checks run again on that supplier's open invoices that carry bank details. The
    invoice whose verification is still being applied is skipped.
 
-*Built 2026-12-02 (migration 0028).* One addition: a connection synced before this change gets one full
+*Built 2026-12-02 (migration 0028).* A field missing from Xero's response counts as no details: Xero leaves
+out fields that were never set (9 of 56 Demo Company contacts, including Brightwell and Calder). One addition: a connection synced before this change gets one full
 contacts pass (`bankBaseline` cursor). Without it, unchanged contacts would never be read, so their bank
 details would never be baselined.
 
 **Live check** (Demo Company, nothing is posted; `npm run xero:live:bank` reads from Xero and reports masked
 values only):
 
-1. Run `npm run xero:live:bank`. Expect Brightwell: `xeroDetailsUnreadable: true` (its 9-digit number), no
-   stored accounts, and invoices CP-BANKCHECK-A and -B both "Xero bank details unreadable".
+1. Run `npm run xero:live:bank`. Expect Brightwell `baselined: true`, `xeroDetailsUnreadable: false` (Xero
+   holds no bank details for it), no stored accounts, and invoices CP-BANKCHECK-A and -B both "New bank
+   details" (needs review).
 2. In Xero (Demo Company), open Contacts, Brightwell Packaging Ltd., edit, and set its bank account number to
    `99-01-23 12345678`. Save.
 3. Run `npm run xero:live:bank` again. Expect one stored account (Xero source, changed today, not

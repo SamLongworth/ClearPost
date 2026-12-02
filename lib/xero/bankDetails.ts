@@ -2,13 +2,12 @@
 //   - a UK sort code (NN-NN-NN, NN NN NN or NNNNNN), a space or hyphen, then a 6 to 8 digit account number,
 //     with nothing else in the field;
 //   - an IBAN with a valid mod-97 checksum (spaces allowed between groups).
-// An empty field is "no details". Anything else is "unreadable" and never matches anything (fail safe).
-// The field missing from Xero's response is "absent": the sync then changes nothing.
+// An empty or missing field is "no details" (Xero leaves out fields that were never set: seen in the Demo
+// Company on 2026-12-02). Anything else is "unreadable" and never matches anything (fail safe).
 // Pure; never logs. The raw text is used only to build the normalised details and is not kept.
 import { normaliseBank, type BankInput, type NormalisedBank } from "@/lib/crypto/bank";
 
 export type XeroBank =
-  | { kind: "absent" }
   | { kind: "none" }
   | { kind: "unreadable" }
   | { kind: "bank"; input: BankInput; normalised: NormalisedBank };
@@ -28,8 +27,7 @@ export function ibanChecksumValid(iban: string): boolean {
 }
 
 export function parseXeroBankDetails(value: unknown): XeroBank {
-  if (value === undefined) return { kind: "absent" };
-  if (value === null) return { kind: "none" };
+  if (value === undefined || value === null) return { kind: "none" };
   if (typeof value !== "string") return { kind: "unreadable" };
   const text = value.trim();
   if (text === "") return { kind: "none" };

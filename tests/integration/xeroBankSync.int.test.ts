@@ -207,15 +207,20 @@ describe("bank details from Xero", () => {
     expect((await events("xero.bank_details_changed")).find((d) => d.supplier_id === s.id)).toMatchObject({ change: "changed" });
   });
 
-  it("no details in Xero keeps today's behaviour; a field missing from Xero's response changes nothing", async () => {
+  it("no details in Xero keeps today's behaviour; a field missing from Xero's response counts as no details", async () => {
     const s = await supplier("Hazel Stationery Ltd");
     await sync(s.contact, "");
     expect(await accounts(s.id)).toEqual([]);
     expect(await bankResult(await invoice("Hazel Stationery Ltd", ACC_A))).toMatchObject({ result: "warn", label: "New bank details" });
 
+    // Missing (as Xero sends a contact whose details were never set): baselined as no details, so details
+    // added later are a change, with the warning.
     const t = await supplier("Ivy Signs Ltd");
-    expect((await sync(t.contact, undefined)).changed).toBe(0);
-    expect((await service.from("suppliers").select("xero_bank_seen_at").eq("id", t.id).single()).data).toEqual({ xero_bank_seen_at: null });
+    expect((await sync(t.contact, undefined, new Date("2026-12-01T09:00:00Z"))).changed).toBe(0);
+    expect((await service.from("suppliers").select("xero_bank_seen_at").eq("id", t.id).single()).data!.xero_bank_seen_at).not.toBeNull();
+    await sync(t.contact, ACC_A, new Date("2026-12-02T09:00:00Z"));
+    expect((await events("xero.bank_details_changed")).find((d) => d.supplier_id === t.id)).toMatchObject({ change: "added" });
+    expect(await bankResult(await invoice("Ivy Signs Ltd", ACC_A))).toMatchObject({ result: "warn", label: "Bank details changed in Xero" });
   });
 
   it("details removed in Xero: the Xero account no longer counts, and the removal is audited", async () => {

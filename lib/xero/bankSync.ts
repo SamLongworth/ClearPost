@@ -42,7 +42,7 @@ export async function applyXeroBankDetails(
   crypto: BankCrypto,
   now: Date = new Date(),
 ): Promise<{ changed: number }> {
-  const wanted = items.filter((i) => i.bank.kind !== "absent");
+  const wanted = items;
   let changed = 0;
   for (let i = 0; i < wanted.length; i += 200) {
     const part = wanted.slice(i, i + 200);

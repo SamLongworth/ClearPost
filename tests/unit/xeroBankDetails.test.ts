@@ -67,11 +67,11 @@ describe("parseXeroBankDetails: fail safe", () => {
     expect(parseXeroBankDetails(text)).toEqual({ kind: "unreadable" });
   });
 
-  it("empty means no details; missing means nothing changes", () => {
+  it("empty or missing means no details (Xero leaves out fields that were never set)", () => {
     expect(parseXeroBankDetails("")).toEqual({ kind: "none" });
     expect(parseXeroBankDetails("   ")).toEqual({ kind: "none" });
     expect(parseXeroBankDetails(null)).toEqual({ kind: "none" });
-    expect(parseXeroBankDetails(undefined)).toEqual({ kind: "absent" });
+    expect(parseXeroBankDetails(undefined)).toEqual({ kind: "none" });
     expect(parseXeroBankDetails(12345678)).toEqual({ kind: "unreadable" });
   });
 });

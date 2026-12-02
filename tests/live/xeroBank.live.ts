@@ -28,10 +28,12 @@ if (!url?.startsWith("http://127.0.0.1") || !serviceKey) throw new Error("The li
 const service = createClient(url, serviceKey, { auth: { persistSession: false } });
 
 const TENANT = "00000000-0000-4000-8000-000000000001";
-const INVOICES: { suffix: string; bank: BankInput }[] = [
-  { suffix: "A", bank: { sort_code: "99-01-23", account_number: "12345678", iban: null } },
-  { suffix: "B", bank: { sort_code: "99-01-23", account_number: "87654321", iban: null } },
+// Each has its own total, unlike any other test invoice, so the duplicate check stays out of the way.
+const INVOICES: { suffix: string; bank: BankInput; net: number }[] = [
+  { suffix: "A", bank: { sort_code: "99-01-23", account_number: "12345678", iban: null }, net: 101.17 },
+  { suffix: "B", bank: { sort_code: "99-01-23", account_number: "87654321", iban: null }, net: 102.23 },
 ];
+const money = (net: number) => ({ net, vat: Math.round(net * 20) / 100, gross: Math.round(net * 120) / 100 });
 
 it("live bank details check", async () => {
   const { data: conn } = await service.from("connections").select("id, status, external_org_name").eq("tenant_id", TENANT).eq("provider", "xero").single();
@@ -60,16 +62,18 @@ it("live bank details check", async () => {
       const { error } = await service.from("invoices").insert({
         id, tenant_id: TENANT, source: "upload", status: "needs_review", doc_type: "invoice", file_path: path,
         supplier_name_raw: sup.name, invoice_number: number, invoice_date: new Date().toISOString().slice(0, 10), currency: "GBP",
-        net: 10, vat: 2, gross: 12, file_sha256: id.replace(/-/g, "").padEnd(64, "0"),
+        ...money(spec.net), file_sha256: id.replace(/-/g, "").padEnd(64, "0"),
         extraction: { doc_type: "invoice", bank_printed: true, meta: { final_problems: [] } },
       });
       if (error) throw new Error(`Could not create ${number}.`);
-      await service.from("invoice_lines").insert({ tenant_id: TENANT, invoice_id: id, line_no: 1, description: "Synthetic live bank check", net: 10, vat_rate: 20, vat: 2 });
+      await service.from("invoice_lines").insert({ tenant_id: TENANT, invoice_id: id, line_no: 1, description: "Synthetic live bank check", net: spec.net, vat_rate: 20, vat: money(spec.net).vat });
       const n = normaliseBank(spec.bank)!;
       const sealed = seal(JSON.stringify(spec.bank), invoiceBankAad(TENANT, id), keyring);
       await service.from("invoice_bank_details").insert({ invoice_id: id, tenant_id: TENANT, bank_encrypted: sealed.ciphertext, key_version: sealed.keyVersion, bank_hash: hashBank(n.key, hashKey), hash_key_version: BANK_HASH_KEY_VERSION, display: n.display });
     } else if (["needs_review", "ready", "flagged"].includes(existing!.status)) {
-      await service.from("invoices").update({ status: "needs_review", checked_at: null }).eq("id", id);
+      // Checked again, with this script's current amounts (earlier versions used a total that clashed).
+      await service.from("invoices").update({ status: "needs_review", checked_at: null, ...money(spec.net) }).eq("id", id);
+      await service.from("invoice_lines").update({ net: spec.net, vat: money(spec.net).vat }).eq("invoice_id", id).eq("line_no", 1);
     }
     await runCheck(service, id, TENANT, { codingProvider: createFixtureCodingProvider(() => null), guardFor: () => new NoSpendGuard(), usdGbpRate: 0.8 });
     const { data: inv } = await service.from("invoices").select("status, checks").eq("id", id).single();
@@ -79,7 +83,7 @@ it("live bank details check", async () => {
 
   const report = {
     supplier: sup.name,
-    syncedBefore: sup.xero_bank_seen_at !== null,
+    baselined: sup.xero_bank_seen_at !== null,
     xeroDetailsUnreadable: sup.xero_bank_unreadable,
     storedAccounts: (accounts ?? []).map((a) => ({ display: a.display, source: a.source, status: a.status, changedInXero: a.xero_changed_at?.slice(0, 10) ?? null, acknowledged: a.change_acknowledged_at !== null })),
     recentChangeEvents: (changes ?? []).map((c) => `${c.created_at.slice(0, 16)} ${(c.detail as { summary: string }).summary}`),
