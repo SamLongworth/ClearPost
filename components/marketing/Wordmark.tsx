@@ -9,6 +9,7 @@ export function Wordmark({ variant = "ink", height = 28 }: { variant?: "ink" | "
       alt="Clearpost"
       width={width}
       height={height}
+      style={{ height, width: "auto" }} // exact whole-pixel height, so the vector edges land on the pixel grid
       unoptimized
       priority
     />
