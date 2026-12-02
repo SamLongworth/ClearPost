@@ -66,7 +66,7 @@ Single route, about three screens on desktop. Sections in order:
 
 1. Header (sticky)
 2. Hero
-3. How it works (full-width ink blue band)
+3. How it works (off-white)
 4. Checks (interactive grid, five tiles)
 5. What Clearpost does and doesn't do
 6. Trust strip
@@ -135,7 +135,7 @@ Colour use on the page: neutral almost everywhere; ink blue for the logo, button
 
 ## 4. Hero
 
-Layout (changed 2026-12-02): stacked on every width. On desktop the headline, subline and buttons sit on top (text no wider than about 800 px) and the screenshot sits below at the container's full width (1120 px), so the product text renders near its natural size. On mobile the text comes first, as before.
+Layout (redesigned 2026-12-02): a full-width ink blue (#23407A) band. The text sits on top (no wider than about 960 px) in white: H1 at 64 px on desktop (48 px from 640 px, 36 px on a phone), weight 500, subline in #C9D3E8, an inverse primary button (white, ink blue text) and a white text link. The visual sits below the text and runs off the bottom of the band into the next section (How it works adds the overlap to its top padding).
 
 Copy:
 - H1: **Supplier invoices, read and checked, ready to post in Xero.**
@@ -144,7 +144,11 @@ Copy:
 - Secondary link: See how it works (scrolls to `#how-it-works`).
 - Small line below (14px, tertiary): Works with Xero today. Sage is next.
 
-Visual: a real screenshot of the review queue screen with sample data, shown in a 1px #E2E5E9 frame with 4 px radius, white background, no shadow, no fake browser chrome. A small label "Sample data" (the same tag the product uses) sits at the top-right inside the frame. Show the page from its heading down (KPI strip plus about ten rows), captured at 1040 px wide and displayed at 1120 px, so the text is at about its natural size. The app's top bar and context bar are left out of the frame, and the detail columns (Received, Due, Net, VAT, Nominal, Conf., Approver) are hidden so Supplier, Invoice, Gross, Checks and Status fit; no text or number is edited, and the alt text says columns are hidden. On mobile, crop to the table's key columns (Supplier, Gross, Checks, Status) rather than shrinking the full screen.
+Visual: two real assets, flat, each in a 1px #CBD1D8 frame with 4 px radius, no shadow, overlapping slightly. Left: a synthetic invoice rendered with the eval generator (`npm run marketing:invoice`, fictional supplier Ashgrove Facilities Management, invoice AFM-0198, with the sort code on file and a different account number), cropped below the payment details. Right: a capture of the invoice detail screen for that same invoice, seeded as held because its bank details differ (`npm run marketing:screenshots`): only the right-hand column, showing the Bank details differ banner, the five checks with Bank details match supplier record failed, and Approve disabled. The Extracted fields, Coding and Department approval cards are left out of the capture; no text or number is edited, and the alt text says some cards are hidden. A small "Sample data" label sits at the top-right of the screen capture. On a phone the invoice sits above and the screen overlaps its foot; from 640 px they sit side by side with a slight overlap. Both images carry explicit width and height and the visual has a fixed aspect ratio, so nothing shifts as they load.
+
+The screenshot script captures against the clean seed only: it stops if the page shows end-to-end test data, as for the queue capture.
+
+How it works is on the off-white page background, so two blue bands never touch.
 
 Screenshots are generated, not hand-captured: write `scripts/marketing-screenshots.ts` (Playwright) that logs in as the seeded approver against local Supabase with the seed data, captures the screens at 2x device scale, and writes AVIF and WebP to `public/marketing/`. Add `npm run marketing:screenshots`. This keeps them reproducible when the product changes. Use `next/image` with explicit width and height (no layout shift), `priority` on the hero, and descriptive alt text ("Clearpost review queue showing supplier invoices with status and check results, sample data").
 
@@ -152,7 +156,7 @@ Don't use the Xero logo or colours anywhere. Write "Xero" as text only.
 
 ---
 
-## 5. How it works (ink blue band)
+## 5. How it works (off-white)
 
 Full-width band, background #23407A, text white, muted text #C9D3E8. Contents within the 1120 container.
 
@@ -415,7 +419,7 @@ WCAG 2.2 AA throughout.
 
 1. Inspect and report (14.1). Wait for Sam's go-ahead if the root route changes.
 2. Claims register (0.3) and the claims report.
-3. Layout, tokens, header, footer, static sections (hero with placeholder screenshot, how it works, does and doesn't, trust).
+3. Layout, tokens, header, footer, static sections (hero, how it works, does and doesn't, trust).
 4. Screenshot script, real hero image.
 5. Checks grid and dialog with all interactions and tests.
 6. Form, endpoint, lead storage migration, pgTAP tests.

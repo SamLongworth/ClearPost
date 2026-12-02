@@ -23,6 +23,8 @@ const OUT_DIR = DRAFT ? resolve("test-results", "marketing-draft") : resolve("pu
 const DESKTOP = { width: 1040, height: 743 }; // 7:5, the hero frame's ratio
 const MOBILE = { width: 514, height: 571 };
 const MOBILE_VIEWPORT = { width: 580, height: 900 };
+const DESKTOP_VIEWPORT = { width: 1360, height: 1000 };
+const BANK_HOLD_INVOICE = "10000000-0000-4000-8000-000000000004"; // AFM-0198 in supabase/seed.sql
 
 async function resetApproverFactors(): Promise<void> {
   const { url, serviceKey } = localSupabase();
@@ -115,5 +117,44 @@ test("capture the review queue for the landing page", async ({ browser }) => {
   await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, box.y - 44));
   const box2 = (await page.locator("table").first().boundingBox())!;
   await writeImages(await page.screenshot({ clip: { x: Math.max(0, box2.x), y: Math.max(0, box2.y - 36), width: MOBILE.width, height: MOBILE.height } }), "review-queue-mobile");
+
+  // Invoice detail of the flagged invoice whose bank details differ (the seeded AFM-0198). Only the right-hand column
+  // is captured, and its Extracted fields, Coding and Department approval cards are taken out of the capture so the
+  // frame shows what matters for the story: the bank-details alert, the five checks (Bank details: Failed) and
+  // Approve disabled. No text or number is edited. The sample invoice beside it (npm run marketing:invoice) is the
+  // same invoice.
+  await page.setViewportSize(DESKTOP_VIEWPORT);
+  await page.goto(`/review-queue/${BANK_HOLD_INVOICE}`);
+  await expect(page.getByText("Bank details differ").first()).toBeVisible();
+  if (!DRAFT) {
+    const text = await page.locator("body").innerText();
+    if (/E2E-|Hidden Supplier|Larkfield Test/.test(text)) throw new Error("The local database has leftover end-to-end test data. Run npm run db:reset (local only), then run this again.");
+    if (!text.includes("AFM-0198")) throw new Error("The seeded flagged invoice AFM-0198 is not on the detail page.");
+  }
+  await page.addStyleTag({ content: "*{caret-color:transparent!important} nextjs-portal{display:none!important}" });
+  const columnHandle = await page.evaluateHandle(() => {
+    const heading = (t: string) => [...document.querySelectorAll("main *")].find((e) => e.children.length === 0 && (e.textContent ?? "").trim() === t);
+    const checks = heading("Checks");
+    const fields = heading("Extracted fields");
+    if (!checks || !fields) throw new Error("Detail page headings not found.");
+    let column: Element | null = checks;
+    while (column && !column.contains(fields)) column = column.parentElement;
+    if (!column) throw new Error("Detail column not found.");
+    for (const name of ["Extracted fields", "Coding", "Department approval"]) {
+      const h = heading(name);
+      let card: Element | null = h ?? null;
+      while (card && card.parentElement !== column) card = card.parentElement;
+      (card as HTMLElement | null)?.remove();
+    }
+    return column;
+  });
+  const column = columnHandle.asElement();
+  if (!column) throw new Error("Detail column handle is empty.");
+  const cbox = await column.boundingBox();
+  if (!cbox) throw new Error("The detail column has no box.");
+  const pad = 16;
+  await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, cbox.y - 80));
+  const cbox2 = (await column.boundingBox())!;
+  await writeImages(await page.screenshot({ clip: { x: cbox2.x - pad, y: cbox2.y - pad, width: cbox2.width + 2 * pad, height: cbox2.height + 2 * pad } }), "invoice-detail");
   await context.close();
 });

@@ -297,30 +297,64 @@
   }
 }
 
-/* Hero */
+/* Hero: a full-width ink blue band. The visual (a sample invoice and the Clearpost screen for it, flat, 1px borders)
+   runs off the bottom of the band into the next section: --bleed is how far, and the next section adds it to its
+   own top padding so nothing is covered. */
+.mk {
+  --bleed: 72px;
+}
+@media (min-width: 640px) {
+  .mk {
+    --bleed: clamp(100px, 20vw, 260px);
+  }
+}
 .mk-hero {
-  padding-top: 40px;
+  padding: 56px 0 0;
+  background: var(--color-accent);
+  color: #fff;
 }
 @media (min-width: 1024px) {
   .mk-hero {
-    padding-top: 72px;
+    padding-top: 96px;
   }
 }
-/* Stacked on every width: headline, subline and buttons first, the screenshot below at the container's full width. */
-.mk-hero-grid {
-  display: grid;
-  gap: 40px;
+.mk-hero-text {
+  max-width: 960px;
+}
+.mk-hero h1 {
+  font-size: 36px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: #fff;
+}
+@media (min-width: 640px) {
+  .mk-hero h1 {
+    font-size: 48px;
+    line-height: 52px;
+  }
 }
 @media (min-width: 1024px) {
-  .mk-hero-grid {
-    gap: 56px;
-  }
-  .mk-hero-text {
-    max-width: 800px;
+  .mk-hero h1 {
+    font-size: 64px;
+    line-height: 68px;
+    letter-spacing: -0.015em;
   }
 }
-.mk-hero-text .mk-lead {
+.mk .mk-hero-lead {
   margin-top: 20px;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--mk-band-muted);
+}
+@media (min-width: 1024px) {
+  .mk .mk-hero-lead {
+    margin-top: 24px;
+    max-width: 720px;
+    font-size: 20px;
+    line-height: 30px;
+  }
 }
 .mk-hero-actions {
   display: flex;
@@ -329,35 +363,57 @@
   gap: 8px 24px;
   margin-top: 32px;
 }
-.mk-hero-text .mk-small {
+.mk .mk-btn-inverse,
+.mk a.mk-btn-inverse,
+.mk a.mk-btn-inverse:hover {
+  background: #fff;
+  color: var(--color-accent);
+}
+.mk a.mk-btn-inverse:hover {
+  background: var(--color-accent-tint);
+}
+.mk-hero .mk-btn:focus-visible,
+.mk-hero .mk-link-arrow:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.mk a.mk-link-inverse {
+  color: #fff;
+}
+.mk .mk-hero-note {
   margin-top: 16px;
+  color: var(--mk-band-muted);
 }
+
+/* Visual: stacked on a phone (invoice, then the screen overlapping its foot), side by side and overlapping from 640. */
 .mk-hero-visual {
-  margin: 0;
-}
-.mk-shot {
   position: relative;
-  aspect-ratio: 514 / 571; /* the mobile crop; the desktop crop takes over at 640 px */
+  z-index: 1; /* above the next section, below the sticky header */
+  margin-top: 40px;
+  margin-bottom: calc(-1 * var(--bleed));
+}
+.mk-vis-invoice,
+.mk-vis-detail {
   background: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: 4px;
   overflow: hidden;
 }
-@media (min-width: 640px) {
-  .mk-shot {
-    aspect-ratio: 1040 / 743;
-  }
-}
-.mk-shot-img {
+.mk-vis-invoice img,
+.mk-vis-detail img {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+}
+.mk-vis-detail {
+  position: relative;
+  width: 90%;
+  margin: -16px 0 0 auto;
 }
 .mk-sample-tag {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 3px;
+  right: 3px;
   padding: 2px 6px;
   border: 1px solid var(--color-line-strong);
   border-radius: 2px;
@@ -366,20 +422,42 @@
   line-height: 16px;
   color: var(--color-ink-secondary);
 }
-/* How it works: the one full-width ink blue band */
+@media (min-width: 640px) {
+  .mk-hero-visual {
+    margin-top: 56px;
+    aspect-ratio: 1118 / 650;
+  }
+  .mk-vis-invoice,
+  .mk-vis-detail {
+    position: absolute;
+  }
+  .mk-vis-invoice {
+    top: 7%;
+    left: 0;
+    width: 61%;
+  }
+  .mk-vis-detail {
+    top: 0;
+    right: 0;
+    left: auto;
+    width: 42%;
+    margin: 0;
+  }
+}
+
+/* How it works: off-white, like the page, so the blue hero is the only band */
 .mk-band {
-  padding: 56px 0;
-  background: var(--color-accent);
-  color: #fff;
+  padding: calc(56px + var(--bleed)) 0 56px;
+  background: var(--color-page);
 }
 @media (min-width: 640px) {
   .mk-band {
-    padding: 72px 0;
+    padding: calc(72px + var(--bleed)) 0 72px;
   }
 }
 @media (min-width: 1024px) {
   .mk-band {
-    padding: 96px 0;
+    padding: calc(96px + var(--bleed)) 0 96px;
   }
 }
 .mk-steps {
@@ -388,7 +466,7 @@
 }
 .mk-step {
   padding: 24px 0;
-  border-top: 1px solid var(--mk-band-line);
+  border-top: 1px solid var(--color-line-strong);
 }
 .mk-step:first-child {
   border-top: 0;
@@ -399,11 +477,11 @@
   margin-bottom: 12px;
   font-family: var(--font-mono);
   font-size: 14px;
-  color: var(--mk-band-muted);
+  color: var(--color-muted);
 }
 .mk-step p {
   margin-top: 8px;
-  color: var(--mk-band-muted);
+  color: var(--color-ink-secondary);
 }
 @media (min-width: 1024px) {
   .mk-steps {
@@ -413,7 +491,7 @@
   .mk-step:first-child {
     padding: 0 32px;
     border-top: 0;
-    border-left: 1px solid var(--mk-band-line);
+    border-left: 1px solid var(--color-line-strong);
   }
   .mk-step:first-child {
     padding-left: 0;

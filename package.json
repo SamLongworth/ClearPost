@@ -26,7 +26,8 @@
     "gate:week3": "node --env-file=.env.local scripts/xero-live.mjs --gate",
     "marketing:brand": "node scripts/marketing-brand-assets.mjs",
     "marketing:screenshots": "playwright test --config scripts/marketing-screenshots.config.ts",
-    "test:marketing": "playwright test -c playwright.marketing.config.ts"
+    "test:marketing": "playwright test -c playwright.marketing.config.ts",
+    "marketing:invoice": "node scripts/marketing-invoice.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
