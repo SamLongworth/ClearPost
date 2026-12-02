@@ -106,9 +106,14 @@ describe("buildXeroDocument", () => {
     expect((doc.LineItems as Record<string, unknown>[])[0]).toMatchObject({ UnitAmount: 50, TaxAmount: 10 });
   });
 
-  it("leaves the Url out without an http(s) base address", () => {
+  it("leaves the Url out unless it is a public https address without a port (Xero refuses ports)", () => {
     expect(urlFor(ID, null)).toBeNull();
     expect(urlFor(ID, "clearpost.example")).toBeNull();
+    expect(urlFor(ID, "http://localhost:3000")).toBeNull();
+    expect(urlFor(ID, "https://localhost")).toBeNull();
+    expect(urlFor(ID, "https://app.clearpost.example:8443")).toBeNull();
+    expect(urlFor(ID, "http://app.clearpost.example")).toBeNull();
+    expect(urlFor(ID, "https://127.0.0.1")).toBeNull();
     expect(urlFor(ID, `${BASE}/`)).toBe(`${BASE}/review-queue/${ID}`);
     const xero = setup();
     expect((buildXeroDocument(invoice(xero), null).Invoices as Record<string, unknown>[])[0]).not.toHaveProperty("Url");
@@ -322,12 +327,23 @@ describe("postToXero: never a second bill", () => {
     expect(xero.creates()).toBe(1);
   });
 
-  it("two matching bills, even if one is ours: stop for a person, create nothing", async () => {
+  it("two matching bills, one ours by Reference: the Reference search finds exactly ours and it is reused; nothing is created", async () => {
+    const xero = setup();
+    const inv = invoice(xero);
+    const base = { Type: "ACCPAY", Contact: { ContactID: inv.contactId }, Date: inv.invoiceDate, InvoiceNumber: "BW-10442", Status: "DRAFT", Total: 120, Attachments: [] };
+    const ours = crypto.randomUUID();
+    xero.invoices.push({ ...base, InvoiceID: ours, Reference: referenceFor(ID) }, { ...base, InvoiceID: crypto.randomUUID() });
+    const { deps, progress } = harness(xero);
+    expect(await postToXero(inv, progress(1), deps)).toMatchObject({ kind: "posted", documentId: ours, adopted: true });
+    expect(xero.creates()).toBe(2);
+  });
+
+  it("two matching bills without Reference search: stop for a person, create nothing", async () => {
     const xero = setup();
     const inv = invoice(xero);
     const base = { Type: "ACCPAY", Contact: { ContactID: inv.contactId }, Date: inv.invoiceDate, InvoiceNumber: "BW-10442", Status: "DRAFT", Total: 120, Attachments: [] };
     xero.invoices.push({ ...base, InvoiceID: crypto.randomUUID(), Reference: referenceFor(ID) }, { ...base, InvoiceID: crypto.randomUUID() });
-    const { deps, progress } = harness(xero);
+    const { deps, progress } = harness(xero, { referenceSearch: false });
     expect(await postToXero(inv, progress(1), deps)).toMatchObject({ kind: "failed", code: "duplicate_ambiguous" });
     expect(xero.creates()).toBe(2);
   });
@@ -342,15 +358,31 @@ describe("postToXero: never a second bill", () => {
     expect(xero.creates()).toBe(3);
   });
 
-  it("Reference search is off until the live demo run confirms it", async () => {
-    expect(REFERENCE_SEARCH_CONFIRMED).toBe(false);
+  it("searches by Reference first (confirmed live on 2026-12-02), then by contact and date", async () => {
+    expect(REFERENCE_SEARCH_CONFIRMED).toBe(true);
     const xero = setup();
     const { deps, progress } = harness(xero);
     await postToXero(invoice(xero), progress(1), deps);
     const searches = xero.calls.filter((c) => c.method === "GET" && c.path === "Invoices").map((c) => c.where ?? "");
+    expect(searches).toHaveLength(2);
+    expect(searches[0]).toBe(`Type=="ACCPAY" AND Reference=="Clearpost ${ID}"`);
+    expect(searches[1]).toMatch(/^Type=="ACCPAY" AND Contact\.ContactID==guid\("[0-9a-f-]{36}"\) AND Date==DateTime\(2026, 11, 20\)$/);
+  });
+
+  it("with Reference search switched off, only contact and date are searched", async () => {
+    const xero = setup();
+    const { deps, progress } = harness(xero, { referenceSearch: false });
+    await postToXero(invoice(xero), progress(1), deps);
+    const searches = xero.calls.filter((c) => c.method === "GET" && c.path === "Invoices").map((c) => c.where ?? "");
     expect(searches).toHaveLength(1);
-    expect(searches[0]).toMatch(/^Type=="ACCPAY" AND Contact\.ContactID==guid\("[0-9a-f-]{36}"\) AND Date==DateTime\(2026, 11, 20\)$/);
     expect(searches.some((w) => w.includes("Reference"))).toBe(false);
+  });
+
+  it("credit notes have no Reference, so they are never searched by it", async () => {
+    const xero = setup();
+    const { deps, progress } = harness(xero);
+    await postToXero(invoice(xero, { docType: "credit_note", net: -50, vat: -10, gross: -60, lines: [] }), progress(1), deps);
+    expect(xero.calls.some((c) => (c.where ?? "").includes("Reference"))).toBe(false);
   });
 
   it("with Reference search on, a bill found by our Reference is adopted; two are ambiguous", async () => {

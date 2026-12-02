@@ -40,10 +40,22 @@ export function xeroKind(docType: PostableInvoice["docType"]): XeroKind {
 /** Our marker in a bill's Reference field, so a retry can recognise a bill it created. */
 export const referenceFor = (invoiceId: string) => `Clearpost ${invoiceId}`;
 
-/** The link back to Clearpost. It carries the invoice id and nothing else. Left out when no base URL is set. */
+/**
+ * The link back to Clearpost. It carries the invoice id and nothing else. Xero refuses a Url with a port
+ * ("Custom ports are not allowed in invoice url", live Demo Company run 2026-12-02), so it is sent only for a
+ * public https address without a port, and left out otherwise (for example http://localhost:3000).
+ */
 export function urlFor(invoiceId: string, baseUrl: string | null): string | null {
-  if (!baseUrl || !/^https?:\/\//.test(baseUrl)) return null;
-  return `${baseUrl.replace(/\/+$/, "")}/review-queue/${invoiceId}`;
+  if (!baseUrl) return null;
+  let u: URL;
+  try {
+    u = new URL(baseUrl);
+  } catch {
+    return null;
+  }
+  const local = u.hostname === "localhost" || /^\d+\.\d+\.\d+\.\d+$/.test(u.hostname) || u.hostname.startsWith("[");
+  if (u.protocol !== "https:" || u.port !== "" || local || u.search || u.hash || u.username) return null;
+  return `${u.origin}${u.pathname.replace(/\/+$/, "")}/review-queue/${invoiceId}`;
 }
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;

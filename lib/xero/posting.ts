@@ -5,7 +5,8 @@
 //
 // Never a second bill (docs/week3-plan.md, section 2, and the founder's additions of 2026-12-01):
 //   1. the Xero id saved by an earlier attempt is checked first;
-//   2. then our Reference marker, only once the live demo run has shown Reference persists and is searchable
+//   2. then our Reference marker (bills only): the live Demo Company run on 2026-12-02 showed Reference
+//      persists on a draft bill and is found by a Reference filter straight after creation
 //      (REFERENCE_SEARCH_CONFIRMED);
 //   3. then contact, number, date and total. Exactly one match that is clearly ours is adopted; one that is
 //      not clearly ours, or more than one, stops the posting for a person. Nothing is created when it is
@@ -16,8 +17,12 @@ import { attachmentName, buildXeroDocument, classifyXeroMessage, expectedTotal, 
 import type { FailureCode, PostableInvoice } from "./bill";
 import { XeroRequestError, XeroValidationError } from "./errors";
 
-/** Set to true once the first live demo run confirms Reference persists on a bill and can be searched. */
-export const REFERENCE_SEARCH_CONFIRMED = false;
+/**
+ * Confirmed by the live Demo Company run of 2026-12-02 (evals/reports/xero-live-2612021222.json): a draft
+ * bill kept "Clearpost <id>" in Reference, and Type=="ACCPAY" AND Reference=="..." found exactly that bill
+ * straight after creation.
+ */
+export const REFERENCE_SEARCH_CONFIRMED = true;
 
 export type XeroClient = {
   get<T>(path: string, options?: { query?: Record<string, string | number | boolean | undefined> }): Promise<T | null>;

@@ -53,6 +53,25 @@ The questions in section 10 are answered by these decisions.
 4. **`Url`** is a bill field and carries only `<APP_BASE_URL>/review-queue/<invoice id>`. *Built.* Whether
    Xero accepts a localhost address is checked in the live run.
 
+### Live Demo Company run (2026-12-02)
+
+Run with `npm run xero:live` (tests/live/xeroDemo.live.ts) against Demo Company (UK) (`IsDemoCompany` true,
+`Class` DEMO), through the real posting job, with synthetic PDFs and a cap of 6 documents a run. Reports:
+`evals/reports/xero-live-2612021220.json` and `-2612021222.json` (not committed).
+
+| Check | Result |
+| --- | --- |
+| A. Bill | Posted as a DRAFT with the PDF attached. Total 79.99 as printed. |
+| Per-line TaxAmount | Kept as sent (6.66 and 6.67, where Xero would round each to 6.67). TotalTax 13.33. |
+| Reference | **Persists** on the draft bill ("Clearpost <id>") and **is searchable** straight after creation: the filter found exactly that bill. Reference search is now on (`REFERENCE_SEARCH_CONFIRMED`). |
+| Url | **Refused** with a port: "Custom ports are not allowed in invoice url". The first run's bills were refused, and nothing was created. Url is now sent only for a public https address without a port, so it is left out locally. Accepting a production https Url is still to be confirmed. |
+| B. Credit note | Posted as a DRAFT ACCPAYCREDIT, total 60.00, PDF attached. |
+| C. Retried post | Killed after Xero created the bill. The re-run found it by contact, number, date and total, recognised it as ours by its Reference, and reused it: one bill. |
+| D. Rejected post | Archived account 7650: refused by our check before sending, nothing created. Sent straight to Xero for the record, **Xero accepted it as a draft**, so our check is what stops it. |
+
+Demo Company documents left behind (the demo company resets itself): three DRAFT bills (2612021222-A,
+2612021222-C, 2612021220-D-RAW) and one DRAFT credit note (2612021220-B).
+
 ### Stage 2 as built (2026-12-02)
 
 Against the fake Xero only; no live posting. Section 2's "five layers" below were the plan; what was built
