@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 
-// The hero's animated example: one invoice, followed through four steps in about ten seconds. HTML and CSS only (no
+// The hero's animated example: one invoice, followed through four steps in about thirty seconds. HTML and CSS only (no
 // video, no images); the timeline lives in marketing.css. Fictional supplier, fixture numbers, the product's own
 // Chip and Button. Without JavaScript, and under prefers-reduced-motion, it shows its final frame, which is complete
 // on its own. The frame is always laid out in full, so nothing moves the page while it plays.

@@ -62,11 +62,11 @@ test("it loops, can be paused, and the layout never moves while it plays", async
   await expect(page.getByRole("button", { name: "Play animation" })).toHaveAttribute("aria-pressed", "true");
   expect(await state()).not.toContain("running");
   await page.getByRole("button", { name: "Play animation" }).click();
-  for (const t of [1200, 3700, 7400, 8800]) {
+  for (const t of [3600, 11100, 22200, 26400]) {
     await page.evaluate((ms) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = ms; }), t);
     expect(await seqText(page).boundingBox()).toEqual(box0);
   }
-  const loop = await page.evaluate(() => document.getAnimations().every((a) => (a.effect as KeyframeEffect).getComputedTiming().iterations === Infinity && (a.effect as KeyframeEffect).getComputedTiming().duration === 10000));
+  const loop = await page.evaluate(() => document.getAnimations().every((a) => (a.effect as KeyframeEffect).getComputedTiming().iterations === Infinity && (a.effect as KeyframeEffect).getComputedTiming().duration === 30000));
   expect(loop).toBe(true);
 });
 

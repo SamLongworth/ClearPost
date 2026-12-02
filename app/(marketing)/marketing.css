@@ -375,7 +375,7 @@
   color: var(--mk-band-muted);
 }
 
-/* Hero visual: a looping example of one invoice, in four steps over 10 s (components/marketing/HeroSequence.tsx).
+/* Hero visual: a looping example of one invoice, in four steps over 30 s (components/marketing/HeroSequence.tsx).
    Flat: no shadows, gradients or glow. Only opacity and transform animate. The static rules below are the final frame:
    they are what shows with no JavaScript and with reduced motion. Timeline (% of the loop): invoice slides in 0-7;
    step 1 caption 0-25; step 2 caption 25-50, panel of read fields 27-50 (rows at 29, 33, 37, 41, 45); step 3 caption
@@ -607,33 +607,33 @@
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
-.mk-seq:not([data-mode="static"]) .sq-fade { animation: sq-fade 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-invoice { animation: sq-invoice 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-cap1 { animation: sq-cap1 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-cap2 { animation: sq-cap2 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-cap3 { animation: sq-cap3 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-cap4 { animation: sq-cap4 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-panelA { animation: sq-panelA 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a1 { animation: sq-a1 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a2 { animation: sq-a2 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a3 { animation: sq-a3 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a4 { animation: sq-a4 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a5 { animation: sq-a5 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-panelB { animation: sq-panelB 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n1 { animation: sq-n1 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r1 { animation: sq-r1 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n2 { animation: sq-n2 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r2 { animation: sq-r2 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n3 { animation: sq-n3 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r3 { animation: sq-r3 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n4 { animation: sq-n4 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r4 { animation: sq-r4 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n5 { animation: sq-n5 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r5 { animation: sq-r5 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-reason { animation: sq-reason 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-btn { animation: sq-btn 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-held { animation: sq-held 10s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-approver { animation: sq-approver 10s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-fade { animation: sq-fade 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-invoice { animation: sq-invoice 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-cap1 { animation: sq-cap1 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-cap2 { animation: sq-cap2 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-cap3 { animation: sq-cap3 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-cap4 { animation: sq-cap4 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-panelA { animation: sq-panelA 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a1 { animation: sq-a1 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a2 { animation: sq-a2 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a3 { animation: sq-a3 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a4 { animation: sq-a4 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-a5 { animation: sq-a5 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-panelB { animation: sq-panelB 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n1 { animation: sq-n1 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r1 { animation: sq-r1 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n2 { animation: sq-n2 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r2 { animation: sq-r2 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n3 { animation: sq-n3 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r3 { animation: sq-r3 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n4 { animation: sq-n4 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r4 { animation: sq-r4 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-n5 { animation: sq-n5 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-r5 { animation: sq-r5 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-reason { animation: sq-reason 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-btn { animation: sq-btn 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-held { animation: sq-held 30s linear infinite; }
+.mk-seq:not([data-mode="static"]) .sq-approver { animation: sq-approver 30s linear infinite; }
 .mk-seq[data-mode="pause"] * {
   animation-play-state: paused !important;
 }
