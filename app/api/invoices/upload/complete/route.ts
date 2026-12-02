@@ -1,3 +1,4 @@
+import { canWrite } from "@/lib/auth/roles";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { recordUserEvent } from "@/lib/audit";
 import { safeFileName } from "@/lib/intake/declared";
@@ -19,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "Request not allowed." }, { status: 403 });
   const ctx = await getShellContext();
-  if (ctx.role === "viewer") return NextResponse.json({ error: "Viewers cannot upload invoices." }, { status: 403 });
+  if (!canWrite(ctx.role)) return NextResponse.json({ error: "Only admins and approvers can upload invoices." }, { status: 403 });
 
   let body: { invoiceId?: unknown; name?: unknown };
   try {

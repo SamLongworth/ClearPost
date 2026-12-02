@@ -1,3 +1,4 @@
+import { canWrite } from "@/lib/auth/roles";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -59,7 +60,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const supabase = await createClient();
 
   // Everything is read through the signed-in user's session: row-level security decides what they see.
-  const canDecide = ctx.role === "admin" || ctx.role === "approver";
+  const canDecide = canWrite(ctx.role);
   const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage, verification] = await Promise.all([
     supabase
       .from("invoices")
@@ -233,7 +234,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
           <CodingForm
             invoiceId={inv.id}
-            editable={ctx.role !== "viewer" && CODING_EDITABLE.includes(status)}
+            editable={canWrite(ctx.role) && CODING_EDITABLE.includes(status)}
             nominal={inv.nominal_suggested}
             nominals={nominalOptions}
             reason={inv.coding_reason ?? (inv.nominal_suggested ? "No reason was recorded for this code." : null)}

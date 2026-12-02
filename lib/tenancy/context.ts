@@ -2,9 +2,10 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { MFA_REQUIRED_ROLES } from "@/lib/config";
+import { isStaffRole, requiresSecondFactor, type StaffRole } from "@/lib/auth/roles";
 
-export type Role = "admin" | "approver" | "viewer";
+/** Only the AP roles reach the shell (lib/auth/roles.ts); any other role is sent to /no-access. */
+export type Role = StaffRole;
 
 export type ShellContext = {
   user: { id: string; email: string; name: string };
@@ -35,9 +36,10 @@ export const getShellContext = cache(async (): Promise<ShellContext> => {
     .select("role, tenants(id, name, slug, is_sample)")
     .eq("user_id", user.id);
 
+  // Allow-list: a membership whose role the shell does not know is ignored, never cast to an AP role.
   const rows = (memberships ?? [])
-    .map((m) => ({ role: m.role as Role, tenant: m.tenants as unknown as TenantRow | null }))
-    .filter((m): m is { role: Role; tenant: TenantRow } => m.tenant !== null)
+    .map((m) => ({ role: m.role as unknown, tenant: m.tenants as unknown as TenantRow | null }))
+    .filter((m): m is { role: Role; tenant: TenantRow } => m.tenant !== null && isStaffRole(m.role))
     .sort((a, b) => a.tenant.name.localeCompare(b.tenant.name));
 
   // One tenant per user in v1. A tenant switcher can choose among `rows` later.
@@ -47,7 +49,7 @@ export const getShellContext = cache(async (): Promise<ShellContext> => {
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const needsSecondFactor =
     aal?.currentLevel !== "aal2" &&
-    (aal?.nextLevel === "aal2" || (MFA_REQUIRED_ROLES as readonly string[]).includes(active.role));
+    (aal?.nextLevel === "aal2" || requiresSecondFactor(active.role));
   if (needsSecondFactor) redirect("/mfa");
 
   const { data: xero } = await supabase

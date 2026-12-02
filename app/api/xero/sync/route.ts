@@ -1,3 +1,4 @@
+import { canWrite } from "@/lib/auth/roles";
 import { after, type NextRequest } from "next/server";
 import { enqueueJob, runWorker } from "@/lib/jobs/queue";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -10,7 +11,7 @@ export const maxDuration = 60;
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return redirectTo(req, "/connections/xero?status=forbidden");
   const ctx = await getShellContext();
-  if (ctx.role === "viewer") return redirectTo(req, "/connections/xero?status=forbidden");
+  if (!canWrite(ctx.role)) return redirectTo(req, "/connections/xero?status=forbidden");
 
   const service = createServiceClient();
   const { data: conn } = await service

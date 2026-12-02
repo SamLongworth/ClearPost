@@ -1,3 +1,4 @@
+import { canWrite } from "@/lib/auth/roles";
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { validateBatch, validateDeclared, type DeclaredFile } from "@/lib/intake/declared";
@@ -22,7 +23,7 @@ function isDeclared(v: unknown): v is DeclaredFile {
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "Request not allowed." }, { status: 403 });
   const ctx = await getShellContext();
-  if (ctx.role === "viewer") return NextResponse.json({ error: "Viewers cannot upload invoices." }, { status: 403 });
+  if (!canWrite(ctx.role)) return NextResponse.json({ error: "Only admins and approvers can upload invoices." }, { status: 403 });
 
   let body: unknown;
   try {

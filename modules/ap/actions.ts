@@ -1,5 +1,6 @@
 "use server";
 
+import { canWrite } from "@/lib/auth/roles";
 import { revalidatePath } from "next/cache";
 import { allowedNominals } from "@/lib/checks/coding";
 import { createClient } from "@/lib/supabase/server";
@@ -19,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export async function saveCoding(_prev: CodingState, form: FormData): Promise<CodingState> {
   const ctx = await getShellContext();
-  if (ctx.role === "viewer") return { error: "Viewers cannot change coding." };
+  if (!canWrite(ctx.role)) return { error: "Only admins and approvers can change coding." };
   const invoiceId = String(form.get("invoiceId") ?? "");
   const nominal = String(form.get("nominal") ?? "");
   const taxType = String(form.get("taxType") ?? "");

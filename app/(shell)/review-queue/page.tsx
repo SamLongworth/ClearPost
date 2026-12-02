@@ -1,3 +1,4 @@
+import { canWrite } from "@/lib/auth/roles";
 import type { Metadata } from "next";
 import { KpiStrip } from "@/components/ui/KpiStrip";
 import { formatMoney, formatMonth, formatMonthLong, londonToday, periodRange, recentMonths, shortName } from "@/lib/format";
@@ -127,9 +128,9 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
 
   return (
     <div className="flex flex-col gap-5 px-8 py-6">
-      <InboundAlerts alerts={(alerts.data ?? []) as InboundAlert[]} canAcknowledge={ctx.role !== "viewer"} />
+      <InboundAlerts alerts={(alerts.data ?? []) as InboundAlert[]} canAcknowledge={canWrite(ctx.role)} />
       <ReviewQueue
-        canUpload={ctx.role !== "viewer"}
+        canUpload={canWrite(ctx.role)}
         rows={[...openRows, ...postedRows]}
         subtitle={`${plural(receivedInPeriod.count ?? 0, "invoice")} received in ${formatMonthLong(range.year, range.month)}. Amounts in GBP.`}
         kpis={

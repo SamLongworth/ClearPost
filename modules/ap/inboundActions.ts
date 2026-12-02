@@ -1,5 +1,6 @@
 "use server";
 
+import { canWrite } from "@/lib/auth/roles";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
@@ -10,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function acknowledgeInboundAlert(form: FormData): Promise<void> {
   const ctx = await getShellContext();
   const id = String(form.get("id") ?? "");
-  if (!UUID.test(id) || ctx.role === "viewer") return;
+  if (!UUID.test(id) || !canWrite(ctx.role)) return;
   const supabase = await createClient();
   await supabase
     .from("inbound_messages")

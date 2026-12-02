@@ -1,3 +1,4 @@
+import { canWrite } from "@/lib/auth/roles";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
@@ -58,7 +59,7 @@ export default async function XeroConnectionPage({ searchParams }: { searchParam
           <h1 className="m-0 mt-1 text-[22px] font-semibold tracking-[-0.015em]">Xero</h1>
         </div>
         <div className="flex gap-2">
-          {live && conn.status === "connected" && ctx.role !== "viewer" ? (
+          {live && conn.status === "connected" && canWrite(ctx.role) ? (
             <form action="/api/xero/sync" method="post">
               <Button type="submit">Sync now</Button>
             </form>

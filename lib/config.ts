@@ -5,4 +5,4 @@ export const PRODUCT_NAME = "Clearpost";
 // also refuses their writes without one (aal2). Viewers may enrol; without it they
 // cannot see connections or settings.
 // Every role enrols in two-step verification (Week 3 decision 9); the database also requires it to read tenant data.
-export const MFA_REQUIRED_ROLES = ["admin", "approver", "viewer"] as const;
+// Two-step verification is required for every role: lib/auth/roles.ts (requiresSecondFactor).
