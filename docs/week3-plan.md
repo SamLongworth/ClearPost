@@ -190,6 +190,12 @@ values only):
 5. Run `npm run xero:live:bank` a third time. Expect the account acknowledged, invoice A "Bank details match"
    and invoice B still flagged.
 
+**Result (2026-12-02): passed** on the final run of each step, against Demo Company (UK). On the way it found
+two real problems, both fixed with tests:
+- Xero leaves the field out for contacts never given details, so those were not baselined
+  (commit d8c2027);
+- Xero stores `NN-NN-NN AAAAAAAA` as `NN-NN-NNAAAAAAAA`, which was read as unreadable (commit e212b64).
+
 Xero facts below were checked in Xero's developer documentation on 2026-12-01: idempotent requests, Invoices,
 Credit Notes, Attachments and Organisation. Each is marked *(Xero docs)*. Anything not confirmed there is
 marked *(to confirm against the demo company)*.
