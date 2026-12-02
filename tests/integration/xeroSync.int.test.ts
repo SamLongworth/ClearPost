@@ -87,7 +87,7 @@ describe("Xero sync against the local database", () => {
     const { runXeroSync } = await import("@/lib/xero/connection");
     await runXeroSync(service, connectionId);
 
-    const { data: s } = await service.from("suppliers").select("name, active, default_nominal").eq("tenant_id", TENANT).order("name");
+    const { data: s } = await service.from("suppliers").select("name, active, default_nominal").eq("tenant_id", TENANT).not("xero_contact_id", "like", "e2e-%").order("name"); // the end-to-end tests add their own supplier to this tenant
     expect(s).toEqual([
       { name: "Northgate Couriers", active: true, default_nominal: "7400" },
       { name: 'Quayside "Print", Ltd', active: false, default_nominal: null },

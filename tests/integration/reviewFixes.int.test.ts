@@ -84,6 +84,8 @@ async function load(id: string) {
 }
 
 beforeAll(async () => {
+  // A run that stopped part-way can leave reservations behind (they expire after 15 minutes); start clean.
+  await service.from("ai_spend_reservations").delete().in("tenant_id", [TENANT, SPEND_TENANT, SPEND_TENANT_2]);
   dir = mkdtempSync(join(tmpdir(), "clearpost-review-int-"));
   cases = (await generateAll(dir)).cases;
   const { error } = await service.from("tenants").upsert(
@@ -273,7 +275,13 @@ describe("H3 and M8: spending limits hold under concurrency", () => {
     const b = createLedgerGuard(service, SPEND_TENANT_2, caps);
     const results = await Promise.allSettled([...Array.from({ length: 6 }, () => a.reserve(0.1)), ...Array.from({ length: 6 }, () => b.reserve(0.1))]);
     const ok = results.filter((r) => r.status === "fulfilled") as PromiseFulfilledResult<{ id: string | null; estimateUsd: number }>[];
-    expect(ok).toHaveLength(5);
+    // The global total counts a rolling 24 hours, so older calls can age out between the readings: then one
+    // more reservation may fit. What must hold is that the reservations never take the total over the cap.
+    const { data: after } = await service.rpc("ai_reserve_spend", { p_tenant: SPEND_TENANT, p_estimate: 0, p_global_cap: 1_000_000, p_tenant_cap: 1_000_000 });
+    await probe.settle({ id: after![0].reservation_id, estimateUsd: 0 }, 0);
+    expect(Number(after![0].spent_usd)).toBeLessThanOrEqual(caps.globalUsd + 1e-9);
+    expect(ok.length).toBeGreaterThanOrEqual(5);
+    expect(ok.length).toBeLessThan(12); // some parallel reservations were refused
     expect(results.filter((r) => r.status === "rejected").every((r) => (r as PromiseRejectedResult).reason.scope === "global")).toBe(true);
     for (const r of ok) await a.settle(r.value, 0);
   });

@@ -1,0 +1,63 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getShellContext } from "@/lib/tenancy/context";
+
+export type DecisionState = { ok?: string; error?: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Our own plain-English messages from the decision functions; anything else gets a generic message.
+const OUR_CODES = new Set(["42501", "22023", "22001", "28000"]);
+
+const DONE: Record<string, string> = {
+  approve: "Approved.",
+  reject: "Rejected.",
+  send_back: "Sent back to review.",
+  hold: "On hold.",
+  release: "Hold released.",
+  assign: "Assignment saved.",
+};
+
+/**
+ * Every decision on an invoice: approve (and post), reject, send back, hold, release, assign. Each is one
+ * database function, run as the signed-in user: the database checks the role, two-step verification,
+ * segregation of duties and the invoice's state, and writes the audit event in the same transaction.
+ * Nothing here decides anything; it only passes the request on and shows the database's answer.
+ */
+export async function decide(_prev: DecisionState, form: FormData): Promise<DecisionState> {
+  await getShellContext(); // signed in, with a tenant and two-step verification, or redirected
+  const action = String(form.get("action") ?? "");
+  const invoiceId = String(form.get("invoiceId") ?? "");
+  const text = String(form.get("text") ?? "").trim();
+  if (!UUID.test(invoiceId) || !(action in DONE)) return { error: "Invalid request." };
+
+  const supabase = await createClient();
+  let res;
+  switch (action) {
+    case "approve":
+      res = await supabase.rpc("approve_invoice", { p_invoice: invoiceId, p_comment: text || null, p_post: true });
+      break;
+    case "reject":
+      res = await supabase.rpc("reject_invoice", { p_invoice: invoiceId, p_comment: text });
+      break;
+    case "send_back":
+      res = await supabase.rpc("send_back_to_review", { p_invoice: invoiceId, p_comment: text });
+      break;
+    case "hold":
+      res = await supabase.rpc("hold_invoice", { p_invoice: invoiceId, p_note: text });
+      break;
+    case "release":
+      res = await supabase.rpc("release_hold", { p_invoice: invoiceId });
+      break;
+    default: {
+      const assignee = String(form.get("assignee") ?? "");
+      if (assignee && !UUID.test(assignee)) return { error: "Invalid request." };
+      res = await supabase.rpc("assign_invoice", { p_invoice: invoiceId, p_assignee: assignee || null });
+    }
+  }
+  if (res.error) return { error: res.error.code && OUR_CODES.has(res.error.code) ? res.error.message : "Could not save the decision. Try again." };
+  revalidatePath(`/review-queue/${invoiceId}`);
+  revalidatePath("/review-queue");
+  return { ok: DONE[action] };
+}

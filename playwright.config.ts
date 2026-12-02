@@ -17,6 +17,11 @@ export default defineConfig({
   reporter: [["list"]],
   globalSetup: "./e2e/support/globalSetup.ts",
   use: { baseURL: BASE_URL, ...devices["Desktop Chrome"], viewport: { width: 1360, height: 1000 }, trace: "retain-on-failure" },
+  // The setup project signs users in with two-step verification first; the tests reuse those sessions.
+  projects: [
+    { name: "setup", testMatch: /auth\.setup\.ts/ },
+    { name: "app", testIgnore: /auth\.setup\.ts/, dependencies: ["setup"] },
+  ],
   webServer: {
     command: `npm run dev -- --port ${PORT}`,
     url: `${BASE_URL}/login`,

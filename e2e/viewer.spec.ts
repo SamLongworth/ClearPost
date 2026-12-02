@@ -1,20 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { VIEWER_STATE } from "./support/auth";
 
-// The seeded local viewer (dev-only password from supabase/seed.sql; these accounts exist only locally).
-const VIEWER = { email: "viewer@hartley-webb.example.test", password: "clearpost-dev-only-1" };
+// The seeded local viewer, signed in with two-step verification by the setup project.
 const FLAGGED_ID = "10000000-0000-4000-8000-000000000004"; // AFM-0198, bank details differ
 const OTHER_TENANT_ID = "10000000-0000-4000-8000-0000000000f1"; // belongs to Other Co
 
-async function signIn(page: Page, who: { email: string; password: string }) {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(who.email);
-  await page.getByLabel("Password").fill(who.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
-
 test.describe("review queue and invoice detail (viewer)", () => {
-  test.beforeEach(async ({ page }) => signIn(page, VIEWER));
+  test.use({ storageState: VIEWER_STATE });
 
   test("the queue links each invoice to its detail screen", async ({ page }) => {
     await page.goto("/review-queue");
@@ -36,7 +28,8 @@ test.describe("review queue and invoice detail (viewer)", () => {
 
     const approve = page.getByRole("button", { name: "Approve and post draft bill to Xero" });
     await expect(approve).toBeDisabled();
-    await expect(page.getByText("Approval is blocked until this is resolved: bank details match supplier record.")).toBeVisible();
+    await expect(page.getByText("Only admins and approvers can approve invoices.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
 
     const fields = page.getByRole("region", { name: "Extracted fields" });
     await expect(fields).toContainText("Ashgrove Facilities Management");

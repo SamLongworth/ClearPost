@@ -2,28 +2,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { OUT } from "./support/env";
+import { signIn } from "./support/auth";
 import { E2E_ADMIN } from "./support/globalSetup";
-import { totp } from "./support/totp";
 
 // An admin enrols two-step verification, uploads a synthetic invoice, and follows it through intake,
 // extraction (fixture mode: nothing is sent to a model) and the checks to the detail screen.
-const PASSWORD = "clearpost-dev-only-1"; // dev-only seed password; local accounts only
 
 test("upload to detail: an invoice is read, checked and shown with its document", async ({ page }) => {
-  const run = JSON.parse(readFileSync(join(OUT, "run.json"), "utf8")) as { pdfPath: string; number: string; supplier: string; gross: string };
+  const run = JSON.parse(readFileSync(join(OUT, "run.json"), "utf8")) as { pdfPath: string; number: string; supplier: string; gross: string; readyId: string; readyNumber: string };
 
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(E2E_ADMIN);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-
-  // Admins must enrol before they reach the app.
-  await page.waitForURL(/\/mfa/);
-  await page.getByRole("button", { name: "Set up authenticator app" }).click();
-  const key = (await page.getByText(/Cannot scan\? Enter this key instead:/).locator("span").innerText()).trim();
-  await page.getByLabel("Verification code").fill(totp(key));
-  await page.getByRole("button", { name: "Verify" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/mfa"));
+  // Admins (like everyone) must enrol in two-step verification before they reach the app.
+  await signIn(page, E2E_ADMIN);
 
   await page.goto("/review-queue");
   await page.getByRole("button", { name: "Upload invoice" }).click();
@@ -57,4 +46,24 @@ test("upload to detail: an invoice is read, checked and shown with its document"
   expect(file.status()).toBe(200);
   expect(file.headers()["content-type"]).toBe("application/pdf");
   expect(file.headers()["cache-control"]).toContain("no-store");
+
+  // Segregation of duties: the admin uploaded this invoice, so the button is disabled and says why.
+  await expect(page.getByRole("button", { name: "Approve and post draft bill to Xero" })).toBeDisabled();
+  await expect(page.getByText("You uploaded this invoice, so someone else must approve it.")).toBeVisible();
+
+  // A ready invoice they did not upload or code: approve it, with a comment.
+  await page.goto(`/review-queue/${run.readyId}`);
+  await expect(page.getByRole("navigation", { name: "Invoice" })).toContainText("Ready to post");
+  await page.getByLabel("Comment (optional)").fill("Checked against the purchase order");
+  await page.getByRole("button", { name: "Approve and post draft bill to Xero" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Approved." })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Invoice" })).toContainText("Approved");
+  await expect(page.getByRole("region", { name: "Approval" })).toContainText("Approved by");
+  await expect(page.getByRole("region", { name: "Approval" })).toContainText("Posting to Xero requested");
+  await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Approved");
+  await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Posting to Xero requested");
+  // Approved invoices are frozen: no more decisions and no coding changes.
+  await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
+  await expect(page.getByLabel("Nominal code")).toBeDisabled();
 });

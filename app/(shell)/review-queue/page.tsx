@@ -12,7 +12,7 @@ import { OPEN_STATUSES, type InvoiceStatus } from "@/modules/ap/status";
 export const metadata: Metadata = { title: "Review queue" };
 
 const COLUMNS =
-  "id, supplier_name_raw, invoice_number, received_at, due_date, net, vat, gross, nominal_suggested, checks, confidence, status, approver_id, posted_at, error";
+  "id, supplier_name_raw, invoice_number, received_at, due_date, net, vat, gross, nominal_suggested, checks, confidence, status, approver_id, posted_at, error, held_at, assigned_approver_id";
 
 type InvoiceRecord = {
   id: string;
@@ -30,6 +30,8 @@ type InvoiceRecord = {
   approver_id: string | null;
   posted_at: string | null;
   error: string | null;
+  held_at: string | null;
+  assigned_approver_id: string | null;
 };
 
 /** What to show in the supplier column before a supplier has been read from the document. */
@@ -92,9 +94,15 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
       gross: Number(r.gross ?? 0),
       nominal: r.nominal_suggested,
       checks: checks.results,
-      checkLabel: checks.label,
+      // An invoice on hold says so first; the checks are unchanged.
+      checkLabel: r.held_at ? `On hold${checks.label ? `: ${checks.label}` : ""}` : checks.label,
       confidence: r.confidence,
-      approver: r.approver_id ? (nameById.get(r.approver_id) ?? null) : null,
+      // The approver once approved; before that, who it is assigned to.
+      approver: r.approver_id
+        ? (nameById.get(r.approver_id) ?? null)
+        : r.assigned_approver_id
+          ? `${nameById.get(r.assigned_approver_id) ?? "Someone"} (assigned)`
+          : null,
       status: r.status,
       postedAt: r.posted_at,
     };

@@ -141,6 +141,9 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
   }
 }
 
+/** The most stuck invoices one sweep looks at (in pages of 100, oldest first). */
+export const STUCK_SWEEP_MAX = 1_000;
+
 export const STUCK_EXTRACTION_REASON = "Could not be read after several attempts. Check the document, or upload a clearer copy.";
 
 /**
@@ -152,8 +155,15 @@ export const STUCK_EXTRACTION_REASON = "Could not be read after several attempts
  */
 export async function handleStuckExtractions(service: SupabaseClient, now: Date = new Date()): Promise<void> {
   const before = new Date(now.getTime() - 30 * 60_000).toISOString();
-  const { data: stuck } = await service.from("invoices").select("id, tenant_id").eq("status", "extracting").lt("updated_at", before).limit(100);
-  for (const inv of stuck ?? []) {
+  // Oldest first, a page at a time, so invoices whose jobs are still running can never crowd others out.
+  const stuck: { id: string; tenant_id: string }[] = [];
+  for (let from = 0; from < STUCK_SWEEP_MAX; from += 100) {
+    const { data, error } = await service.from("invoices").select("id, tenant_id").eq("status", "extracting").lt("updated_at", before).order("updated_at").order("id").range(from, from + 99);
+    if (error || !data?.length) break;
+    stuck.push(...(data as { id: string; tenant_id: string }[]));
+    if (data.length < 100) break;
+  }
+  for (const inv of stuck) {
     const { data: jobs, error } = await service
       .from("jobs")
       .select("status")

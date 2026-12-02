@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
-import { formatActivityTime, shortName } from "@/lib/format";
+import { formatActivityTime, formatDateTime, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 import { CodingForm } from "@/modules/ap/components/CodingForm";
+import { DecisionPanel } from "@/modules/ap/components/DecisionPanel";
 import { CODING_EDITABLE, approvalState, auditLine, detailChecks, extractedFields, queuePosition, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
 import { OPEN_STATUSES, STATUS_DISPLAY, type InvoiceStatus } from "@/modules/ap/status";
 
@@ -24,6 +25,12 @@ type Row = DetailInvoice & {
   tax_type_suggested: string | null;
   tracking_suggested: { category?: string; option?: string } | null;
   coding_reason: string | null;
+  assigned_approver_id: string | null;
+  held_at: string | null;
+  hold_note: string | null;
+  approver_id: string | null;
+  approved_at: string | null;
+  post_requested_at: string | null;
 };
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,10 +40,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const supabase = await createClient();
 
   // Everything is read through the signed-in user's session: row-level security decides what they see.
-  const [{ data }, events, bank, chart, rates, tracking, queue, names] = await Promise.all([
+  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers] = await Promise.all([
     supabase
       .from("invoices")
-      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason")
+      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at")
       .eq("id", id)
       .eq("tenant_id", ctx.tenant.id)
       .maybeSingle(),
@@ -47,6 +54,9 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     supabase.from("tracking_options").select("id, category_name, option_name, option_status").eq("tenant_id", ctx.tenant.id).eq("option_status", "ACTIVE").order("option_name"),
     supabase.from("invoices").select("id").eq("tenant_id", ctx.tenant.id).in("status", OPEN_STATUSES).order("received_at", { ascending: false }).limit(500),
     supabase.rpc("tenant_member_names", { p_tenant: ctx.tenant.id }),
+    // Why this person cannot approve (null if they can), from the database's own rules.
+    supabase.rpc("why_cannot_approve", { p_invoice: id }),
+    supabase.rpc("tenant_approvers", { p_tenant: ctx.tenant.id }),
   ]);
   const inv = data as Row | null;
   if (!inv) notFound();
@@ -62,6 +72,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     what: auditLine(e),
     who: e.actor_type === "user" && e.actor_id ? (nameById.get(e.actor_id) ?? "A user") : "Clearpost",
   }));
+  const canDecide = ctx.role === "admin" || ctx.role === "approver";
+  const isOpen = status === "needs_review" || status === "ready" || status === "flagged";
+  const nameOf = (uid: string | null) => (uid ? (nameById.get(uid) ?? "Someone") : null);
+  const overrideNeeded = ctx.role === "admin" && inv.assigned_approver_id !== null && inv.assigned_approver_id !== ctx.user.id;
   const bankFailed = checks.some((c) => c.check === "bank" && c.result === "fail");
   const ref = inv.invoice_number ?? "No number";
   // The current code is always shown, even if it is not (or no longer) an active expense account in the chart.
@@ -199,26 +213,39 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             )}
           </section>
 
-          <div className="flex flex-col gap-2">
-            <Button variant="primary" disabled={approval.blocked} className="h-10">
-              Approve and post draft bill to Xero
-            </Button>
-            <p className="m-0 text-[12px] text-muted">{approval.explanation}</p>
-            <div className="flex gap-2">
-              <Button className="flex-1" disabled>
-                Hold and contact supplier
-              </Button>
-              {bankFailed && (
-                <Button className="flex-1" disabled>
-                  Mark bank details verified
-                </Button>
+          {(inv.assigned_approver_id || inv.held_at || inv.approved_at) && (
+            <section aria-label="Approval" className="flex flex-col gap-1 rounded-panel border border-line bg-surface px-4 py-3">
+              {inv.approved_at && (
+                <p className="m-0">
+                  Approved by <span className="font-medium">{nameOf(inv.approver_id)}</span> on <span className="tabular-nums">{formatDateTime(inv.approved_at)}</span>
+                  {inv.post_requested_at ? ". Posting to Xero requested." : "."}
+                </p>
               )}
-              <Button variant="danger" disabled>
-                Reject
-              </Button>
-            </div>
-            <p className="m-0 text-[12px] text-muted">Hold, verify and reject are added with approvals.</p>
-          </div>
+              {inv.assigned_approver_id && !inv.approved_at && (
+                <p className="m-0">
+                  Assigned for approval to <span className="font-medium">{nameOf(inv.assigned_approver_id)}</span>.
+                </p>
+              )}
+              {inv.held_at && (
+                <p className="m-0 text-review-fg">
+                  On hold since <span className="tabular-nums">{formatDateTime(inv.held_at)}</span>: {inv.hold_note}
+                </p>
+              )}
+            </section>
+          )}
+
+          <DecisionPanel
+            invoiceId={inv.id}
+            canDecide={canDecide}
+            approveBlocker={isOpen ? ((blocker.data as string | null) ?? null) : approval.explanation}
+            overrideNeeded={overrideNeeded}
+            canSendBack={status === "ready"}
+            onHold={inv.held_at ? { note: inv.hold_note } : null}
+            open={isOpen}
+            assignee={inv.assigned_approver_id}
+            approvers={((approvers.data ?? []) as { user_id: string; full_name: string }[]).map((a) => ({ id: a.user_id, name: shortName(a.full_name) }))}
+            bankFailed={bankFailed}
+          />
         </section>
       </div>
     </div>

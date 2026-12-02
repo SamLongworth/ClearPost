@@ -1,0 +1,134 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { decide, type DecisionState } from "../decisionActions";
+
+type Mode = null | "reject" | "send_back" | "hold" | "assign";
+
+const textareaClass = "min-h-16 rounded-control border border-line-strong bg-surface px-2 py-1.5 text-ink";
+
+/**
+ * The actions on the detail screen. The primary action is disabled with the database's own reason
+ * (why_cannot_approve) whenever this person cannot approve; the database checks everything again.
+ */
+export function DecisionPanel(props: {
+  invoiceId: string;
+  canDecide: boolean; // admin or approver
+  approveBlocker: string | null;
+  overrideNeeded: boolean; // an admin approving an invoice assigned to someone else
+  canSendBack: boolean;
+  onHold: { note: string | null } | null;
+  open: boolean; // still awaiting a decision
+  assignee: string | null;
+  approvers: { id: string; name: string }[];
+  bankFailed: boolean;
+}) {
+  const [state, action, pending] = useActionState<DecisionState, FormData>(decide, {});
+  const [mode, setMode] = useState<Mode>(null);
+  const blocked = props.approveBlocker !== null || !props.canDecide;
+
+  return (
+    <div className="flex flex-col gap-2" aria-label="Actions">
+      <form action={action} className="flex flex-col gap-2">
+        <input type="hidden" name="invoiceId" value={props.invoiceId} />
+        <input type="hidden" name="action" value="approve" />
+        {props.open && props.canDecide && !blocked && (
+          <label className="flex flex-col gap-1 text-[12px] text-muted">
+            {props.overrideNeeded ? "Comment (required: this invoice is assigned to someone else, so this is an admin override)" : "Comment (optional)"}
+            <textarea name="text" className={textareaClass} required={props.overrideNeeded} maxLength={1000} />
+          </label>
+        )}
+        <Button type="submit" variant="primary" disabled={blocked || pending || !props.open} className="h-10">
+          {pending ? "Saving" : "Approve and post draft bill to Xero"}
+        </Button>
+        <p className="m-0 text-[12px] text-muted">
+          {!props.canDecide ? "Only admins and approvers can approve invoices." : (props.approveBlocker ?? "Posting to Xero is added in the next stage; approving records the decision now.")}
+        </p>
+      </form>
+
+      {props.open && props.canDecide && (
+        <div className="flex flex-wrap gap-2">
+          {props.onHold ? (
+            <form action={action}>
+              <input type="hidden" name="invoiceId" value={props.invoiceId} />
+              <input type="hidden" name="action" value="release" />
+              <Button type="submit" disabled={pending}>
+                Release hold
+              </Button>
+            </form>
+          ) : (
+            <Button className="flex-1" onClick={() => setMode(mode === "hold" ? null : "hold")} aria-expanded={mode === "hold"}>
+              Hold and contact supplier
+            </Button>
+          )}
+          {props.bankFailed && (
+            <Button className="flex-1" disabled title="Added later in Week 3 (admins only).">
+              Mark bank details verified
+            </Button>
+          )}
+          {props.canSendBack && (
+            <Button onClick={() => setMode(mode === "send_back" ? null : "send_back")} aria-expanded={mode === "send_back"}>
+              Send back to review
+            </Button>
+          )}
+          <Button onClick={() => setMode(mode === "assign" ? null : "assign")} aria-expanded={mode === "assign"}>
+            Assign
+          </Button>
+          <Button variant="danger" onClick={() => setMode(mode === "reject" ? null : "reject")} aria-expanded={mode === "reject"}>
+            Reject
+          </Button>
+        </div>
+      )}
+
+      {mode && mode !== "assign" && (
+        <form action={action} className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-3" onSubmit={() => setMode(null)}>
+          <input type="hidden" name="invoiceId" value={props.invoiceId} />
+          <input type="hidden" name="action" value={mode} />
+          <label className="flex flex-col gap-1 text-[12px] text-muted">
+            {mode === "reject" ? "Why is it rejected? (required)" : mode === "hold" ? "Note: what are you waiting for? (required)" : "What needs reviewing? (required)"}
+            <textarea name="text" className={textareaClass} required maxLength={1000} />
+          </label>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" variant={mode === "reject" ? "danger" : "secondary"} disabled={pending}>
+              {mode === "reject" ? "Reject invoice" : mode === "hold" ? "Put on hold" : "Send back"}
+            </Button>
+            <Button size="sm" onClick={() => setMode(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {mode === "assign" && (
+        <form action={action} className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-3" onSubmit={() => setMode(null)}>
+          <input type="hidden" name="invoiceId" value={props.invoiceId} />
+          <input type="hidden" name="action" value="assign" />
+          <label className="flex flex-col gap-1 text-[12px] text-muted">
+            Approver
+            <select name="assignee" defaultValue={props.assignee ?? ""} className="h-(--h-button) rounded-control border border-line-strong bg-surface px-2 text-ink">
+              <option value="">Nobody (any approver)</option>
+              {props.approvers.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={pending}>
+              Save assignment
+            </Button>
+            <Button size="sm" onClick={() => setMode(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <p role="status" className={`m-0 text-[12px] ${state.error ? "font-medium text-flagged-fg" : "text-ready-fg"}`}>
+        {state.error ?? state.ok ?? ""}
+      </p>
+    </div>
+  );
+}

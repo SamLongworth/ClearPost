@@ -17,6 +17,10 @@ async function clearTestJobs(): Promise<void> {
   if (ids.length === 0) return;
   const { error: delError } = await service.from("jobs").delete().in("tenant_id", ids).in("status", ["queued", "running"]);
   if (delError) throw new Error("Could not clear leftover test jobs.");
+  // Invoices that earlier test runs left mid-extraction (for example a spending-limit test) would otherwise
+  // pile up and be swept by the next run's sweeper tests. Park them as failed.
+  const { error: parkError } = await service.from("invoices").update({ status: "failed", error: "Left over from an earlier test run." }).in("tenant_id", ids).eq("status", "extracting");
+  if (parkError) throw new Error("Could not park leftover test invoices.");
 }
 
 export default async function setup(): Promise<() => Promise<void>> {
