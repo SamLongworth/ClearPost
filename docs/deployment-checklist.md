@@ -1,5 +1,8 @@
 # Deployment checklist: staging now, production later
 
+**In a hurry? The six steps for staging are in `docs/staging-quickstart.md`.** This file is the full reference,
+production included.
+
 Everything here is done by you, in each service's dashboard. **Nothing secret is written in this file or in
 chat:** you create every secret fresh, paste it straight into Vercel, and keep it only in your password
 manager. Where you need to run a command, it runs in your own terminal.
