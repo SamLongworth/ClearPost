@@ -27,8 +27,8 @@ only when you decide to upgrade.
    - Or use a subdomain you own, e.g. `https://staging.<your-domain>`. That needs a DNS record.
    - Write the address down: it is **APP_BASE_URL** below. It must be `https`, with no path.
    - Preview deployments get a new address each time, so the Xero connection only works on this one.
-3. **Do not reuse the hosted Supabase project you already have.** Staging must contain only fake data, so it
-   gets a new, empty project (Part 1).
+3. **Staging reuses what you already have** (decided 2026-12-04): your existing hosted Supabase project, which
+   holds fake data only, and your existing Xero development app. Only production gets new ones, later.
 4. **The free plans have limits you will notice on staging:**
    - **Vercel Hobby:** the background worker runs **once a day**, at some point within the hour it is set for.
      Uploading an invoice and connecting Xero still start work straight away, as they do now. For anything
@@ -39,16 +39,20 @@ only when you decide to upgrade.
 
 ---
 
-## Part 1. Supabase: the staging project 🟢
+## Part 1. Supabase: your existing project becomes staging 🟢
 
-Use a **separate Supabase organisation** for staging, e.g. "Clearpost Staging", on the **Free** plan. Later,
-production goes in its own organisation, upgraded to Pro. Billing is per organisation, so this keeps
-staging free once production is paid.
+Your existing hosted project becomes staging. It stays on the **Free** plan. Production comes later, as a new
+project in its **own** organisation, upgraded to Pro (Part 6). Billing is per organisation, so staging stays
+free.
 
-1. **New project.**
-   - Name: `clearpost-staging`.
-   - Region: **West Europe (London)**, `eu-west-2`. The region cannot be changed later.
-   - Database password: generate a long one in your password manager. You need it in step 7.
+1. **Check the project.**
+   - **Region:** shown under **Project Settings > General**. **West Europe (London)**, `eu-west-2`, is best.
+     The region can't be changed, but for staging (fake data only) another region is acceptable; pages are
+     just a little slower. Production must be London.
+   - **Name:** optionally rename it to `clearpost-staging` under **Project Settings > General**, so it can't be
+     mistaken for production later.
+   - **Database password:** if you don't have it in your password manager, reset it under **Database >
+     Settings**. You need it in step 9.
 2. **Authentication > Sign In / Providers.**
    - **Allow new users to sign up: OFF.** People are only ever invited.
    - **Allow anonymous sign-ins: OFF.**
@@ -85,10 +89,11 @@ staging free once production is paid.
 9. **Apply the migrations**, in your own terminal from the project folder:
    ```
    npx supabase login
-   npx supabase link --project-ref <staging project ref>
+   npx supabase link --project-ref <this project's ref>
    npm run db:push
    ```
    - `db:push` shows the migration list, then a dry run, then asks you to confirm the real push.
+   - This applies the migrations still waiting for this project (0022 to 0034, and any newer ones).
    - **Never run `supabase/seed.sql` against a hosted project.** It holds development users. `db push` does
      not run it.
    - Afterwards, `npx supabase link` back to your usual project if you use one.
@@ -102,10 +107,28 @@ staging free once production is paid.
     The publishable and secret keys are the current defaults. Clearpost has only been tested with the legacy
     `anon` and `service_role` keys, so if sign-in fails in Part 5, switch to the legacy keys (on the same page)
     and tell me.
-12. **The first staging user**, which is you, as admin of a fake organisation.
+12. **Lock out the development accounts.** The seeded test users all share one password, which is written
+    in this repository. On a site anyone can reach, anyone could sign in as them. Check for them in the
+    **SQL Editor**:
+    ```sql
+    select email from auth.users where email like '%example.test';
+    ```
+    If any are listed, lock them out. Their fake data stays, so it can still be used for testing:
+    ```sql
+    update auth.users set encrypted_password = null, banned_until = '2999-01-01' where email like '%example.test';
+    ```
+13. **Your own staging account**, as admin of a fake organisation.
     - **Authentication > Users > Add user > Create new user**: your email, a password from your password
-      manager, and **Auto Confirm User** ticked.
-    - Then run this in the **SQL Editor**. Replace the email. Nothing secret is in it.
+      manager, and **Auto Confirm User** ticked. Skip this if your account is already there.
+    - If the fake **Hartley & Webb** organisation is there (`select slug from public.tenants;`), make
+      yourself its admin. Replace the email; nothing secret is in it.
+      ```sql
+      insert into public.memberships (user_id, tenant_id, role)
+      select u.id, t.id, 'admin' from auth.users u, public.tenants t
+      where u.email = 'you@example.com' and t.slug = 'hartley-webb'
+      on conflict do nothing;
+      ```
+    - If it isn't, create a fake organisation instead:
       ```sql
       with t as (
         insert into public.tenants (name, slug) values ('Staging Test Ltd (fake)', 'staging-test') returning id
@@ -113,6 +136,12 @@ staging free once production is paid.
       insert into public.memberships (user_id, tenant_id, role)
       select u.id, t.id, 'admin' from auth.users u, t where u.email = 'you@example.com';
       ```
+14. **Anything already encrypted in this project stays unreadable to staging.** Staging gets new encryption
+    keys (Part 3), so it can't read Xero tokens or bank details stored earlier under other keys.
+    - If a Xero connection is already there, disconnect and reconnect the Demo Company in the smoke test
+      (Part 5).
+    - Fake invoices checked earlier may show "bank details could not be read" warnings. That is expected, and
+      only on old fake data.
 
 ---
 
@@ -147,7 +176,8 @@ off without touching the other. **Never use the Default workspace.** It cannot h
 ## Part 3. Vercel: the staging project 🟢
 
 1. **Account:** Hobby (free).
-2. **Add New > Project.** Import this GitHub repository, and name the project `clearpost-staging`.
+2. **Add New > Project.** Import this GitHub repository, and name the project `clearpost-staging`. If you
+   already have a Vercel project for Clearpost, use that instead: it becomes staging.
    - Framework: **Next.js**.
    - **Leave Build Command, Output Directory and Install Command on their defaults.** `vercel.ts` in the
      repository sets the build command, which runs the deployment guard first. A dashboard override would skip
@@ -169,8 +199,8 @@ off without touching the other. **Never use the Default workspace.** It cannot h
    | `ENCRYPTION_KEY_CURRENT` | `1` | type it |
    | `BANK_HASH_KEY` 🔒 | a new 32-byte key | generate (below) |
    | `CRON_SECRET` 🔒 | a new random string | generate (below) |
-   | `XERO_CLIENT_ID` | the staging Xero app's client id | Part 4 |
-   | `XERO_CLIENT_SECRET` 🔒 | the staging Xero app's secret | Part 4 |
+   | `XERO_CLIENT_ID` | your development Xero app's client id | Part 4 |
+   | `XERO_CLIENT_SECRET` 🔒 | your development Xero app's secret | Part 4 |
    | `XERO_REDIRECT_URI` | `<APP_BASE_URL>/api/xero/callback` | type it |
    | `XERO_USE_PKCE` | `false` | type it |
    | `XERO_MAX_CONNECTIONS` | `5` | the Xero Starter limit |
@@ -212,21 +242,21 @@ off without touching the other. **Never use the Default workspace.** It cannot h
 
 ---
 
-## Part 4. Xero: the staging and production apps 🟢
+## Part 4. Xero: your development app serves staging too; production gets its own 🟢
 
-Each environment has its **own Xero app**, so the development, staging and production connections never
-count against each other. Keep your existing development app (with `http://localhost:3000/...`) for your
-computer only.
+Staging reuses your **existing development app**. Development and staging then share its Starter limit of
+5 connected organisations, which is fine because both only ever connect the Demo Company. Production gets
+its **own** app (step 5), so a client's connection never shares anything with development or staging.
 
-1. **developer.xero.com > My Apps > New app**, for staging.
-   - **App name:** `Clearpost Staging`.
-   - **Integration type: Web app.**
-   - **Company or application URL:** your staging APP_BASE_URL.
-   - **Redirect URI:** `<APP_BASE_URL>/api/xero/callback`.
+1. **developer.xero.com > My Apps > your existing app > Configuration.**
+   - **Add a redirect URI:** `<APP_BASE_URL>/api/xero/callback`. Keep the `http://localhost:3000/...` one: your
+     computer still needs it.
      - It must be https and match exactly, character for character, with no trailing slash.
-   - **Plan: Starter** (free): up to 5 connected organisations, 1,000 API calls per organisation per day.
-2. **Configuration > Generate a secret.** It is shown once: paste it straight into Vercel as
-   `XERO_CLIENT_SECRET`. The client id goes in `XERO_CLIENT_ID`.
+   - Leave the app type (Web app) and the plan (Starter) as they are.
+2. **The same client id and secret as on your computer.** Copy them into Vercel as `XERO_CLIENT_ID` and
+   `XERO_CLIENT_SECRET`, from your password manager or your own `.env.local`.
+   - Don't generate a new secret: that could stop your computer's connection working until you update it
+     there too.
 3. **Scopes:** nothing to set. Clearpost asks for the granular scopes when connecting (`accounting.invoices`,
    `accounting.attachments`, `accounting.contacts.read`, `accounting.settings.read`, `offline_access`).
 4. **Staging connects to the Demo Company only.** Clearpost now refuses any other organisation on staging,
