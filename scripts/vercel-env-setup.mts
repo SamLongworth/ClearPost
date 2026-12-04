@@ -70,6 +70,7 @@ function cli(args: string[], stdin = ""): { status: number | null; error?: strin
 
 async function main() {
   // 1. Signed in, and linked to a project.
+  console.log("Checking your Vercel sign-in (the first run downloads the Vercel tool and can take up to a minute)...");
   const who = cli(["whoami"]);
   if (who.status !== 0) throw new Error(`You are not signed in to Vercel. Run: ${CLI} login`);
   if (!existsSync(".vercel/project.json")) throw new Error(`This folder is not linked to a Vercel project. Run: ${CLI} link`);

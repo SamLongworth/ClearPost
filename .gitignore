@@ -15,3 +15,6 @@ supabase/.temp/
 .supabase-start.log
 evals/fixtures/
 evals/reports/
+
+.vercel
+.env*

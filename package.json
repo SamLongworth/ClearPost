@@ -26,7 +26,7 @@
     "gate:week3": "node --env-file=.env.local scripts/xero-live.mjs --gate",
     "marketing:brand": "node scripts/marketing-brand-assets.mjs",
     "test:marketing": "playwright test -c playwright.marketing.config.ts",
-    "vercel:env:staging": "node scripts/vercel-env-setup.mts"
+    "vercel:env:staging": "node --no-warnings scripts/vercel-env-setup.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
