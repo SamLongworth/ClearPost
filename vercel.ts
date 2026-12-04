@@ -14,9 +14,14 @@ type VercelConfig = {
 //     needs Vercel Pro; the deployment guard refuses production without it.
 //   - the build first runs the deployment guard, which refuses a deploy with a missing or invalid setting.
 // Keep the default schedule in step with DAILY_WORKER_SCHEDULE in lib/env/deployConfig.ts (a unit test checks).
+// Only a non-empty string counts; anything else (unset, empty, or not a string at all, as Vercel's own
+// evaluation of this file once produced) falls back to the daily schedule.
+const fromEnv: unknown = process.env.CLEARPOST_WORKER_SCHEDULE;
+const schedule: string = typeof fromEnv === "string" && fromEnv.trim() !== "" ? fromEnv.trim() : "0 6 * * *";
+
 export const config: VercelConfig = {
   framework: "nextjs",
   regions: ["lhr1"],
   buildCommand: "node scripts/deploy-guard.mts && next build",
-  crons: [{ path: "/api/worker", schedule: process.env.CLEARPOST_WORKER_SCHEDULE?.trim() || "0 6 * * *" }],
+  crons: [{ path: "/api/worker", schedule }],
 };
