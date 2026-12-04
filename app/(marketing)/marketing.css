@@ -235,6 +235,14 @@
   align-items: center;
   gap: 16px;
 }
+@media (min-width: 1024px) {
+  .mk-header-actions {
+    gap: 24px;
+  }
+}
+.mk a.mk-login-desktop {
+  color: var(--color-muted);
+}
 .mk a.mk-login-desktop {
   display: none;
 }
@@ -283,6 +291,7 @@
     display: flex;
     gap: 28px;
     margin-left: auto;
+    margin-right: 24px;
   }
   .mk a.mk-login-desktop {
     display: inline-flex;
@@ -297,11 +306,9 @@
   }
 }
 
-/* Hero: a full-width ink blue band, one column, text only. */
+/* Hero: plain, on the page background. Text only. */
 .mk-hero {
   padding: 56px 0 64px;
-  background: var(--color-accent);
-  color: #fff;
 }
 @media (min-width: 1024px) {
   .mk-hero {
@@ -317,7 +324,7 @@
   font-weight: 500;
   letter-spacing: -0.01em;
   text-wrap: balance;
-  color: #fff;
+  color: var(--color-ink);
 }
 @media (min-width: 640px) {
   .mk-hero h1 {
@@ -336,7 +343,7 @@
   margin-top: 20px;
   font-size: 18px;
   line-height: 28px;
-  color: var(--mk-band-muted);
+  color: var(--color-ink-secondary);
 }
 @media (min-width: 1024px) {
   .mk .mk-hero-lead {
@@ -353,71 +360,54 @@
   gap: 8px 24px;
   margin-top: 32px;
 }
-.mk .mk-btn-inverse,
-.mk a.mk-btn-inverse,
-.mk a.mk-btn-inverse:hover {
-  background: #fff;
-  color: var(--color-accent);
-}
-.mk a.mk-btn-inverse:hover {
-  background: var(--color-accent-tint);
-}
-.mk-hero .mk-btn:focus-visible,
-.mk-hero .mk-link-arrow:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-.mk a.mk-link-inverse {
-  color: #fff;
-}
-.mk .mk-hero-note {
-  margin-top: 16px;
-  color: var(--mk-band-muted);
-}
 
-/* Hero lines: three plain statements under the buttons */
+/* Hero lines: three plain statements under the buttons, below the subline in the hierarchy */
 .mk ul.mk-hero-lines {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   margin: 32px 0 0;
   padding: 0;
   list-style: none;
 }
 .mk-hero-lines li {
-  font-size: 18px;
-  line-height: 28px;
-  color: #fff;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--color-muted);
   text-wrap: balance;
 }
-@media (min-width: 1024px) {
-  .mk-hero-lines li {
-    font-size: 20px;
-    line-height: 30px;
-  }
+.mk .mk-hero-note {
+  margin-top: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-muted);
 }
 
-/* How it works: off-white, like the page, so the blue hero is the only band */
+/* How it works: the one full-width ink blue band. The sections above and below are off-white. */
 .mk-band {
-  padding: 56px 0 56px;
-  background: var(--color-page);
+  padding: 56px 0;
+  background: var(--color-accent);
+  color: #fff;
 }
 @media (min-width: 640px) {
   .mk-band {
-    padding: 72px 0 72px;
+    padding: 72px 0;
   }
 }
 @media (min-width: 1024px) {
   .mk-band {
-    padding: 96px 0 96px;
+    padding: 96px 0;
   }
 }
-.mk-steps {
+.mk-band h2 {
+  color: #fff;
+}
+.mk ol.mk-steps {
   display: grid;
-  margin-top: 40px;
+  margin-top: 64px;
 }
 .mk-step {
   padding: 24px 0;
-  border-top: 1px solid var(--color-line-strong);
+  border-top: 1px solid var(--mk-band-line);
 }
 .mk-step:first-child {
   border-top: 0;
@@ -428,11 +418,14 @@
   margin-bottom: 12px;
   font-family: var(--font-mono);
   font-size: 14px;
-  color: var(--color-muted);
+  color: #fff;
+}
+.mk-step h3 {
+  color: #fff;
 }
 .mk-step p {
   margin-top: 8px;
-  color: var(--color-ink-secondary);
+  color: var(--mk-band-muted);
 }
 @media (min-width: 1024px) {
   .mk-steps {
@@ -442,7 +435,7 @@
   .mk-step:first-child {
     padding: 0 32px;
     border-top: 0;
-    border-left: 1px solid var(--color-line-strong);
+    border-left: 1px solid var(--mk-band-line);
   }
   .mk-step:first-child {
     padding-left: 0;

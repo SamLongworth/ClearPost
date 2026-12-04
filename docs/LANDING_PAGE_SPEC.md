@@ -66,7 +66,7 @@ Single route, about three screens on desktop. Sections in order:
 
 1. Header (sticky)
 2. Hero
-3. How it works (off-white)
+3. How it works (the one ink blue band)
 4. Checks (interactive grid, five tiles)
 5. What Clearpost does and doesn't do
 6. Trust strip
@@ -135,7 +135,7 @@ Colour use on the page: neutral almost everywhere; ink blue for the logo, button
 
 ## 4. Hero
 
-Layout (plain, 2026-12-04): a full-width ink blue (#23407A) band, text only, one column, left-aligned inside the container. No image, no animation, no motion. H1 white at 56 px on desktop (48 px from 640 px, 36 px on a phone), weight 500, subline in #C9D3E8, an inverse primary button (white, ink blue text) and a white text link, then three plain lines in white (no icons) and the small Xero line in #C9D3E8.
+Layout (plain, white, 2026-12-04): text only, on the page background, one column, left-aligned inside the container. No image, no animation, no motion. H1 in #14181F at 56 px on desktop (48 px from 640 px, 36 px on a phone), weight 500; subline in #3A4350; an ink blue primary button with white text and the plain text link See how it works in ink blue.
 
 Copy:
 - H1: **Supplier invoices, read and checked, ready to post in Xero.**
@@ -144,20 +144,20 @@ Copy:
 - Secondary link: See how it works (scrolls to `#how-it-works`).
 - Small line below (14px, tertiary): Works with Xero today. Sage is next.
 
-Three lines under the buttons (white, 18 px, 20 px on desktop):
+Three lines under the buttons (#5B6572, 16 px, below the subline in the hierarchy; the Xero line is 14 px, same colour):
 - Every invoice is checked against your records before it reaches Xero.
 - Changed bank details are flagged before you pay.
 - Nothing posts until a named person approves.
 
 There is no hero visual. The site is deliberately plain, so it does not read as an AI product.
 
-How it works is on the off-white page background, so two blue bands never touch.
+How it works is the one full-width ink blue band on the page (white heading and step numbers, #C9D3E8 body); the sections above and below are off-white.
 
 Don't use the Xero logo or colours anywhere. Write "Xero" as text only.
 
 ---
 
-## 5. How it works (off-white)
+## 5. How it works (ink blue band)
 
 Full-width band, background #23407A, text white, muted text #C9D3E8. Contents within the 1120 container.
 

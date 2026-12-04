@@ -8,10 +8,10 @@ export function Hero() {
           <h1 id="hero-title">Supplier invoices, read and checked, ready to post in Xero.</h1>
           <p className="mk-hero-lead">Clearpost reads each invoice, checks it against your records and queues it for a named approver. Nothing posts until they say so.</p>
           <div className="mk-hero-actions">
-            <a href="#walkthrough" className="mk-btn mk-btn-inverse">
+            <a href="#walkthrough" className="mk-btn">
               Request a walkthrough
             </a>
-            <a href="#how-it-works" className="mk-link-arrow mk-link-inverse">
+            <a href="#how-it-works" className="mk-link-arrow">
               See how it works <Arrow />
             </a>
           </div>
