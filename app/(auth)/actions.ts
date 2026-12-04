@@ -13,7 +13,13 @@ export async function signIn(_prev: SignInState, formData: FormData): Promise<Si
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   // One message for every failure, so the form never reveals which emails exist.
-  if (error) return { error: "The email address or password is incorrect." };
+  if (error) {
+    // The screen never says why, but the operator needs to: only Supabase's error code and status are logged
+    // (for example invalid_credentials, email_not_confirmed, user_banned, invalid_api_key), never the email,
+    // the password or the message text.
+    console.error(`sign-in failed: ${error.code ?? "no_code"} (status ${error.status ?? "unknown"})`);
+    return { error: "The email address or password is incorrect." };
+  }
 
   redirect("/");
 }
