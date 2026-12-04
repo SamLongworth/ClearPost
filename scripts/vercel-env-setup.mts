@@ -36,7 +36,8 @@ function ask(question: string, hidden: boolean): Promise<string> {
       stdin.pause();
       stdin.removeListener("data", onData);
       stdin.removeListener("end", onEnd);
-      process.stdout.write("\n");
+      // A hidden answer shows only its length, so you can tell a paste arrived without it being displayed.
+      process.stdout.write(hidden && typeof result === "string" ? `[${result.length} characters received]\n` : "\n");
       if (result instanceof Error) reject(result);
       else resolve(result);
     };
