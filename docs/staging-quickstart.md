@@ -15,10 +15,24 @@ Nothing here costs money.
 
 3. **Xero:** in your existing app, add the redirect URI `https://<staging address>/api/xero/callback`.
 
-4. **Vercel:** import the repository, add the variables in the table (Part 3, step 3), and deploy.
-   - Generate each secret in your terminal, with a fresh output each time:
-     `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
-   - If the build says **DEPLOY REFUSED**, it lists which variables to fix.
+4. **Vercel:** create the project first, then let a script add the settings.
+   - On vercel.com: **Add New > Project**, import the repository, click **Deploy**. This first build is
+     refused (**DEPLOY REFUSED**); that's expected. Note the project's address: that's your staging address.
+   - In your terminal, in the project folder, run these one at a time. The first two sign you in and link the
+     folder to the project:
+     ```powershell
+     npx vercel@68.6.0 login
+     ```
+     ```powershell
+     npx vercel@68.6.0 link
+     ```
+     ```powershell
+     npm run vercel:env:staging
+     ```
+   - The script asks for the staging address, then the Supabase, Anthropic and Xero values (hidden as you type
+     or paste). It generates the three random secrets itself and never shows them. Nothing is sent until you
+     type `yes`, and it never deploys.
+   - Then in Vercel: **Deployments > ⋯ > Redeploy**. If it says **DEPLOY REFUSED**, send me the list of names.
 
 5. **Check:**
    - `https://<staging address>/api/health` shows `{"status":"ok"}`;

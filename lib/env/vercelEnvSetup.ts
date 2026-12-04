@@ -1,0 +1,83 @@
+/*
+  The variables for a STAGING Vercel project, and how they are sent (scripts/vercel-env-setup.mts).
+  Pure logic, so it is unit-tested without Vercel: which variables are fixed, which are asked for, which are
+  generated, and how each is passed to the Vercel CLI.
+
+  Secrets never appear in a command line (it would show in process lists and shell history): each value goes to
+  the CLI on its standard input. Relative imports only (the script runs in plain Node).
+*/
+import { randomBytes } from "node:crypto";
+
+export type Spec = { name: string; sensitive: boolean };
+
+/** Fixed staging values. None is secret. */
+export function fixedValues(baseUrl: string): Record<string, string> {
+  return {
+    CLEARPOST_ENV: "staging",
+    CLEARPOST_PLAN: "free",
+    CLEARPOST_PRODUCTION_SUPABASE_REF: "not-created",
+    APP_BASE_URL: baseUrl,
+    XERO_REDIRECT_URI: `${baseUrl}/api/xero/callback`,
+    ENCRYPTION_KEY_CURRENT: "1",
+    XERO_USE_PKCE: "false",
+    XERO_MAX_CONNECTIONS: "5",
+    XERO_POSTING_ENABLED: "true",
+    AI_PROVIDER: "live",
+    AI_SPEND_CAP_USD: "20",
+    AI_TENANT_SPEND_CAP_USD: "5",
+    USD_GBP_RATE: "0.79",
+    EMAIL_TRANSPORT: "outbox",
+    RETENTION_MODE: "dry-run",
+  };
+}
+
+/** Asked for, in this order. `hidden` values are typed or pasted without being shown. */
+export const PROMPTED: { name: string; label: string; hidden: boolean; sensitive: boolean }[] = [
+  { name: "NEXT_PUBLIC_SUPABASE_URL", label: "Supabase Project URL (https://<ref>.supabase.co)", hidden: false, sensitive: false },
+  { name: "NEXT_PUBLIC_SUPABASE_ANON_KEY", label: "Supabase publishable (anon) key", hidden: true, sensitive: false },
+  { name: "SUPABASE_SERVICE_ROLE_KEY", label: "Supabase secret (service role) key", hidden: true, sensitive: true },
+  { name: "ANTHROPIC_API_KEY", label: "Anthropic staging key", hidden: true, sensitive: true },
+  { name: "XERO_CLIENT_ID", label: "Xero client id", hidden: false, sensitive: false },
+  { name: "XERO_CLIENT_SECRET", label: "Xero client secret", hidden: true, sensitive: true },
+];
+
+/** Fresh random secrets, made here and sent straight to Vercel: never printed, never saved. */
+export function generatedSecrets(random: (n: number) => Buffer = randomBytes): Record<string, string> {
+  const key = () => random(32).toString("base64");
+  return { ENCRYPTION_KEYS: `1:${key()}`, BANK_HASH_KEY: key(), CRON_SECRET: key() };
+}
+
+/** What each name is sent as: secrets are Sensitive (unreadable afterwards), plain settings are not. */
+export function specsFor(values: Record<string, string>): Spec[] {
+  const secretNames = new Set(["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "XERO_CLIENT_SECRET", "ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET"]);
+  return Object.keys(values).map((name) => ({ name, sensitive: secretNames.has(name) }));
+}
+
+/** The staging address: https, a host, nothing after it. Returns it without a trailing slash, or null. */
+export function normaliseBaseUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:" || u.search || u.hash || (u.pathname !== "/" && u.pathname !== "")) return null;
+    return u.origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Arguments for `vercel env add` (after the CLI itself). The value is NOT here: it goes on stdin. */
+export function addArgs(spec: Spec): string[] {
+  return ["env", "add", spec.name, "--environment", "production,preview", spec.sensitive ? "--sensitive" : "--no-sensitive", "--force", "--yes"];
+}
+
+export type Runner = (args: string[], stdin: string) => { status: number | null; error?: string };
+
+/** Sends every variable, one CLI call each, stopping at the first failure. Returns the names set. */
+export function sendAll(values: Record<string, string>, run: Runner): { set: string[]; failed: { name: string; why: string } | null } {
+  const set: string[] = [];
+  for (const spec of specsFor(values)) {
+    const r = run(addArgs(spec), values[spec.name]);
+    if (r.status !== 0) return { set, failed: { name: spec.name, why: r.error ?? `the Vercel CLI exited with code ${r.status}` } };
+    set.push(spec.name);
+  }
+  return { set, failed: null };
+}
