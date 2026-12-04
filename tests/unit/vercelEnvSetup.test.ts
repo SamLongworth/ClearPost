@@ -10,8 +10,8 @@ const BASE = "https://clearpost-abc.vercel.app";
 // Throwaway values made up in this test, never real settings.
 const answers: Record<string, string> = {
   NEXT_PUBLIC_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-test-value",
-  SUPABASE_SERVICE_ROLE_KEY: "service-test-value",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: `sb_publishable_${"a".repeat(30)}`,
+  SUPABASE_SERVICE_ROLE_KEY: `sb_secret_${"b".repeat(30)}`,
   ANTHROPIC_API_KEY: "anthropic-test-value",
   XERO_CLIENT_ID: "xero-id-test",
   XERO_CLIENT_SECRET: "xero-secret-test-value",

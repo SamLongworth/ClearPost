@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { appEnv, isDeployment, isProduction } from "@/lib/env/appEnv";
+import { supabaseKeyProblem } from "@/lib/env/supabaseKeys";
 import { checkDeployConfig, DAILY_WORKER_SCHEDULE, isValidCron, PRODUCTION_WORKER_SCHEDULE, runsAtMostDaily, supabaseRef, workerSchedule } from "@/lib/env/deployConfig";
 import { contentSecurityPolicy, newNonce, staticSecurityHeaders } from "@/lib/security/headers";
 import { mustRefuseNonDemo } from "@/lib/xero/demoOnly";
@@ -19,8 +20,8 @@ function stagingEnv(over: Record<string, string | undefined> = {}): Record<strin
     CLEARPOST_ENV: "staging",
     CLEARPOST_PRODUCTION_SUPABASE_REF: PROD_REF,
     NEXT_PUBLIC_SUPABASE_URL: `https://${STAGING_REF}.supabase.co`,
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: `anon-${b64(24)}`,
-    SUPABASE_SERVICE_ROLE_KEY: `service-${b64(24)}`,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: `sb_publishable_${randomBytes(20).toString("hex")}`,
+    SUPABASE_SERVICE_ROLE_KEY: `sb_secret_${randomBytes(20).toString("hex")}`,
     APP_BASE_URL: "https://staging.example.test",
     ENCRYPTION_KEYS: `1:${b64(32)}`,
     BANK_HASH_KEY: b64(32),
@@ -61,6 +62,37 @@ describe("which environment", () => {
     expect(() => appEnv({ CLEARPOST_ENV: "prod" })).toThrow('must be "staging" or "production"');
     expect(isDeployment({ VERCEL: "1" })).toBe(true);
     expect(isDeployment({ NODE_ENV: "production" })).toBe(false);
+  });
+});
+
+describe("Supabase keys", () => {
+  const jwt = (role: string) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ role })).toString("base64url")}.signature_part_here`;
+  it("accepts the new and the legacy shapes, each only in its own place", () => {
+    expect(supabaseKeyProblem("anon", `sb_publishable_${"x".repeat(30)}`)).toBeNull();
+    expect(supabaseKeyProblem("service", `sb_secret_${"x".repeat(30)}`)).toBeNull();
+    expect(supabaseKeyProblem("anon", jwt("anon"))).toBeNull();
+    expect(supabaseKeyProblem("service", jwt("service_role"))).toBeNull();
+  });
+
+  it("catches the usual mistakes, without echoing the value", () => {
+    const secret = `sb_secret_${"y".repeat(30)}`;
+    expect(supabaseKeyProblem("anon", secret)).toContain("SECRET key");
+    expect(supabaseKeyProblem("service", `sb_publishable_${"y".repeat(30)}`)).toContain("PUBLISHABLE key");
+    expect(supabaseKeyProblem("anon", jwt("service_role"))).toContain('"service_role"');
+    expect(supabaseKeyProblem("service", jwt("anon"))).toContain('"anon"');
+    expect(supabaseKeyProblem("anon", "sb_publishable_abc")).toContain("cut short");
+    expect(supabaseKeyProblem("anon", "sb_publishable_" + "z".repeat(20) + " " + "z".repeat(20))).toContain("space");
+    expect(supabaseKeyProblem("anon", "some-random-text")).toContain("not in a recognised format");
+    expect(supabaseKeyProblem("anon", "")).toContain("empty");
+    expect(supabaseKeyProblem("anon", secret) ?? "").not.toContain("yyyy");
+  });
+
+  it("the deployment guard refuses a wrong key, naming the variable", () => {
+    const text = errorsFor(stagingEnv({ NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-test-value" })).join("\n");
+    expect(text).toContain("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+    expect(text).toContain("not in a recognised format");
+    expect(text).not.toContain("anon-test-value");
+    expect(errorsFor(stagingEnv({ SUPABASE_SERVICE_ROLE_KEY: `sb_publishable_${"q".repeat(30)}` })).join()).toContain("PUBLISHABLE key");
   });
 });
 
@@ -123,7 +155,8 @@ describe("deployment guard", () => {
     const one = (over: Record<string, string | undefined>, expected: string) => expect(errorsFor(stagingEnv(over)).join("\n")).toContain(expected);
     one({ CLEARPOST_ENV: "prod" }, "CLEARPOST_ENV");
     one({ NODE_ENV: "development" }, "NODE_ENV");
-    one({ SUPABASE_SERVICE_ROLE_KEY: "same-key-value", NEXT_PUBLIC_SUPABASE_ANON_KEY: "same-key-value" }, "not the anon key");
+    const same = `sb_publishable_${"a".repeat(30)}`;
+    one({ SUPABASE_SERVICE_ROLE_KEY: same, NEXT_PUBLIC_SUPABASE_ANON_KEY: same }, "not the anon key");
     one({ APP_BASE_URL: "http://staging.example.test" }, "APP_BASE_URL");
     one({ APP_BASE_URL: "https://staging.example.test/app" }, "APP_BASE_URL");
     one({ ENCRYPTION_KEYS: `1:${b64(16)}` }, "ENCRYPTION_KEYS");

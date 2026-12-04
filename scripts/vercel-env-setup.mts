@@ -13,6 +13,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { checkDeployConfig } from "../lib/env/deployConfig.ts";
+import { supabaseKeyProblem } from "../lib/env/supabaseKeys.ts";
 import { fixedValues, generatedSecrets, normaliseBaseUrl, PROMPTED, sendAll, specsFor } from "../lib/env/vercelEnvSetup.ts";
 
 const CLI = process.env.VERCEL_CLI?.trim() || "npx vercel@68.6.0";
@@ -111,12 +112,63 @@ async function main() {
   }
   Object.assign(values, generatedSecrets());
 
+  // 3b. Ask Supabase itself whether it accepts each key (the usual setup mistake is a wrong or cut-off paste).
+  const keyProblems = [
+    supabaseKeyProblem("anon", values.NEXT_PUBLIC_SUPABASE_ANON_KEY) && `NEXT_PUBLIC_SUPABASE_ANON_KEY: ${supabaseKeyProblem("anon", values.NEXT_PUBLIC_SUPABASE_ANON_KEY)}`,
+    supabaseKeyProblem("service", values.SUPABASE_SERVICE_ROLE_KEY) && `SUPABASE_SERVICE_ROLE_KEY: ${supabaseKeyProblem("service", values.SUPABASE_SERVICE_ROLE_KEY)}`,
+  ].filter(Boolean) as string[];
+  if (!keyProblems.length) {
+    const base = values.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "");
+    // The publishable key is tried the way the app uses it: a sign-in with a made-up email. A valid key gets
+    // "invalid credentials" (HTTP 400); a rejected key gets HTTP 401, which is exactly what made every real
+    // sign-in fail on the first staging deploy. The secret key reads one row of the tenants table (a missing
+    // table, before the migrations, still means the key was accepted).
+    const checks: { name: string; run: () => Promise<Response> }[] = [
+      {
+        name: "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+        run: () =>
+          fetch(`${base}/auth/v1/token?grant_type=password`, {
+            method: "POST",
+            headers: { apikey: values.NEXT_PUBLIC_SUPABASE_ANON_KEY, "content-type": "application/json" },
+            body: JSON.stringify({ email: "key-check@example.invalid", password: "not-a-real-password" }),
+            signal: AbortSignal.timeout(15_000),
+          }),
+      },
+      {
+        name: "SUPABASE_SERVICE_ROLE_KEY",
+        // A legacy (eyJ...) key is sent as both apikey and bearer token, as Supabase's own library does; a new
+        // sb_secret_ key goes in apikey only.
+        run: () =>
+          fetch(`${base}/rest/v1/tenants?select=id&limit=1`, {
+            headers: { apikey: values.SUPABASE_SERVICE_ROLE_KEY, ...(values.SUPABASE_SERVICE_ROLE_KEY.startsWith("eyJ") ? { Authorization: `Bearer ${values.SUPABASE_SERVICE_ROLE_KEY}` } : {}) },
+            signal: AbortSignal.timeout(15_000),
+          }),
+      },
+    ];
+    for (const c of checks) {
+      try {
+        const res = await c.run();
+        if (res.status === 401 || res.status === 403) keyProblems.push(`${c.name}: Supabase REJECTED this key for ${new URL(base).host} (HTTP ${res.status}). Copy it again from that project's Project Settings > API Keys.`);
+      } catch {
+        keyProblems.push(`${c.name}: could not reach ${new URL(base).host} to check it. Check the Project URL and your internet connection.`);
+      }
+    }
+  }
+  if (keyProblems.length) {
+    console.error("\nA Supabase value is wrong. Nothing was sent:\n");
+    for (const p of keyProblems) console.error(`  - ${p}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log("\nSupabase accepted both keys.");
+
   // 4. Check against the deployment guard's rules, as a Vercel Preview build would see them.
   const { errors } = checkDeployConfig({ ...values, NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "preview" }, "build");
   if (errors.length) {
     console.error(`\nThe deployment guard would refuse these settings (${errors.length}). Nothing was sent:\n`);
     for (const e of errors) console.error(`  - ${e}`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   console.log("\nThe deployment guard accepts these settings. Names to be set, for Production and Preview:\n");
   for (const s of specsFor(values)) console.log(`  ${s.name}${s.sensitive ? "  (secret)" : ""}`);
@@ -128,7 +180,8 @@ async function main() {
   if (result.failed) {
     console.error(`\nStopped at ${result.failed.name}: ${result.failed.why}`);
     console.error(`Already set: ${result.set.join(", ") || "none"}. Run the script again to set them all (it overwrites).`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   console.log(`\nSet ${result.set.length} variables. Check the names in Vercel > Settings > Environment Variables, then Redeploy.`);
 }

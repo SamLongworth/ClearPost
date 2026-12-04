@@ -7,6 +7,7 @@
 */
 import { parseKeyring } from "../crypto/secretBox.ts";
 import { sentryDsnFrom } from "../observability/sentry.ts";
+import { supabaseKeyProblem } from "./supabaseKeys.ts";
 import { appEnv, AppEnvError, type AppEnv } from "./appEnv.ts";
 
 type Env = Record<string, string | undefined>;
@@ -88,7 +89,15 @@ export function checkDeployConfig(env: Env = process.env, phase: "build" | "runt
   const ref = supabaseRef(env.NEXT_PUBLIC_SUPABASE_URL);
   if (!ref) err("NEXT_PUBLIC_SUPABASE_URL must be the project's https://<project-ref>.supabase.co address (never a local one).");
   if (!env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()) err("NEXT_PUBLIC_SUPABASE_ANON_KEY is not set.");
+  else {
+    const p = supabaseKeyProblem("anon", env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    if (p) err(`NEXT_PUBLIC_SUPABASE_ANON_KEY: ${p}.`);
+  }
   if (!env.SUPABASE_SERVICE_ROLE_KEY?.trim()) err("SUPABASE_SERVICE_ROLE_KEY is not set.");
+  else {
+    const p = supabaseKeyProblem("service", env.SUPABASE_SERVICE_ROLE_KEY);
+    if (p) err(`SUPABASE_SERVICE_ROLE_KEY: ${p}.`);
+  }
   if (env.SUPABASE_SERVICE_ROLE_KEY?.trim() && env.SUPABASE_SERVICE_ROLE_KEY.trim() === env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()) {
     err("SUPABASE_SERVICE_ROLE_KEY must be the service role (secret) key, not the anon key.");
   }
