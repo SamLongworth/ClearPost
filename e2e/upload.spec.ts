@@ -63,8 +63,13 @@ test("upload to detail: an invoice is read, checked and shown with its document"
   await expect(page.getByRole("region", { name: "Approval", exact: true })).toContainText("Posting to Xero requested");
   await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Approved");
   await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Posting to Xero requested");
-  // Approving queued the posting (no worker runs in this test, so it stays queued).
-  await expect(page.getByRole("region", { name: "Posting to Xero" })).toContainText("Queued to post to Xero.");
+  // Approving queued the posting AND started the worker straight away (no scheduled run, and this test never
+  // runs the worker itself). This test server has posting switched off, so the job reports that it is waiting,
+  // which shows the worker ran: without it the section would still say "Queued to post to Xero."
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Posting to Xero" })).toContainText("posting to Xero is switched off on this server");
+  }).toPass({ timeout: 60_000 });
   // Approved invoices are frozen: no more decisions and no coding changes.
   await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
   await expect(page.getByLabel("Nominal code")).toBeDisabled();

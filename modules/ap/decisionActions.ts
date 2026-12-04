@@ -25,6 +25,9 @@ const DONE: Record<string, string> = {
   ack_xero_bank: "Change acknowledged. The supplier's open invoices are being checked again.",
 };
 
+/** Decisions that leave work queued which should run straight away (see the end of decide). */
+const WORKS_NOW: ReadonlySet<string> = new Set(["approve", "retry", "verify_bank", "ack_xero_bank"]);
+
 /**
  * Every decision on an invoice: approve (and post), reject, send back, hold, release, assign, retry posting,
  * verify bank details, acknowledge a change of bank details in Xero. Each is one
@@ -73,8 +76,11 @@ export async function decide(_prev: DecisionState, form: FormData): Promise<Deci
     }
   }
   if (res.error) return { error: res.error.code && OUR_CODES.has(res.error.code) ? res.error.message : "Could not save the decision. Try again." };
-  // Apply the verification and re-run the checks now, rather than waiting for the scheduled worker.
-  if (action === "verify_bank" || action === "ack_xero_bank") after(() => runWorker(createServiceClient(), { workerId: "after-bank-verify", budgetMs: 50_000 }).then(() => undefined));
+  // Do the follow-up work now, rather than waiting for the scheduled worker (every ten minutes in production,
+  // once a day on the free plan): re-run the checks after a bank verification or acknowledgement, and post an
+  // approved invoice (or a retry) to Xero. Posting still obeys every rule in the posting job itself (the
+  // server's posting switch, the demo-company rule, the tenant's live-posting switch); this only starts it sooner.
+  if (WORKS_NOW.has(action)) after(() => runWorker(createServiceClient(), { workerId: `after-${action}`, budgetMs: 50_000 }).then(() => undefined));
   revalidatePath(`/review-queue/${invoiceId}`);
   revalidatePath("/review-queue");
   return { ok: DONE[action] };
