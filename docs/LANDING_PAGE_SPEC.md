@@ -135,7 +135,7 @@ Colour use on the page: neutral almost everywhere; ink blue for the logo, button
 
 ## 4. Hero
 
-Layout (redesigned again 2026-12-02): a full-width ink blue (#23407A) band, no bleed. From 1024 px the copy sits on the left and a fixed 600 px wide animated example on the right; on a phone the example stacks below the copy. Copy is white: H1 at 56 px on desktop (48 px from 640 px, 36 px on a phone), weight 500, subline in #C9D3E8, an inverse primary button (white, ink blue text) and a white text link.
+Layout (plain, 2026-12-04): a full-width ink blue (#23407A) band, text only, one column, left-aligned inside the container. No image, no animation, no motion. H1 white at 56 px on desktop (48 px from 640 px, 36 px on a phone), weight 500, subline in #C9D3E8, an inverse primary button (white, ink blue text) and a white text link, then three plain lines in white (no icons) and the small Xero line in #C9D3E8.
 
 Copy:
 - H1: **Supplier invoices, read and checked, ready to post in Xero.**
@@ -144,9 +144,14 @@ Copy:
 - Secondary link: See how it works (scrolls to `#how-it-works`).
 - Small line below (14px, tertiary): Works with Xero today. Sage is next.
 
-Visual: a looping animated example built in HTML and CSS (`components/marketing/HeroSequence.tsx`, timeline in `marketing.css`), no video and no images. One fictional invoice (Ashgrove Facilities Management, AFM-0198, 4,320.00) followed through four steps in about thirty seconds, each with a 20 px white caption: (1) An invoice arrives by email: a white invoice card slides in. (2) Clearpost reads it: supplier, date, net, VAT and total appear in a panel beside it. (3) And checks it against your records: five check rows resolve one at a time with the product's own Chip component; the bank details row fails in red with the line "Account on file ends 0004. Invoice shows 0048." (4) Nothing posts until someone approves: the product's disabled Approve button, the product's own held note and a named approver line. All text in the frame is at least 14 px on desktop; cards are white so the product colours read on the blue; flat, no shadows, gradients or glow. A "Sample data" tag sits in the frame. Only opacity and transform animate. A visible Pause animation button stops it. With no JavaScript, and with prefers-reduced-motion, the final frame shows and nothing animates. The frame is always laid out in full, so nothing moves as it plays.
+Three lines under the buttons (white, 18 px, 20 px on desktop):
+- Every invoice is checked against your records before it reaches Xero.
+- Changed bank details are flagged before you pay.
+- Nothing posts until a named person approves.
 
-The hero no longer uses screenshots. `scripts/marketing-screenshots.ts` (Playwright, local database only) remains for any future product capture.
+There is no hero visual. The site is deliberately plain, so it does not read as an AI product.
+
+How it works is on the off-white page background, so two blue bands never touch.
 
 Don't use the Xero logo or colours anywhere. Write "Xero" as text only.
 

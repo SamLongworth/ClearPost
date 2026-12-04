@@ -7,7 +7,13 @@ import { localSupabase } from "./e2e/support/env";
 // keys (from `supabase status`, never .env files) are only there so the proxy's session check can run.
 const PORT = 3103;
 export const BASE_URL = `http://localhost:${PORT}`;
-const sb = localSupabase();
+// The page needs no data. If the local stack is not running, placeholder values stand in: a signed-out visit never reaches it.
+let sb: ReturnType<typeof localSupabase>;
+try {
+  sb = localSupabase();
+} catch {
+  sb = { url: "http://127.0.0.1:54321", anonKey: "placeholder-anon-key", serviceKey: "placeholder-service-key" } as ReturnType<typeof localSupabase>;
+}
 const env = {
   NEXT_PUBLIC_SUPABASE_URL: sb.url,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: sb.anonKey,

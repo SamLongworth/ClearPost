@@ -297,19 +297,19 @@
   }
 }
 
-/* Hero: a full-width ink blue band, copy on the left and the animated example on the right from 1024 px. */
+/* Hero: a full-width ink blue band, one column, text only. */
 .mk-hero {
-  padding: 56px 0;
+  padding: 56px 0 64px;
   background: var(--color-accent);
   color: #fff;
 }
 @media (min-width: 1024px) {
   .mk-hero {
-    padding: 88px 0;
+    padding: 88px 0 96px;
   }
 }
 .mk-hero-text {
-  max-width: 720px;
+  max-width: 880px;
 }
 .mk-hero h1 {
   font-size: 36px;
@@ -341,7 +341,7 @@
 @media (min-width: 1024px) {
   .mk .mk-hero-lead {
     margin-top: 24px;
-    max-width: 560px;
+    max-width: 720px;
     font-size: 20px;
     line-height: 30px;
   }
@@ -375,300 +375,26 @@
   color: var(--mk-band-muted);
 }
 
-/* Hero visual: a looping example of one invoice, in four steps over 30 s (components/marketing/HeroSequence.tsx).
-   Flat: no shadows, gradients or glow. Only opacity and transform animate. The static rules below are the final frame:
-   they are what shows with no JavaScript and with reduced motion. Timeline (% of the loop): invoice slides in 0-7;
-   step 1 caption 0-25; step 2 caption 25-50, panel of read fields 27-50 (rows at 29, 33, 37, 41, 45); step 3 caption
-   50-75, checks panel 50, results at 54, 58.5, 63, 67.5 (the failing bank check), 72, reason 69; step 4 caption 75-100,
-   Approve 76, held note 79, named approver 83; everything fades out 94-98 and the loop restarts. */
-.mk-hero-grid {
+/* Hero lines: three plain statements under the buttons */
+.mk ul.mk-hero-lines {
   display: grid;
-  gap: 48px;
+  gap: 8px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-hero-lines li {
+  font-size: 18px;
+  line-height: 28px;
+  color: #fff;
+  text-wrap: balance;
 }
 @media (min-width: 1024px) {
-  .mk-hero-grid {
-    grid-template-columns: minmax(0, 1fr) 600px;
-    gap: 56px;
-    align-items: center;
+  .mk-hero-lines li {
+    font-size: 20px;
+    line-height: 30px;
   }
 }
-.mk-seq {
-  position: relative;
-  width: 100%;
-  max-width: 600px;
-  padding: 20px;
-  border: 1px solid var(--mk-band-line);
-  border-radius: 4px;
-  color: var(--color-ink);
-}
-.sq-captions {
-  display: grid;
-  min-height: 56px;
-}
-.mk .sq-cap {
-  grid-area: 1 / 1;
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: 500;
-  color: #fff;
-}
-.sq-cap1,
-.sq-cap2,
-.sq-cap3 {
-  opacity: 0;
-}
-.sq-stage {
-  display: grid;
-  gap: 16px;
-  margin-top: 16px;
-}
-.sq-left {
-  display: contents;
-}
-.sq-invoice {
-  order: 1;
-}
-.sq-right {
-  order: 2;
-  display: grid;
-  align-content: start;
-}
-.sq-right > * {
-  grid-area: 1 / 1;
-}
-.sq-approval {
-  order: 3;
-}
-@media (min-width: 640px) {
-  .sq-stage {
-    grid-template-columns: 266px minmax(0, 1fr);
-    align-items: start;
-  }
-  .sq-left {
-    display: grid;
-    gap: 16px;
-    align-content: start;
-  }
-  .sq-right {
-    order: 0;
-  }
-}
-.sq-card {
-  padding: 16px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: 4px;
-  font-size: 14px;
-  line-height: 20px;
-}
-.mk .sq-card p {
-  margin: 0;
-}
-.mk .sq-from {
-  padding-bottom: 12px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--color-divider);
-  color: var(--color-muted);
-}
-.mk .sq-supplier {
-  font-size: 16px;
-  line-height: 22px;
-  font-weight: 500;
-}
-.mk .sq-number {
-  margin-top: 4px;
-  font-family: var(--font-mono);
-}
-.mk .sq-total {
-  margin-top: 12px;
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: 500;
-}
-.sq-panelA {
-  opacity: 0;
-}
-.mk .sq-panel-title {
-  margin-bottom: 4px;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-}
-.sq-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  padding: 4px 0;
-  border-top: 1px solid var(--color-divider);
-}
-.sq-label {
-  flex: none;
-  width: 84px;
-  color: var(--color-muted);
-}
-.sq-label-check {
-  flex: 1;
-  width: auto;
-  color: var(--color-ink);
-}
-.sq-value {
-  flex: 1;
-  text-align: right;
-  font-weight: 500;
-}
-.sq-check .sq-row {
-  min-height: 40px;
-}
-.sq-chips {
-  position: relative;
-  flex: none;
-  width: 84px;
-  height: 24px;
-}
-.sq-neutral,
-.sq-result {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
-.sq-neutral {
-  opacity: 0;
-}
-.mk-seq .rounded-chip {
-  font-size: 14px;
-  line-height: 20px;
-}
-.mk .sq-reason {
-  margin: 0 0 8px;
-  color: var(--color-flagged-fg);
-  font-weight: 500;
-}
-.mk .sq-held {
-  margin-top: 8px;
-  color: #fff;
-}
-.sq-approver {
-  margin-top: 4px;
-}
-.mk .sq-approval p {
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--mk-band-muted);
-}
-.mk .sq-approval .sq-held,
-.mk .sq-approval .sq-approver {
-  color: #fff;
-}
-.sq-approver-label {
-  color: var(--mk-band-muted);
-}
-.mk .sq-approve {
-  width: 100%;
-  height: 40px;
-  padding: 0 8px;
-  font-size: 14px;
-  white-space: nowrap;
-  line-height: 18px;
-}
-.mk-seq-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 16px;
-}
-.mk-seq-tag {
-  margin-left: auto;
-  padding: 2px 8px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 2px;
-  background: var(--color-surface);
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-ink-secondary);
-}
-.mk-seq-pause {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid #fff;
-  border-radius: 4px;
-  background: transparent;
-  font: inherit;
-  font-size: 14px;
-  color: #fff;
-  cursor: pointer;
-}
-.mk-seq-pause:hover {
-  background: var(--mk-band-line);
-}
-.mk-seq-pause:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-.mk-seq:not([data-mode="static"]) .sq-fade { animation: sq-fade 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-invoice { animation: sq-invoice 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-cap1 { animation: sq-cap1 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-cap2 { animation: sq-cap2 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-cap3 { animation: sq-cap3 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-cap4 { animation: sq-cap4 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-panelA { animation: sq-panelA 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a1 { animation: sq-a1 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a2 { animation: sq-a2 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a3 { animation: sq-a3 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a4 { animation: sq-a4 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-a5 { animation: sq-a5 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-panelB { animation: sq-panelB 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n1 { animation: sq-n1 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r1 { animation: sq-r1 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n2 { animation: sq-n2 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r2 { animation: sq-r2 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n3 { animation: sq-n3 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r3 { animation: sq-r3 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n4 { animation: sq-n4 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r4 { animation: sq-r4 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-n5 { animation: sq-n5 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-r5 { animation: sq-r5 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-reason { animation: sq-reason 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-btn { animation: sq-btn 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-held { animation: sq-held 30s linear infinite; }
-.mk-seq:not([data-mode="static"]) .sq-approver { animation: sq-approver 30s linear infinite; }
-.mk-seq[data-mode="pause"] * {
-  animation-play-state: paused !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .mk-seq * {
-    animation: none !important;
-  }
-}
-@keyframes sq-fade { 0% { opacity: 0; } 0.5%, 94% { opacity: 1; } 95.3%, 100% { opacity: 0; } }
-@keyframes sq-invoice { 0% { opacity: 0; transform: translateX(56px); } 2.5%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-cap1 { 0% { opacity: 0; } 0.7%, 24.3% { opacity: 1; } 25%, 100% { opacity: 0; } }
-@keyframes sq-cap2 { 0%, 25% { opacity: 0; } 25.7%, 49.3% { opacity: 1; } 50%, 100% { opacity: 0; } }
-@keyframes sq-cap3 { 0%, 50% { opacity: 0; } 50.7%, 74.3% { opacity: 1; } 75%, 100% { opacity: 0; } }
-@keyframes sq-cap4 { 0%, 75% { opacity: 0; } 75.7%, 100% { opacity: 1; } }
-@keyframes sq-panelA { 0%, 27% { opacity: 0; } 27.7%, 49.3% { opacity: 1; } 50%, 100% { opacity: 0; } }
-@keyframes sq-a1 { 0%, 29% { opacity: 0; transform: translateY(8px); } 29.7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-a2 { 0%, 33% { opacity: 0; transform: translateY(8px); } 33.7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-a3 { 0%, 37% { opacity: 0; transform: translateY(8px); } 37.7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-a4 { 0%, 41% { opacity: 0; transform: translateY(8px); } 41.7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-a5 { 0%, 45% { opacity: 0; transform: translateY(8px); } 45.7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-panelB { 0%, 50% { opacity: 0; transform: none; } 50.7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n1 { 0%, 54% { opacity: 1; } 54.5%, 100% { opacity: 0; } }
-@keyframes sq-r1 { 0%, 54% { opacity: 0; transform: none; } 54.5%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n2 { 0%, 58.5% { opacity: 1; } 59%, 100% { opacity: 0; } }
-@keyframes sq-r2 { 0%, 58.5% { opacity: 0; transform: none; } 59%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n3 { 0%, 63% { opacity: 1; } 63.5%, 100% { opacity: 0; } }
-@keyframes sq-r3 { 0%, 63% { opacity: 0; transform: none; } 63.5%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n4 { 0%, 67.5% { opacity: 1; } 68%, 100% { opacity: 0; } }
-@keyframes sq-r4 { 0%, 67.5% { opacity: 0; transform: none; } 68%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-n5 { 0%, 72% { opacity: 1; } 72.5%, 100% { opacity: 0; } }
-@keyframes sq-r5 { 0%, 72% { opacity: 0; transform: none; } 72.5%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-reason { 0%, 69% { opacity: 0; transform: none; } 69.7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-btn { 0%, 76% { opacity: 0; transform: translateY(8px); } 76.7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-held { 0%, 79% { opacity: 0; transform: none; } 79.7%, 100% { opacity: 1; transform: none; } }
-@keyframes sq-approver { 0%, 83% { opacity: 0; transform: none; } 83.7%, 100% { opacity: 1; transform: none; } }
 
 /* How it works: off-white, like the page, so the blue hero is the only band */
 .mk-band {
