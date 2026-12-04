@@ -6,8 +6,11 @@
     and, on deployments, HSTS.
   - A Content Security Policy on every page (proxy.ts), with a fresh nonce per request: scripts run only if
     Next.js put them there (nonce + strict-dynamic). The browser may talk only to this site and its Supabase
-    project. Forms may post only here, and to Xero's sign-in (Connect Xero posts, then redirects there).
-    Inline style attributes are allowed (style-src 'unsafe-inline'); inline scripts are not.
+    project. Inline style attributes are allowed (style-src 'unsafe-inline'); inline scripts are not.
+  There is deliberately NO form-action directive. With it, the first staging deploy's Connect Xero button did
+  nothing: Chrome applies form-action to every hop of the redirect chain after a form post, and an OAuth
+  sign-in is exactly that (our server redirects to Xero, which redirects on). Scripts are what the policy is
+  really for, and those stay locked down by the nonce.
   The invoice document is shown in an iframe from this site, so framing by this site itself is allowed.
 */
 
@@ -33,7 +36,6 @@ export function contentSecurityPolicy(opts: { nonce: string; supabaseUrl: string
     "frame-ancestors 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self' https://login.xero.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
     ...(opts.dev ? [] : ["upgrade-insecure-requests"]),

@@ -214,7 +214,8 @@ describe("security headers", () => {
     expect(csp).toContain(`connect-src 'self' https://${STAGING_REF}.supabase.co wss://${STAGING_REF}.supabase.co`);
     expect(csp).toContain("frame-ancestors 'self'");
     expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("form-action 'self' https://login.xero.com");
+    // No form-action: it broke the Connect Xero redirect (see lib/security/headers.ts).
+    expect(csp).not.toContain("form-action");
     expect(csp).toContain("upgrade-insecure-requests");
     expect(contentSecurityPolicy({ nonce: "n", supabaseUrl: "http://127.0.0.1:54521", dev: true })).toContain("'unsafe-eval'");
     expect(newNonce()).not.toBe(newNonce());
