@@ -104,7 +104,7 @@ plans are in place. Dashboard steps: docs/deployment-checklist.md. Releases and 
   buildCommand -> scripts/deploy-guard.mts) and again when a server starts (instrumentation.ts). Names only,
   never values. Production also needs CLEARPOST_PLAN=paid and the worker every ten minutes; staging can never
   point at the production Supabase project (CLEARPOST_PRODUCTION_SUPABASE_REF); previews can never be production.
-- Cron: vercel.ts replaces vercel.json; the worker schedule comes from CLEARPOST_WORKER_SCHEDULE (unset: daily
+- Cron: vercel.ts replaces vercel.json; the worker schedule is a literal in vercel.ts (Vercel rejected one computed from a variable; daily
   at 06:00 UTC, the Hobby limit). Region lhr1.
 - Security headers: nonce-based Content Security Policy on every page (proxy.ts; pages now render per request),
   HSTS on deployments, nosniff, SAMEORIGIN framing, strict referrer policy, permissions policy.

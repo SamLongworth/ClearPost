@@ -16,7 +16,7 @@ export const DAILY_WORKER_SCHEDULE = "0 6 * * *";
 /** Every ten minutes: production. Vercel Pro is needed for anything more often than daily. */
 export const PRODUCTION_WORKER_SCHEDULE = "*/10 * * * *";
 
-/** The worker's cron schedule for this deployment (vercel.ts uses the same rule). */
+/** The worker's cron schedule being checked: scripts/deploy-guard.mts passes the one in vercel.ts as this input. */
 export function workerSchedule(env: Env = process.env): string {
   return env.CLEARPOST_WORKER_SCHEDULE?.trim() || DAILY_WORKER_SCHEDULE;
 }
@@ -158,13 +158,13 @@ export function checkDeployConfig(env: Env = process.env, phase: "build" | "runt
     const schedule = workerSchedule(env);
     const paid = env.CLEARPOST_PLAN?.trim() === "paid";
     if (env.CLEARPOST_PLAN?.trim() && !["paid", "free"].includes(env.CLEARPOST_PLAN.trim())) err('CLEARPOST_PLAN must be "free" or "paid".');
-    if (!isValidCron(schedule)) err("CLEARPOST_WORKER_SCHEDULE must be a five-field cron expression (for example 0 6 * * *).");
+    if (!isValidCron(schedule)) err("The worker schedule in vercel.ts must be a five-field cron expression (for example 0 6 * * *).");
     else if (!paid && !runsAtMostDaily(schedule)) {
-      err("CLEARPOST_WORKER_SCHEDULE runs more than once a day, which needs Vercel Pro. On the free plan use a daily schedule (for example 0 6 * * *), or set CLEARPOST_PLAN=paid after upgrading.");
+      err("The worker schedule in vercel.ts runs more than once a day, which needs Vercel Pro. On the free plan use a daily schedule (for example 0 6 * * *), or set CLEARPOST_PLAN=paid after upgrading.");
     }
     if (target === "production") {
       if (!paid) err("Production needs the paid plans (Vercel Pro and Supabase Pro). Upgrade both, then set CLEARPOST_PLAN=paid in the production project.");
-      if (schedule !== PRODUCTION_WORKER_SCHEDULE) err(`Production must run the worker every ten minutes: set CLEARPOST_WORKER_SCHEDULE=${PRODUCTION_WORKER_SCHEDULE} (needs Vercel Pro).`);
+      if (schedule !== PRODUCTION_WORKER_SCHEDULE) err(`Production must run the worker every ten minutes: set the schedule in vercel.ts to ${PRODUCTION_WORKER_SCHEDULE} (needs Vercel Pro).`);
     }
   }
 

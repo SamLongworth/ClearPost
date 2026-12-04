@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { appEnv, isDeployment, isProduction } from "@/lib/env/appEnv";
 import { checkDeployConfig, DAILY_WORKER_SCHEDULE, isValidCron, PRODUCTION_WORKER_SCHEDULE, runsAtMostDaily, supabaseRef, workerSchedule } from "@/lib/env/deployConfig";
@@ -158,6 +159,12 @@ describe("deployment guard", () => {
 });
 
 describe("vercel.ts", () => {
+  it("keeps the schedule a plain literal: Vercel validates the file without running its code", () => {
+    const source = readFileSync("vercel.ts", "utf8");
+    expect(source).toContain('crons: [{ path: "/api/worker", schedule: "0 6 * * *" }]');
+    expect(source).not.toMatch(/schedule:\s*(process|env|[a-z]+\()/);
+  });
+
   it("London region, the guard before every build, and the daily worker by default", () => {
     expect(vercelConfig.regions).toEqual(["lhr1"]);
     expect(vercelConfig.buildCommand).toBe("node scripts/deploy-guard.mts && next build");

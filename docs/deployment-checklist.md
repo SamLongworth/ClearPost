@@ -217,7 +217,6 @@ off without touching the other. **Never use the Default workspace.** It cannot h
    | `RETENTION_MODE` | `dry-run` | type it |
    | `SENTRY_DSN` | optional on staging: your EU DSN, ending `.de.sentry.io` | Sentry |
    | `CLEARPOST_PLAN` | `free` | type it |
-   | `CLEARPOST_WORKER_SCHEDULE` | leave **unset**: once a day at 06:00 UTC | or another once-a-day time, e.g. `30 7 * * *` |
 
    **Generating the secrets.** Run each command in your own terminal, and paste the output straight into
    Vercel. Use a fresh output for each secret, and never reuse a development value.
@@ -339,7 +338,7 @@ Everything in Parts 1 to 4, with these differences.
      | `RETENTION_MODE` | `dry-run` first; `delete` once you have read a dry-run report. The guard requires one of the two. |
      | `SENTRY_DSN` | **required** in production: your EU DSN |
      | 🔴 `CLEARPOST_PLAN` | `paid`, only after upgrading Vercel **and** Supabase |
-     | 🔴 `CLEARPOST_WORKER_SCHEDULE` | `*/10 * * * *` (needs Vercel Pro; the guard requires exactly this in production) |
+     | (not a variable) the worker schedule | 🔴 In `vercel.ts` it must be `*/10 * * * *` (needs Vercel Pro). The production project deploys a `production` branch where that one line is changed; the guard refuses production without it. |
    - **Domains:** add your domain and follow Vercel's DNS steps.
    - **Deployment Protection:** Standard.
 3. **Xero production app:** see Part 4, step 5.
@@ -350,7 +349,7 @@ Everything in Parts 1 to 4, with these differences.
 
 **The deployment guard refuses production unless:**
 - `CLEARPOST_PLAN=paid`;
-- `CLEARPOST_WORKER_SCHEDULE` is `*/10 * * * *`;
+- the worker schedule in `vercel.ts` is `*/10 * * * *`;
 - `SENTRY_DSN` and `RETENTION_MODE` are set;
 - the Supabase project is the one named in `CLEARPOST_PRODUCTION_SUPABASE_REF`;
 - it is the production deployment, never a preview.
