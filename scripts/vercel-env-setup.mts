@@ -68,15 +68,33 @@ function cli(args: string[], stdin = ""): { status: number | null; error?: strin
   return { status: r.status, stdout: r.stdout ?? "", error: r.status === 0 ? undefined : (r.stderr ?? "").trim().split("\n").slice(-3).join(" | ") };
 }
 
+/** The linked project's name or id: from .vercel/project.json (a plain link) or .vercel/repo.json (a link by git). */
+function linkedProject(): string | null {
+  try {
+    if (existsSync(".vercel/project.json")) {
+      const p = JSON.parse(readFileSync(".vercel/project.json", "utf8")) as { projectId?: string };
+      return p.projectId ?? "(unknown id)";
+    }
+    if (existsSync(".vercel/repo.json")) {
+      const r = JSON.parse(readFileSync(".vercel/repo.json", "utf8")) as { projects?: { name?: string; id?: string }[] };
+      const names = (r.projects ?? []).map((p) => p.name ?? p.id ?? "(unknown)");
+      return names.length ? names.join(", ") : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 async function main() {
   // 1. Signed in, and linked to a project.
   console.log("Checking your Vercel sign-in (the first run downloads the Vercel tool and can take up to a minute)...");
   const who = cli(["whoami"]);
   if (who.status !== 0) throw new Error(`You are not signed in to Vercel. Run: ${CLI} login`);
-  if (!existsSync(".vercel/project.json")) throw new Error(`This folder is not linked to a Vercel project. Run: ${CLI} link`);
-  const link = JSON.parse(readFileSync(".vercel/project.json", "utf8")) as { projectId?: string };
+  const project = linkedProject();
+  if (!project) throw new Error(`This folder is not linked to a Vercel project. Run: ${CLI} link`);
   console.log(`\nVercel account: ${who.stdout.trim().split("\n").pop()}`);
-  console.log(`Linked project id: ${link.projectId ?? "(unknown)"}`);
+  console.log(`Linked project: ${project}`);
   console.log("Make sure this is your STAGING project. Nothing is sent until you type yes at the end.\n");
 
   // 2. The staging address.
