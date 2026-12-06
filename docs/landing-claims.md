@@ -65,6 +65,7 @@ Nothing here changes copy; gaps are reported, not hidden.
 | 8 | Invoices read by a sub-processor | Anthropic API | built |
 | 13 | Page sets no cookies | The landing route must set none; the root layout and proxy refresh the Supabase session cookie only for signed-in users, to be tested | verify when built |
 | 11 | Not affiliated with Xero | Statement of fact | built |
+| 9 | Form: reply within one working day; email and comment used only to respond; no cookies or analytics on the page | Sam's commitment; `docs/leads.md` (storage, access and retention); browser test checks the page sets no cookie | Sam to confirm he can honour it |
 | 12 | Privacy policy sub-processors: Supabase, Vercel, Anthropic, Postmark | `docs/compliance.md` section 2 | built (Postmark only once live; Sentry, EU DSN, also processes scrubbed errors and should be listed) |
 
 ## Consequences for the publish flag

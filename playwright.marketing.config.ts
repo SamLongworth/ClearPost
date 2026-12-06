@@ -24,6 +24,8 @@ const env = {
   EMAIL_TRANSPORT: "outbox",
   BANK_HASH_KEY: randomBytes(32).toString("base64"),
   MARKETING_PUBLISHED: "true",
+  // Signs the form timestamp and hashes IP addresses. A throwaway value for these tests only.
+  MARKETING_LEAD_SECRET: randomBytes(32).toString("hex"),
 };
 
 export default defineConfig({

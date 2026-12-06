@@ -6,6 +6,7 @@ import { HoldingPage } from "@/components/marketing/HoldingPage";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
 import { Trust } from "@/components/marketing/Trust";
+import { WalkthroughSection } from "@/components/marketing/WalkthroughSection";
 import { landingMetadata } from "@/lib/marketing/metadata";
 import { marketingPublished } from "@/lib/marketing/site";
 
@@ -21,9 +22,9 @@ export default function LandingPage() {
       <Hero />
       <HowItWorks />
       <ChecksSection />
-      {/* Stage 6: walkthrough form (#walkthrough). */}
       <DoesDoesnt />
       <Trust />
+      <WalkthroughSection />
     </MarketingFrame>
   );
 }

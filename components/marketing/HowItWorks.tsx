@@ -6,7 +6,7 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="mk-band" aria-labelledby="how-title">
+    <section id="how-it-works" className="mk-section" aria-labelledby="how-title">
       <div className="mk-container">
         <h2 id="how-title">From inbox to Xero in three steps.</h2>
         <ol className="mk-steps">

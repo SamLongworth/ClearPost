@@ -23,17 +23,36 @@ test("hero is plain and white: type, colours, buttons, three lines", async ({ pa
   expect(await css(".mk-hero-lines li", "color")).toBe("rgb(91, 101, 114)");
   expect(await css(".mk-hero-note", "color")).toBe("rgb(91, 101, 114)");
   expect(parseFloat(await css(".mk-hero-note", "font-size"))).toBeLessThan(lineSize);
-  // How it works is the one blue band; the sections around it are not blue.
-  const bg = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(await bg("#how-it-works")).toBe("rgb(35, 64, 122)");
-  expect(await bg("#checks")).not.toBe("rgb(35, 64, 122)");
-  expect(await page.locator("#how-it-works h2").evaluate((el) => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
-  expect(await page.locator(".mk-step p").first().evaluate((el) => getComputedStyle(el).color)).toBe("rgb(201, 211, 232)");
-  expect(await page.locator(".mk-step-n").first().evaluate((el) => getComputedStyle(el).color)).toBe("rgb(255, 255, 255)");
-  // 64 px between the band heading and the columns (it was 40).
-  const h2 = (await page.locator("#how-it-works h2").boundingBox())!;
-  const cols = (await page.locator(".mk-steps").boundingBox())!;
-  expect(cols.y - (h2.y + h2.height)).toBe(64);
+});
+
+test("black and white: no coloured bands, ink blue only on the primary button, the logo and links", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  const stray = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of document.querySelectorAll(".mk *")) {
+      const bg = getComputedStyle(el).backgroundColor;
+      if (bg === "rgba(0, 0, 0, 0)" || bg === "rgb(255, 255, 255)") continue;
+      const cls = (el as HTMLElement).className?.toString() ?? "";
+      const allowed =
+        (bg === "rgb(35, 64, 122)" && el.closest("a.mk-btn, button.mk-btn")) || // the primary button
+        /mk-tile-square|mk-square/.test(cls) || // the checks' coloured squares
+        el.closest(".mk-form-summary, .mk-overlay"); // none shown at load
+      if (!allowed) out.push(`${el.tagName}.${cls} ${bg}`);
+    }
+    return out;
+  });
+  expect(stray).toEqual([]);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".mk")!).backgroundColor)).toBe("rgb(255, 255, 255)");
+  // Sections are separated by a 1px #E2E5E9 line.
+  const borders = await page.locator("main > section + section").evaluateAll((els) => els.map((e) => `${getComputedStyle(e).borderTopWidth} ${getComputedStyle(e).borderTopColor}`));
+  expect(borders.length).toBeGreaterThanOrEqual(5);
+  for (const b of borders) expect(b).toBe("1px rgb(226, 229, 233)");
+  // How it works: white, with hairlines between the three columns.
+  expect(await page.locator("#how-it-works").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  expect(await page.locator(".mk-step").nth(1).evaluate((el) => getComputedStyle(el).borderLeftColor)).toBe("rgb(226, 229, 233)");
+  // The header sits on a hairline, not a coloured line.
+  expect(await page.locator(".mk-header").evaluate((el) => `${getComputedStyle(el).borderBottomWidth} ${getComputedStyle(el).borderBottomColor}`)).toBe("1px rgb(226, 229, 233)");
 });
 
 test("header: Log in is set apart from Security", async ({ page }) => {

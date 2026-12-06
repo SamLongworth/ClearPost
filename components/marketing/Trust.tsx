@@ -7,7 +7,7 @@ const ITEMS = [
 
 export function Trust() {
   return (
-    <section id="security" className="mk-section mk-section-tight" aria-labelledby="trust-title">
+    <section id="security" className="mk-section" aria-labelledby="trust-title">
       <div className="mk-container">
         <h2 id="trust-title">Built to be audited.</h2>
         <div className="mk-trust">

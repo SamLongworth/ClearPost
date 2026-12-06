@@ -75,6 +75,7 @@ Xero cannot make an invoice pass.
 | Encrypted bank details | Kept while the supplier relationship exists, because change detection needs them | Decide deletion rules |
 | Xero tokens | Deleted on disconnect | Built |
 | `inbound_messages`, `ai_calls` | Kept with the audit trail | |
+| Walkthrough requests (`marketing.leads`: email, accounting system, optional comment, IP hash) | Deleted after 24 months | **Not built.** No deletion job yet; until then delete by hand (see `docs/leads.md`). The IP is stored only as a keyed hash |
 | Anthropic, Postmark, Vercel, Supabase copies | Set by each provider | **Verify** each (section 4) |
 
 ## 4. What you need to verify before a pilot

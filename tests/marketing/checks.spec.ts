@@ -9,7 +9,7 @@ test("tiles scale and change border on hover", async ({ page }) => {
   await t.scrollIntoViewIfNeeded();
   await t.hover();
   await expect.poll(() => t.evaluate((el) => getComputedStyle(el).transform)).toBe("matrix(1.03, 0, 0, 1.03, 0, 0)");
-  expect(await t.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(35, 64, 122)");
+  expect(await t.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(20, 24, 31)");
 });
 
 test("opens, cycles, closes with Escape and returns focus to the tile", async ({ page }) => {
@@ -55,7 +55,7 @@ test("reduced motion removes the hover movement", async ({ browser }) => {
   await t.scrollIntoViewIfNeeded();
   await t.hover();
   expect(await t.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
-  expect(await t.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(35, 64, 122)");
+  expect(await t.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(20, 24, 31)");
   await context.close();
 });
 

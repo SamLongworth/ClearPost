@@ -1,17 +1,16 @@
 /*
-  Marketing site styles. Everything is scoped under .mk. Colours come from the product's tokens (app/globals.css);
-  the two values below exist only on the ink blue band (spec section 2) and are not in the product's token file.
-  No shadows, gradients, blur or pills. Radii 2, 3 or 4 px. Weights 400 and 500 only.
+  Marketing site styles. Everything is scoped under .mk. Colours come from the product's tokens (app/globals.css).
+  Black and white: a white page, text in #14181F, #3A4350 and #5B6572, sections separated by space and 1px #E2E5E9
+  lines. Ink blue (#23407A) only on the primary button, the logo and text links. The green, amber and red squares of
+  the checks grid are the one other colour. No shadows, gradients, blur or pills. Radii 2, 3 or 4 px. Weights 400 and 500.
 */
 .mk {
-  --mk-band-muted: #c9d3e8;
-  --mk-band-line: #3a5590;
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 26px;
   font-weight: 400;
   color: var(--color-ink);
-  background: var(--color-page);
+  background: var(--color-surface);
 }
 @media (min-width: 1024px) {
   .mk {
@@ -118,9 +117,6 @@
     padding: 96px 0;
   }
 }
-.mk-section-tight {
-  padding-top: 0;
-}
 .mk-small {
   font-size: 14px;
   line-height: 20px;
@@ -209,8 +205,8 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--color-page);
-  border-bottom: 2px solid var(--color-accent);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-line);
 }
 .mk-header-row {
   display: flex;
@@ -272,7 +268,7 @@
   display: flex;
   flex-direction: column;
   padding: 8px 20px 16px;
-  background: var(--color-page);
+  background: var(--color-surface);
   border-bottom: 1px solid var(--color-line);
 }
 .mk-mobile-link {
@@ -379,32 +375,19 @@
   color: var(--color-muted);
 }
 
-/* How it works: the one full-width ink blue band. The sections above and below are off-white. */
-.mk-band {
-  padding: 56px 0;
-  background: var(--color-accent);
-  color: #fff;
+/* Sections: space between them and a hairline across the page */
+.mk main > section + section {
+  border-top: 1px solid var(--color-line);
 }
-@media (min-width: 640px) {
-  .mk-band {
-    padding: 72px 0;
-  }
-}
-@media (min-width: 1024px) {
-  .mk-band {
-    padding: 96px 0;
-  }
-}
-.mk-band h2 {
-  color: #fff;
-}
+
+/* How it works: three columns with hairlines between them */
 .mk ol.mk-steps {
   display: grid;
-  margin-top: 64px;
+  margin-top: 48px;
 }
 .mk-step {
   padding: 24px 0;
-  border-top: 1px solid var(--mk-band-line);
+  border-top: 1px solid var(--color-line);
 }
 .mk-step:first-child {
   border-top: 0;
@@ -415,24 +398,21 @@
   margin-bottom: 12px;
   font-family: var(--font-mono);
   font-size: 14px;
-  color: #fff;
-}
-.mk-step h3 {
-  color: #fff;
+  color: var(--color-muted);
 }
 .mk-step p {
   margin-top: 8px;
-  color: var(--mk-band-muted);
+  color: var(--color-ink-secondary);
 }
 @media (min-width: 1024px) {
-  .mk-steps {
+  .mk ol.mk-steps {
     grid-template-columns: repeat(3, 1fr);
   }
   .mk-step,
   .mk-step:first-child {
     padding: 0 32px;
     border-top: 0;
-    border-left: 1px solid var(--mk-band-line);
+    border-left: 1px solid var(--color-line);
   }
   .mk-step:first-child {
     padding-left: 0;
@@ -455,15 +435,8 @@
   }
 }
 .mk-panel {
-  padding: 24px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-}
-@media (min-width: 640px) {
-  .mk-panel {
-    padding: 32px;
-  }
+  padding-top: 24px;
+  border-top: 1px solid var(--color-line);
 }
 .mk-list {
   display: grid;
@@ -627,14 +600,14 @@
 @media (hover: hover) {
   .mk-tile:hover {
     transform: scale(1.03);
-    border-color: var(--color-accent);
+    border-color: var(--color-ink);
     z-index: 1;
   }
 }
 .mk-tile:focus-visible {
   transform: scale(1.03);
-  border-color: var(--color-accent);
-  outline: 2px solid var(--color-accent);
+  border-color: var(--color-ink);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
   z-index: 1;
 }
@@ -772,11 +745,11 @@
 }
 .mk-dlg-button:hover,
 .mk-dlg-close:hover {
-  border-color: var(--color-accent);
+  border-color: var(--color-ink);
 }
 .mk-dlg-button:focus-visible,
 .mk-dlg-close:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
 .mk-dlg-close-foot {
@@ -815,4 +788,123 @@
   .mk-dlg-label {
     margin-top: 16px;
   }
+}
+
+/* Walkthrough form (spec section 9) */
+.mk-form-grid {
+  display: grid;
+  gap: 32px;
+}
+@media (min-width: 1024px) {
+  .mk-form-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 64px;
+  }
+}
+.mk .mk-form-lead {
+  margin-top: 12px;
+  max-width: 460px;
+}
+.mk-form {
+  display: grid;
+  gap: 20px;
+  max-width: 560px;
+}
+.mk-field {
+  display: grid;
+  gap: 6px;
+}
+.mk-field label {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.mk-optional {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.mk-field input,
+.mk-field select,
+.mk-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 3px;
+}
+.mk-field textarea {
+  resize: vertical;
+}
+.mk-field input:focus-visible,
+.mk-field select:focus-visible,
+.mk-field textarea:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 1px;
+  border-color: var(--color-ink);
+}
+.mk-field [aria-invalid="true"] {
+  border-color: var(--color-check-fail);
+}
+.mk .mk-error {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-check-fail);
+}
+.mk .mk-counter {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-muted);
+}
+.mk-form-summary {
+  padding: 12px 16px;
+  border: 1px solid var(--color-check-fail);
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-check-fail);
+}
+.mk-form-summary:focus {
+  outline: none;
+}
+.mk-form-summary ul {
+  margin-top: 4px;
+}
+.mk .mk-form-summary a {
+  color: var(--color-check-fail);
+}
+.mk-form .mk-btn {
+  justify-self: start;
+}
+.mk .mk-form-note {
+  max-width: 460px;
+}
+.mk .mk-form-failure {
+  margin-bottom: -4px;
+}
+.mk-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.mk-confirm {
+  max-width: 560px;
+  padding-top: 8px;
+}
+.mk-confirm h3 {
+  font-size: 22px;
+  line-height: 28px;
+}
+.mk-confirm h3:focus {
+  outline: none;
+}
+.mk .mk-confirm p {
+  margin-top: 8px;
+  color: var(--color-ink-secondary);
 }

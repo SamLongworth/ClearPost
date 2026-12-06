@@ -66,7 +66,7 @@ Single route, about three screens on desktop. Sections in order:
 
 1. Header (sticky)
 2. Hero
-3. How it works (the one ink blue band)
+3. How it works (white, hairline dividers between columns)
 4. Checks (interactive grid, five tiles)
 5. What Clearpost does and doesn't do
 6. Trust strip
@@ -83,25 +83,17 @@ Reuse the product's CSS variables and Tailwind tokens. If the tokens live in the
 
 | Token | Value |
 |---|---|
-| Page background | #F6F7F8 |
-| Surface | #FFFFFF |
-| Subtle surface | #FAFBFC |
-| Border | #E2E5E9 |
-| Border strong | #CBD1D8 |
-| Divider | #EEF0F3 |
+| Page background | #FFFFFF (#FAFBFC allowed for a subtle surface) |
+| Border and section dividers | #E2E5E9, 1px |
+| Border strong (inputs) | #CBD1D8 |
 | Text primary | #14181F |
 | Text secondary | #3A4350 |
 | Text tertiary | #5B6572 |
 | Accent (ink blue) | #23407A |
 | Accent hover | #16294F |
-| Accent tint | #EEF1F7 |
-| Muted text on ink blue | #C9D3E8 |
 | Status green / amber / red (squares) | #1E7A4C / #C9831A / #B3261E |
-| Chip Ready | bg #E6F2EC, text #17603B |
-| Chip Review | bg #FBF0DC, text #7A4A00 |
-| Chip Flagged | bg #FBE6E4, text #9B1C13 |
 
-Colour use on the page: neutral almost everywhere; ink blue for the logo, buttons, links and one full-width band; the status colours appear only inside product examples, where they mean something. No second brand colour.
+Colour use (revised 2026-12-06): black and white. Sections are separated by space and 1px #E2E5E9 dividers; there are no coloured bands or blocks anywhere. Ink blue is used only for the primary "Request a walkthrough" button (header, hero and form), the logo and text links. The green, amber and red squares in the checks grid are the one other colour. A test scans every element's background and fails if ink blue appears on anything but the button. No second brand colour.
 
 ### Typography
 - Inter via `next/font` (self-hosted, `display: swap`), weights 400 and 500 only. JetBrains Mono for figures, references and examples.
@@ -128,7 +120,7 @@ Colour use on the page: neutral almost everywhere; ink blue for the logo, button
 - Left: wordmark (ink blue SVG), links to `/`.
 - Centre or right: text links How it works, Checks, Security (smooth scroll to anchors, respecting reduced motion).
 - Right: "Log in" text link (to the existing login route), then the primary button "Request a walkthrough" (scrolls to `#walkthrough`).
-- Height 64 px, background #F6F7F8, 1px bottom border #E2E5E9 appearing only after the user scrolls. Sticky.
+- Height 64 px, white, 1px bottom border #E2E5E9. Sticky.
 - Mobile: wordmark left, button right; the three section links collapse into a simple full-width panel opened by a "Menu" text button (not a hamburger icon). "Log in" is inside the panel and also visible as a text link in the footer.
 
 ---
@@ -151,13 +143,13 @@ Three lines under the buttons (#5B6572, 16 px, below the subline in the hierarch
 
 There is no hero visual. The site is deliberately plain, so it does not read as an AI product.
 
-How it works is the one full-width ink blue band on the page (white heading and step numbers, #C9D3E8 body); the sections above and below are off-white.
+How it works is a white section like the others, with 1px dividers between its three columns.
 
 Don't use the Xero logo or colours anywhere. Write "Xero" as text only.
 
 ---
 
-## 5. How it works (ink blue band)
+## 5. How it works (white)
 
 Full-width band, background #23407A, text white, muted text #C9D3E8. Contents within the 1120 container.
 
@@ -282,39 +274,36 @@ Each of the four items must pass the claims gate (section 0.3).
 
 ## 9. Walkthrough form
 
-Section background white, 1px borders top and bottom. Two columns on desktop: left text, right form; stacked on mobile.
+Section on white with the 1px divider above it, like every other section. Two columns on desktop: left text, right form; stacked on mobile. Every "Request a walkthrough" button on the page (header, hero, mobile bar) scrolls to `#walkthrough`.
 
 Left:
 - H2: **See it on your own invoices.**
 - Text: Tell us a little about your set-up and we'll arrange a 20-minute walkthrough. No obligation.
-- Second, quieter line beneath it (15px, text secondary, no heading, no box): Need something different? We also build bespoke finance automations around your existing process. Tell us what takes up your team's time in the form.
-  - This is the only mention of bespoke work on the page. Do not add a section, a services page, examples, a portfolio or any claim about past projects. Accounts payable stays the only product on the page.
 
-Form fields (labels above inputs; fields 1 to 5 required, field 6 optional):
-1. Full name (text)
-2. Company (text)
-3. Work email (email)
-4. Accounting system (select): Xero, Sage, Other, Not sure
-5. Invoices per month (select): Fewer than 50, 50 to 200, 200 to 500, More than 500, Not sure
-6. Which other finance tasks take your team the most time? (optional, multi-line text, 500 characters maximum, marked "Optional" in the label, with a character counter. Helper text: "For example credit control, month-end reporting or approvals.")
+Form fields (revised 2026-12-06; labels above inputs):
+1. Work email (required, email, max 254)
+2. Accounting system (required dropdown): Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365, Other
+3. Which system? (text, shown and required only when Other is chosen, max 100 characters)
+4. Anything else you'd like us to know? (optional textarea, max 500 characters, with a counter)
 
-Below the button, 13px tertiary text: We'll reply within one working day. We use your details only to respond to this request. See our [privacy policy]. (Only keep "one working day" if Sam confirms he can honour it.)
+Below the button: We'll reply within one working day. We use your email and anything you tell us only to respond to this request, and we don't use cookies or analytics on this page. See our privacy policy (linking to /privacy).
 
-Button: "Request a walkthrough".
+Button: "Request a walkthrough"; "Sending" while the request is in flight.
 
 ### 9.1 Behaviour
 - Client-side validation with Zod, shared with the server. Errors inline below each field in #B3261E 14px, and an error summary at the top of the form with `role="alert"`. Don't validate until blur or submit.
 - Submit disabled while sending, label changes to "Sending".
 - Success: the form is replaced by a confirmation panel, H3 "Thanks, we have your request." with the line "We'll reply to {email} within one working day." Focus moves to the confirmation heading. No confetti, no animation.
 - Failure (network or server): inline message above the button: "Something went wrong and your request wasn't sent. Please try again or email [[CONTACT_EMAIL]]." Keep the entered values.
-- Don't block free email domains (gmail etc). Flag them on the record instead (`is_free_email`).
+- No redirect: the form is replaced by the confirmation on the same page.
+- Without JavaScript the form posts normally to the same endpoint, which answers with a small plain HTML page (the confirmation, or the errors with a link back). A `<noscript>` copy of the Which system? field means the Other choice still works.
 
 ### 9.2 Server endpoint
 `POST /api/marketing/lead` (Node runtime, server only):
-1. Validate with the shared Zod schema. Trim and length-limit every field (name and company 120, email 254).
+1. Validate with the shared validator in `lib/marketing/lead.ts` (the same code runs in the browser). Trim and length-limit every field (email 254, which system 100, comment 500).
 2. Honeypot: a visually hidden field named `website` that real users never fill (hidden with CSS and `aria-hidden`, `tabindex=-1`, `autocomplete=off`). If filled, return 200 with the normal success response and store nothing.
 3. Time check: the form includes a signed timestamp token issued at render; reject (generic error) if the submission arrives in under 3 seconds or the token is older than 2 hours.
-4. Rate limit: 5 submissions per hour per IP hash, using the same rate-limit approach the app already uses (or a small table-based limiter). Return 429 with a plain message.
+4. Rate limit: 5 submissions per hour per IP hash, using the same rate-limit approach the app already uses (or a small table-based limiter). Enforced in the database, inside the insert function, so concurrent requests cannot slip past it. Return 429 with a plain message.
 5. Insert into the isolated lead store (section 10).
 6. Return a generic JSON success. Never echo database errors.
 7. Log failures to Sentry without personal data.
@@ -330,14 +319,15 @@ Leads are marketing data, not tenant data, and must never be reachable from the 
 New migration (next number after the current highest; Sam pushes it):
 
 - Schema `marketing` (not exposed through the Supabase API; confirm the exposed-schemas setting excludes it).
-- Table `marketing.leads`: `id uuid pk default gen_random_uuid()`, `created_at timestamptz default now()`, `full_name text`, `company text`, `email text`, `accounting_system text` (check constraint on the four values), `invoices_band text` (check constraint on the five values), `other_tasks text` (optional, max 500 characters, trimmed, null when blank; treated as untrusted text and never fed to any model or rendered as HTML), `is_free_email boolean`, `utm_source text`, `utm_medium text`, `utm_campaign text`, `referrer text`, `ip_hash text` (HMAC-SHA256 with a server-side secret, never the raw IP), `notice_version text`, `status text default 'new'` (new, contacted, qualified, closed), `notes text`.
+- Table `marketing.leads`: `id uuid pk default gen_random_uuid()`, `email text`, `erp text` (check constraint on the six values), `erp_other text` (max 100; present exactly when erp is Other), `comment text` (optional, max 500, trimmed, null when blank; untrusted text, never fed to any model or rendered as HTML), `ip_hash text` (HMAC-SHA256 with a server-side secret, never the raw IP), `created_at timestamptz default now()`.
+- The schema is not exposed through the API, so the route inserts through `public.marketing_submit_lead(...)`, a security-definer function that only `service_role` may execute. It also applies the rate limit.
 - RLS enabled, no policies, and all privileges on the schema and table revoked from `anon`, `authenticated` and `public`. Only the service role (used by the server route) can insert or read.
 - pgTAP tests: anon and authenticated cannot select, insert, update or delete; the service role can insert; constraints reject bad values.
-- Retention: add a short note to `docs/compliance.md` that leads with no contact or no outcome are deleted after 24 months, and add a scheduled job stub for that (the existing jobs table and cron route).
+- Retention: a note in `docs/compliance.md` says leads are deleted after 24 months. The deletion job itself is not built yet.
 
 The route handler uses the service-role client. Make sure the service role key is only ever imported in server-only modules (`import "server-only"`). If the app already has a server-only admin client, reuse it. Never expose the key to the browser.
 
-Notifications: until Sam has a work mailbox, there is no email notification. Sam reads leads in the Supabase table editor. Add `docs/leads.md` explaining how to view and update them. When Postmark or a mailbox is set up later, add a notification email. Do not build that now.
+Notifications: until Sam has a work mailbox, there is no email notification. Sam reads leads in the Supabase table editor. `docs/leads.md` explains how to view them. When Postmark or a mailbox is set up later, add a notification email. Do not build that now.
 
 ---
 
@@ -405,7 +395,7 @@ WCAG 2.2 AA throughout.
 - Page renders with the correct title, H1 and sections in order; no `[[` placeholders in production mode.
 - Tiles: hover applies the scale and border (assert computed style); click opens the dialog; the dialog has the right title and content; Escape closes; focus returns to the tile; Previous and Next cycle; hash deep link opens the right panel; Back closes it.
 - Reduced motion: no transform transition.
-- Form: required validation, email validation, honeypot submission stores nothing and returns success, submission under 3 seconds is rejected, rate limit returns 429 on the sixth attempt, success state appears, failure keeps the values.
+- Form: required validation, email validation, the Other field appearing and becoming required, honeypot submission stores nothing and returns success, submission under 3 seconds is rejected, rate limit returns 429 on the sixth attempt, success state appears, failure keeps the values.
 - Lead storage: one row created with the right fields, `ip_hash` is not the raw IP, `is_free_email` is set correctly.
 - pgTAP tests for `marketing.leads` (section 10).
 - Middleware tests: marketing routes are public when signed out; every existing protected app route still redirects to login when signed out; the app is unchanged for signed-in users.
