@@ -66,14 +66,16 @@ Single route, about three screens on desktop. Sections in order:
 
 1. Header (sticky)
 2. Hero
-3. How it works (white, hairline dividers between columns)
-4. Checks (interactive grid, five tiles)
-5. What Clearpost does and doesn't do
-6. Trust strip
-7. Walkthrough form
-8. Footer
+3. See it (one large product frame, section 5a)
+4. How it works (white, hairline dividers between columns)
+5. Checks (interactive grid, five tiles)
+6. Feature cards (three alternating cards with screenshots, section 5a)
+7. What Clearpost does and doesn't do
+8. Trust strip
+9. Walkthrough form
+10. Footer
 
-Anchors: `#how-it-works`, `#checks`, `#security`, `#walkthrough`.
+Anchors: `#see-it`, `#how-it-works`, `#checks`, `#features`, `#security`, `#walkthrough`.
 
 ---
 
@@ -164,6 +166,47 @@ No animation in v1.
 
 ---
 
+## 5a. The product on the page (2026-12-06)
+
+The app screens were redesigned (black top bar, number strip, invoice detail with the document beside the fields, approver portal), so every screenshot is retaken from the new app. The style stays black and white; ink blue appears in a screenshot only where the app itself draws it.
+
+### Screenshots (`npm run marketing:screens`)
+`screens/marketing-screenshots.spec.ts`, run with `playwright.screens.config.ts` (its own dev server on port 3106, local Supabase only, AI in fixture mode). Output goes to `public/marketing/product/` with a `manifest.json` of CSS sizes (the PNGs are 2x), read by `lib/marketing/product.ts`. Stop any other `next dev` for this folder first (Next allows one).
+
+| File | What it shows | Used |
+|---|---|---|
+| `review-queue.png` | Review queue with the number strip (1280 px window) | not on the page yet |
+| `invoice-detail.png` | Flagged invoice AFM-0198, document on the right (1040 px window) | See it |
+| `bank-details.png` | The red banner and the failed bank-details check, stacked | card 1 |
+| `checks.png` | The five checks list | card 2 |
+| `approval-bar.png` | The approval action bar, left part | card 3 |
+| `portal.png` | The approver portal on a phone (390 px) | not on the page yet |
+
+Safeguards, because these end up on a public page:
+- Local Supabase only; the seeded sample organisation (Hartley & Webb). Every capture first checks that the "Sample data" label is visible (the portal has none) and that no test data (E2E numbers, test suppliers, a `.test` address, the dev password) is anywhere on the page; the run stops if there is any.
+- The documents shown are synthetic invoices drawn from the seeded figures, never uploaded files. The script attaches them to three sample invoices and links one sample supplier, locally.
+- The run uses the installed Chrome (it has the PDF viewer). The development-only Next.js badge is hidden.
+- Text stays at the size the app draws it: the invoice screen is taken in a 1040 px window and shown in a 1040 px frame; the crops are shown at natural size or larger. On a phone the three card screenshots are scaled to fit their panel (so nothing is cut), which makes their text about 12 to 13 px.
+
+### Product frame (`components/marketing/ProductFrame.tsx`)
+A flat frame: 1px #E2E5E9 border, 4px radius, white, no shadow, on a #EEF0F3 panel with padding (40 px, 20 px on a phone) and `overflow: hidden`, so a screenshot wider than the panel bleeds off its edge instead of shrinking. Next `Image` with explicit width and height from the manifest (no layout shift), quality 90, honest alt text describing what is on screen. #EEF0F3 is the one tint allowed besides white and the dividers.
+
+### See it (`#see-it`)
+Directly under the hero, no divider between them. One frame at the full content width (1120, so a 1040 px screenshot) showing `invoice-detail.png`, with the caption beneath: "An invoice with a changed bank account, held for review." Visually hidden h2 "The invoice screen". Below 1120 px the frame clips the screenshot rather than scaling it down.
+
+### Feature cards (`#features`)
+Three full-width cards between the checks section and "does and doesn't", sides alternating (text left, text right, text left); on a phone text first, screenshot below. Each card: a white text panel (headline 32 px, paragraph 18 px; 26 px on a phone) and a #EEF0F3 panel with the screenshot running off its right edge.
+
+1. "Changed bank details are flagged before you pay." Clearpost compares the account on each invoice with the one on file for that supplier. If they differ, the invoice is held until someone confirms by phone. (`bank-details.png`)
+2. "Five checks on every invoice." Duplicates, supplier match, net plus VAT equals gross, bank details, and date, VAT rate and currency. Each result is shown with the reason. (`checks.png`)
+3. "A named person approves, then it posts to Xero." Approvers see the invoice and the checks. Nothing posts until they sign off, then Clearpost creates a draft bill in Xero with the PDF attached. (`approval-bar.png`)
+
+Cards 1 and 2 are wider than their panel by only 16 px, so the badges and text at the right edge stay readable. Card 3's crop is cut where the helper text begins.
+
+Nothing in the screenshots is a real customer, invoice or figure: all of it is the seeded sample organisation, and the frames say so through the "Sample data" label in the app header.
+
+---
+
 ## 6. Checks grid (the interactive section)
 
 - H2: **Five checks on every invoice.**
@@ -201,7 +244,7 @@ Opens an in-page detail panel, a modal dialog built with `@radix-ui/react-dialog
 
 ### 6.4 Panel content (final copy; verify against the claims register first)
 
-Each example is a small component, not a screenshot: a `CheckExample` card with a light-grey (#FAFBFC) background, 1px border, mono 13px text, and status squares in the product's three colours. Content stays as real text so it is accessible and readable by search engines.
+Each example is a small component (a screenshot only in the feature cards, section 5a): a `CheckExample` card with a light-grey (#FAFBFC) background, 1px border, mono 13px text, and status squares in the product's three colours. Content stays as real text so it is accessible and readable by search engines.
 
 **1. Duplicates**
 - Explanation: Clearpost compares each new invoice with everything it has seen for that supplier. The same file, or the same supplier and invoice number, is flagged for review before anyone reads it again, with the earlier invoice identified.
@@ -411,7 +454,7 @@ WCAG 2.2 AA throughout.
 1. Inspect and report (14.1). Wait for Sam's go-ahead if the root route changes.
 2. Claims register (0.3) and the claims report.
 3. Layout, tokens, header, footer, static sections (hero, how it works, does and doesn't, trust).
-4. Screenshot script, real hero image.
+4. Screenshot script and product frames (section 5a). The earlier plan for a hero image is dropped: the hero is text only.
 5. Checks grid and dialog with all interactions and tests.
 6. Form, endpoint, lead storage migration, pgTAP tests.
 7. Legal page draft, metadata, SEO files, build checks (placeholders, DRAFT marker, publish flag).

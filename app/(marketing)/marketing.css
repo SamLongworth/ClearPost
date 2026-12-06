@@ -908,3 +908,132 @@
   margin-top: 8px;
   color: var(--color-ink-secondary);
 }
+
+/* Product screenshots (spec section 5a): a flat frame on a light grey panel; the panel clips, so a screenshot bleeds off its edge */
+.mk-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.mk-product {
+  padding: 20px;
+  overflow: hidden;
+  background: #eef0f3;
+  border-radius: 4px;
+}
+@media (min-width: 640px) {
+  .mk-product {
+    padding: 40px;
+  }
+}
+.mk-product-frame {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+}
+.mk-product-frame img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+
+/* See it: one large frame under the hero, then its caption */
+.mk .mk-seeit {
+  padding-top: 0;
+}
+.mk main > section.mk-seeit {
+  border-top: 0;
+}
+.mk-figure {
+  margin: 0;
+}
+.mk-figure figcaption {
+  margin-top: 16px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--color-ink-secondary);
+}
+
+/* Feature cards: text panel and screenshot panel, alternating sides; text first on a phone */
+.mk-features {
+  display: grid;
+  gap: 24px;
+}
+.mk-feature {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  background: var(--color-surface);
+}
+.mk-feature-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 24px;
+}
+.mk .mk-feature-text h3 {
+  font-size: 26px;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+}
+.mk .mk-feature-text p {
+  margin-top: 16px;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--color-ink-secondary);
+}
+.mk .mk-feature-shot {
+  display: flex;
+  align-items: center;
+  padding: 24px 0 24px 24px;
+  border-radius: 0;
+}
+@media (min-width: 1024px) {
+  .mk-feature {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mk-feature-text {
+    padding: 56px 48px;
+  }
+  .mk .mk-feature-text h3 {
+    font-size: 32px;
+    line-height: 38px;
+  }
+  .mk .mk-feature-shot {
+    padding: 48px 0 48px 40px;
+  }
+  .mk-feature-flip .mk-feature-text {
+    order: 2;
+  }
+  .mk-feature-flip .mk-feature-shot {
+    order: 1;
+  }
+}
+.mk-feature-shot .mk-product-frame {
+  flex: none;
+}
+.mk-feature-shot .mk-product-frame {
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .mk .mk-feature-shot {
+    padding: 16px;
+  }
+  .mk-feature-shot .mk-product-frame {
+    max-width: 100%;
+  }
+}
+@media (min-width: 1024px) {
+  .mk-feature-shot.mk-fit .mk-product-frame {
+    max-width: calc(100% + 16px);
+  }
+}

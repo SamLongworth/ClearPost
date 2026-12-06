@@ -37,6 +37,7 @@ test("black and white: no coloured bands, ink blue only on the primary button, t
       const allowed =
         (bg === "rgb(35, 64, 122)" && el.closest("a.mk-btn, button.mk-btn")) || // the primary button
         /mk-tile-square|mk-square/.test(cls) || // the checks' coloured squares
+        (bg === "rgb(238, 240, 243)" && /\bmk-product\b/.test(cls)) || // the light grey panel behind a product screenshot
         el.closest(".mk-form-summary, .mk-overlay"); // none shown at load
       if (!allowed) out.push(`${el.tagName}.${cls} ${bg}`);
     }
@@ -45,7 +46,7 @@ test("black and white: no coloured bands, ink blue only on the primary button, t
   expect(stray).toEqual([]);
   expect(await page.evaluate(() => getComputedStyle(document.querySelector(".mk")!).backgroundColor)).toBe("rgb(255, 255, 255)");
   // Sections are separated by a 1px #E2E5E9 line.
-  const borders = await page.locator("main > section + section").evaluateAll((els) => els.map((e) => `${getComputedStyle(e).borderTopWidth} ${getComputedStyle(e).borderTopColor}`));
+  const borders = await page.locator("main > section + section:not(#see-it)").evaluateAll((els) => els.map((e) => `${getComputedStyle(e).borderTopWidth} ${getComputedStyle(e).borderTopColor}`));
   expect(borders.length).toBeGreaterThanOrEqual(5);
   for (const b of borders) expect(b).toBe("1px rgb(226, 229, 233)");
   // How it works: white, with hairlines between the three columns.

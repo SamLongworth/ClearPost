@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { ChecksSection } from "@/components/marketing/ChecksSection";
 import { DoesDoesnt } from "@/components/marketing/DoesDoesnt";
+import { FeatureCards } from "@/components/marketing/FeatureCards";
 import { Hero } from "@/components/marketing/Hero";
 import { HoldingPage } from "@/components/marketing/HoldingPage";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
+import { SeeIt } from "@/components/marketing/SeeIt";
 import { Trust } from "@/components/marketing/Trust";
 import { WalkthroughSection } from "@/components/marketing/WalkthroughSection";
 import { landingMetadata } from "@/lib/marketing/metadata";
@@ -20,8 +22,10 @@ export default function LandingPage() {
   return (
     <MarketingFrame>
       <Hero />
+      <SeeIt />
       <HowItWorks />
       <ChecksSection />
+      <FeatureCards />
       <DoesDoesnt />
       <Trust />
       <WalkthroughSection />
