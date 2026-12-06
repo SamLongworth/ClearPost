@@ -28,7 +28,7 @@ export function ContextBar({ entityName, xero, aal2 }: { entityName: string; xer
     <div
       role="group"
       aria-label="Entity and period"
-      className="flex h-(--h-contextbar) flex-wrap items-center gap-5 border-b border-line bg-surface px-8 text-[12px] text-muted"
+      className="flex min-h-(--h-contextbar) flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-line bg-surface px-4 py-2 text-[12px] text-muted sm:px-8 sm:py-0"
     >
       <label className="flex items-center gap-2">
         Entity

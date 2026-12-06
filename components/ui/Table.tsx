@@ -21,15 +21,16 @@ export function Table({ children, minWidth }: { children: ReactNode; minWidth?: 
 
 export function Th({
   numeric,
+  tone = "light",
   className = "",
   ...rest
-}: ThHTMLAttributes<HTMLTableCellElement> & { numeric?: boolean }) {
+}: ThHTMLAttributes<HTMLTableCellElement> & { numeric?: boolean; tone?: "light" | "dark" }) {
+  // "dark": the review queue's header row, white on the frame colour (#14181F).
+  const toneClass = tone === "dark" ? "border-frame bg-frame text-on-frame" : "border-line bg-surface-subtle text-muted";
   return (
     <th
       scope="col"
-      className={`border-b border-line bg-surface-subtle px-2.5 py-2.5 text-[12px] font-medium text-muted ${
-        numeric ? "text-right" : "text-left"
-      } ${className}`}
+      className={`border-b px-2.5 py-2.5 text-[12px] font-medium ${toneClass} ${numeric ? "text-right" : "text-left"} ${className}`}
       {...rest}
     />
   );
@@ -38,12 +39,13 @@ export function Th({
 export function Td({
   numeric,
   mono,
+  comfortable,
   className = "",
   ...rest
-}: TdHTMLAttributes<HTMLTableCellElement> & { numeric?: boolean; mono?: boolean }) {
+}: TdHTMLAttributes<HTMLTableCellElement> & { numeric?: boolean; mono?: boolean; comfortable?: boolean }) {
   return (
     <td
-      className={`h-(--h-row) border-b border-divider px-2.5 ${numeric ? "text-right" : ""} ${
+      className={`${comfortable ? "h-(--h-row-comfortable)" : "h-(--h-row)"} border-b border-divider px-2.5 ${numeric ? "text-right" : ""} ${
         mono ? "font-mono text-[12px] text-ink-secondary" : ""
       } ${className}`}
       {...rest}

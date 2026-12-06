@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { VIEWER_STATE } from "./support/auth";
 import { OUT } from "./support/env";
 import { FAILED_XERO_MESSAGE } from "./support/globalSetup";
+import { contrastProblems, designOffenders, noSideways } from "./support/design";
 
 // The seeded local viewer, signed in with two-step verification by the setup project.
 const FLAGGED_ID = "10000000-0000-4000-8000-000000000004"; // AFM-0198, bank details differ
@@ -75,18 +76,45 @@ test.describe("review queue and invoice detail (viewer)", () => {
     expect(file.status()).toBe(404);
   });
 
-  test("the detail screen follows the design rules: no shadows, gradients or rounded pills", async ({ page }) => {
+  test("the queue and the detail screen follow the design rules: no shadows, gradients or rounded pills", async ({ page }) => {
+    for (const path of ["/review-queue", `/review-queue/${FLAGGED_ID}`]) {
+      await page.goto(path);
+      expect(await designOffenders(page), path).toEqual([]);
+    }
+  });
+
+  test("the black frame, header band and table header keep text readable (4.5:1)", async ({ page }) => {
+    await page.goto("/review-queue");
+    // Navigation (active and inactive), the frame's own text, the dark table header, the number strip.
+    expect(await contrastProblems(page, 'nav[aria-label="Primary"] a, header button, header span, thead th, dl[aria-label="Invoices now"] dt, dl[aria-label="Invoices now"] dd')).toEqual([]);
     await page.goto(`/review-queue/${FLAGGED_ID}`);
-    const offenders = await page.evaluate(() => {
-      const bad: string[] = [];
-      for (const el of Array.from(document.querySelectorAll("body *"))) {
-        const s = getComputedStyle(el);
-        if (s.boxShadow !== "none") bad.push(`shadow on ${el.tagName}`);
-        if (s.backgroundImage.includes("gradient")) bad.push(`gradient on ${el.tagName}`);
-        if (parseFloat(s.borderTopLeftRadius) > 4 && el.tagName !== "IMG") bad.push(`radius ${s.borderTopLeftRadius} on ${el.tagName}`);
-      }
-      return bad;
-    });
-    expect(offenders).toEqual([]);
+    expect(await contrastProblems(page, 'nav[aria-label="Invoice"] a, nav[aria-label="Invoice"] span, nav[aria-label="Invoice"] dt, nav[aria-label="Invoice"] dd')).toEqual([]);
+  });
+
+  test("the number strip shows real counts, and only the flagged count is coloured", async ({ page }) => {
+    await page.goto("/review-queue");
+    const strip = page.locator('dl[aria-label="Invoices now"]');
+    await expect(strip.locator("dt")).toHaveText(["Waiting for approval", "Flagged", "On hold", "Posted this week"]);
+    const figures = strip.locator("dd.order-1");
+    await expect(figures).toHaveCount(4);
+    for (const text of await figures.allInnerTexts()) expect(text).toMatch(/^[\d,]+$/);
+    // The seeded sample organisation includes flagged invoices (AFM-0198), so the flagged figure is red and
+    // the other three share the ink colour.
+    const colours = await figures.evaluateAll((els) => els.map((d) => getComputedStyle(d).color));
+    expect(colours[1]).not.toBe(colours[0]);
+    expect(new Set([colours[0], colours[2], colours[3]]).size).toBe(1);
+  });
+
+  test("at 390 pixels wide, the staff pages do not scroll sideways (the navigation scrolls in its own row)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of ["/review-queue", `/review-queue/${FLAGGED_ID}`, "/"]) {
+      await page.goto(path);
+      await expect.poll(() => noSideways(page), { message: path }).toBe(true);
+    }
+    // Every navigation link is still there, in its own scrolling row.
+    await page.goto("/review-queue");
+    for (const name of ["Overview", "Review queue", "Suppliers", "Activity log", "Settings"]) {
+      await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name })).toHaveCount(1);
+    }
   });
 });

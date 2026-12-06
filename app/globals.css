@@ -1,11 +1,12 @@
 @import "tailwindcss";
 
 /*
-  Design tokens (PROJECT_BRIEF.md section 8). Define once here; components read
+  Design tokens (docs/design-tokens.md; PROJECT_BRIEF.md section 8). Define once here; components read
   the utilities below (bg-surface, text-muted, rounded-panel ...), never raw hex.
 */
 @theme {
-  --color-page: #f6f7f8;
+  /* Page background: near-white (#FAFBFC, 2026-12-06 redesign; was #F6F7F8). */
+  --color-page: #fafbfc;
   --color-surface: #ffffff;
   --color-surface-subtle: #fafbfc;
   --color-line: #e2e5e9;
@@ -18,6 +19,19 @@
   --color-accent-hover: #16294f;
   --color-accent-tint: #eef1f7;
   --color-disabled: #dde1e7; /* from the canvas (disabled primary action); not in brief section 8 */
+
+  /* The dark frame (2026-12-06 redesign): top bar, header bands, table header row. docs/design-tokens.md. */
+  --color-frame: #14181f;
+  --color-frame-line: #2c333e; /* hairlines and control borders on the frame */
+  --color-frame-hover: #232a35; /* hover fill on the frame */
+  --color-on-frame: #ffffff; /* text on the frame (17.6:1) */
+  --color-on-frame-muted: #c9d3e8; /* secondary text and the active-nav underline on the frame (12.4:1) */
+
+  /* Alert edges and the document surround, formerly hard-coded. */
+  --color-flagged-line: #e5b3ad;
+  --color-review-line: #e8cf9e;
+  --color-preview-bg: #e9ecef;
+  --color-preview-line: #d5dae0;
 
   --color-ready-bg: #e6f2ec;
   --color-ready-fg: #17603b;
@@ -39,12 +53,14 @@
 
   --text-base: 13px;
   --text-small: 12px;
+  --text-figure: 40px; /* the review queue's number strip */
 }
 
 :root {
   --h-topbar: 56px;
   --h-contextbar: 44px;
   --h-row: 44px;
+  --h-row-comfortable: 52px; /* the review queue table */
   --h-button: 36px;
   --h-button-sm: 32px;
   --h-select: 28px;
@@ -63,6 +79,14 @@ body {
   line-height: 1.4;
   font-variant-numeric: tabular-nums; /* numerals are always tabular */
   -webkit-font-smoothing: antialiased;
+}
+
+/* A row that scrolls sideways by touch or trackpad without drawing a scrollbar (the phone navigation and tabs). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* In the base layer so Tailwind utilities (text-white on a link button) still win. */

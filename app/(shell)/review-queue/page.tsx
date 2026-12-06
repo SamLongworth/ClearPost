@@ -1,13 +1,13 @@
 import { canWrite } from "@/lib/auth/roles";
 import type { Metadata } from "next";
-import { KpiStrip } from "@/components/ui/KpiStrip";
-import { formatMoney, formatMonth, formatMonthLong, londonToday, periodRange, recentMonths, shortName } from "@/lib/format";
+import { FigureStrip } from "@/components/ui/FigureStrip";
+import { formatMoney, formatMonthLong, londonWeekStart, periodRange, recentMonths, shortName } from "@/lib/format";
 import { selectInChunks } from "@/lib/supabase/inChunks";
 import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 import { InboundAlerts, type InboundAlert } from "@/modules/ap/components/InboundAlerts";
 import { ReviewQueue } from "@/modules/ap/components/ReviewQueue";
-import { computeKpis, parseChecks, type QueueRow } from "@/modules/ap/queue";
+import { parseChecks, type QueueRow } from "@/modules/ap/queue";
 import { DUPLICATE_CHECKS } from "@/modules/ap/pipeline/decide";
 import { departmentLabel } from "@/modules/approvals/labels";
 import { OPEN_STATUSES, type InvoiceStatus } from "@/modules/ap/status";
@@ -51,6 +51,17 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
   const params = await searchParams;
   const defaultPeriod = recentMonths(1)[0].value;
   const range = periodRange(typeof params.period === "string" ? params.period : defaultPeriod) ?? periodRange(defaultPeriod)!;
+
+  // The number strip: real counts for right now (not the period), through the user's session. The four never
+  // overlap: an invoice on hold counts only as on hold. Each also brings its gross amounts for the money line.
+  const figure = () => supabase.from("invoices").select("gross", { count: "exact" }).eq("tenant_id", ctx.tenant.id).limit(2000);
+  const AWAITING = ["needs_review", "ready", "flagged"];
+  const [waiting, flagged, onHold, postedWeek] = await Promise.all([
+    figure().in("status", ["needs_review", "ready"]).is("held_at", null),
+    figure().eq("status", "flagged").is("held_at", null),
+    figure().in("status", AWAITING).not("held_at", "is", null),
+    figure().eq("status", "posted").gte("posted_at", londonWeekStart().toISOString()),
+  ]);
 
   const [open, posted, receivedInPeriod, names, alerts] = await Promise.all([
     supabase.from("invoices").select(COLUMNS).eq("tenant_id", ctx.tenant.id).in("status", OPEN_STATUSES).order("received_at", { ascending: false }).limit(500),
@@ -133,40 +144,27 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
     }
   }
 
-  let edited = new Set<string>();
-  if (postedRows.length) {
-    const data = await selectInChunks<{ invoice_id: string }>(postedRows.map((r) => r.id), "edits", (batch) =>
-      supabase.from("invoice_events").select("invoice_id").eq("tenant_id", ctx.tenant.id).eq("event_type", "invoice.field_edited").in("invoice_id", batch),
-    );
-    edited = new Set(data.map((e) => e.invoice_id));
-  }
-
-  const kpis = computeKpis(openRows, postedRows, edited, londonToday());
-  const monthShort = formatMonth(range.year, range.month).split(" ")[0];
+  // The money line under a count, only when every row was read (otherwise a partial sum would mislead).
+  const total = (r: { data: { gross: number | string | null }[] | null; count: number | null }) =>
+    r.data && r.count !== null && r.data.length === r.count && r.count > 0 ? formatMoney(r.data.reduce((sum, x) => sum + Number(x.gross ?? 0), 0)) : undefined;
+  const count = (r: { count: number | null }) => r.count ?? 0;
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
   return (
-    <div className="flex flex-col gap-5 px-8 py-6">
+    <div className="flex flex-col gap-5 px-4 py-6 sm:px-8">
       <InboundAlerts alerts={(alerts.data ?? []) as InboundAlert[]} canAcknowledge={canWrite(ctx.role)} />
       <ReviewQueue
         canUpload={canWrite(ctx.role)}
         rows={[...openRows, ...postedRows]}
         subtitle={`${plural(receivedInPeriod.count ?? 0, "invoice")} received in ${formatMonthLong(range.year, range.month)}. Amounts in GBP.`}
         kpis={
-          <KpiStrip
+          <FigureStrip
+            label="Invoices now"
             items={[
-              {
-                label: "Awaiting approval",
-                value: formatMoney(kpis.awaiting.gross),
-                note: `${plural(kpis.awaiting.count, "invoice")}, ${kpis.awaiting.flagged} flagged`,
-              },
-              { label: "Due in the next 7 days", value: formatMoney(kpis.dueSoon.gross), note: plural(kpis.dueSoon.count, "invoice") },
-              { label: `Posted to Xero in ${monthShort}`, value: formatMoney(kpis.posted.gross), note: plural(kpis.posted.count, "invoice") },
-              {
-                label: "Posted without edits",
-                value: kpis.postedWithoutEdits === null ? "No data" : `${kpis.postedWithoutEdits.toFixed(1)}%`,
-                note: "Target 95%",
-              },
+              { label: "Waiting for approval", value: count(waiting), note: total(waiting) },
+              { label: "Flagged", value: count(flagged), note: total(flagged), tone: count(flagged) > 0 ? "flagged" : undefined },
+              { label: "On hold", value: count(onHold), note: total(onHold) },
+              { label: "Posted this week", value: count(postedWeek), note: total(postedWeek) },
             ]}
           />
         }

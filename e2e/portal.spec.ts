@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { aal2Client, nextCode, readEnrolmentKey, signIn } from "./support/auth";
 import { BASE_URL, OUT, localSupabase, runQueuedJobs } from "./support/env";
 import { E2E_ADMIN } from "./support/globalSetup";
+import { designOffenders } from "./support/design";
 
 // The department approval journey, end to end: an admin invites a budget holder; the invitation arrives in
 // the outbox; AP sends two invoices for approval; the budget holder, on a phone-sized screen, accepts the
@@ -110,6 +111,7 @@ test("department approval: from invitation to decision, and nothing else visible
   await bh.waitForURL(new RegExp(`/portal/${req1}$`));
   await expect(bh.getByRole("heading", { name: "Larkfield Test Services Ltd" })).toBeVisible();
   await expect(bh.getByText("Waiting for you")).toBeVisible();
+  expect(await designOffenders(bh), "portal invoice: no shadows, gradients or rounded pills").toEqual([]);
   await expect(bh.getByRole("region", { name: "Note from the accounts team" })).toContainText("Over the usual event budget");
   const details = bh.getByRole("region", { name: "Details" });
   await expect(details).toContainText("Net");

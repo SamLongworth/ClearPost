@@ -37,7 +37,7 @@ export default async function PortalHome() {
   const done = rows.filter((r) => r.state !== "pending");
 
   return (
-    <>
+    <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-4 py-5">
       <h1 className="m-0 text-[22px] font-semibold tracking-[-0.015em]">Your approval requests</h1>
       <section aria-label="Waiting for you" className="rounded-panel border border-line bg-surface">
         <h2 className="m-0 border-b border-line px-4 py-3 text-[13px] font-semibold">Waiting for you</h2>
@@ -61,6 +61,6 @@ export default async function PortalHome() {
           </ul>
         </section>
       )}
-    </>
+    </div>
   );
 }

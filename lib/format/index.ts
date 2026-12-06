@@ -60,6 +60,15 @@ export function londonMidnight(year: number, month1to12: number, day: number): D
   return new Date(guess - (londonAsUtc - guess));
 }
 
+/** Monday 00:00 of the current week in Europe/London, as a UTC instant ("this week" in the review queue). */
+export function londonWeekStart(now: Date = new Date()): Date {
+  const p = parts(now);
+  const weekday = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay(); // 0 = Sunday
+  const back = (weekday + 6) % 7; // days since Monday
+  const monday = new Date(Date.UTC(p.year, p.month - 1, p.day - back));
+  return londonMidnight(monday.getUTCFullYear(), monday.getUTCMonth() + 1, monday.getUTCDate());
+}
+
 /** [start, end) of a "YYYY-MM" period in Europe/London, or null if malformed. */
 export function periodRange(period: string): { start: Date; end: Date; year: number; month: number } | null {
   const m = /^(\d{4})-(\d{2})$/.exec(period);

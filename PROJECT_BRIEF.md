@@ -199,6 +199,8 @@ The UI shows four small indicators and a short label per invoice (for example "4
 **Source of truth:** a design canvas exists with three screens: *Review queue*, *Invoice detail (flagged)* and *Client home: modules*. The review queue layout is approved and must be mimicked closely. The other two use the same system but have not had the latest refinements applied (the top navigation and the checks/audit treatment). Apply the review-queue patterns across all screens.
 Canvas link (for the human): https://claude.ai/artifact/SUL7Hsqxmb9JZEMUbiov52
 
+**Redesign, 6 Dec 2026 (the founder's direction; it overrides the older text below where they differ):** more contrast and structure, mostly black and white, with status colours kept for meaning only and ink blue `#23407A` as the single accent. There is a black (`#14181F`) top bar with a white logo and navigation; the active link has a 2px `#C9D3E8` underline, because ink blue fails contrast on black. The context bar stays white beneath it. The page background is `#FAFBFC`. The review queue leads with a strip of four large counts (waiting for approval, flagged, on hold, posted this week), and its table has a black header row and 52px rows; "Due in the next 7 days" and "Posted without edits" moved to the Metrics page. The invoice detail has a black header band (supplier, amount, due date, status), then the extracted fields and checks on the left and the document on the right, with a sticky action bar. The approver portal uses the same frame and band. Every token is listed in `docs/design-tokens.md`.
+
 **Direction:** dense and precise, light theme, finance-grade. It should feel like serious accounting software. It must not look like a generic SaaS template.
 
 ### Hard rules

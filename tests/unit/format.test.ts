@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  londonWeekStart,
   formatActivityTime,
   formatAmount,
   formatDate,
@@ -82,5 +83,18 @@ describe("initials", () => {
     expect(initials("Sam Longworth")).toBe("SL");
     expect(initials("Cher")).toBe("C");
     expect(initials("")).toBe("?");
+  });
+});
+
+describe("londonWeekStart (the review queue's 'Posted this week')", () => {
+  it("is Monday 00:00 London time, in winter (GMT) and summer (BST)", () => {
+    // Sunday 6 Dec 2026, evening: the week began Monday 30 Nov at 00:00 GMT.
+    expect(londonWeekStart(new Date("2026-12-06T22:00:00Z")).toISOString()).toBe("2026-11-30T00:00:00.000Z");
+    // Monday itself, just after midnight: the week began that midnight.
+    expect(londonWeekStart(new Date("2026-11-30T00:05:00Z")).toISOString()).toBe("2026-11-30T00:00:00.000Z");
+    // Wednesday 15 Jul 2026 (BST): Monday 13 Jul 00:00 London is 23:00 UTC on Sunday.
+    expect(londonWeekStart(new Date("2026-07-15T12:00:00Z")).toISOString()).toBe("2026-07-12T23:00:00.000Z");
+    // Sunday 23:30 UTC in summer is already Monday 00:30 in London: a new week.
+    expect(londonWeekStart(new Date("2026-07-19T23:30:00Z")).toISOString()).toBe("2026-07-19T23:00:00.000Z");
   });
 });

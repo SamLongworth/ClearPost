@@ -185,7 +185,7 @@ export function ReviewQueue({ rows, subtitle, kpis, canUpload }: { rows: QueueRo
                   {table.getHeaderGroups().map((group) => (
                     <tr key={group.id}>
                       {group.headers.map((header) => (
-                        <Th key={header.id} numeric={NUMERIC.has(header.column.id)} className={header.column.id === "select" ? "w-5" : ""}>
+                        <Th key={header.id} tone="dark" numeric={NUMERIC.has(header.column.id)} className={header.column.id === "select" ? "w-5" : ""}>
                           {header.isPlaceholder ? null : <table.FlexRender header={header} />}
                         </Th>
                       ))}
@@ -203,7 +203,7 @@ export function ReviewQueue({ rows, subtitle, kpis, canUpload }: { rows: QueueRo
                   {table.getRowModel().rows.map((row) => (
                     <tr key={row.original.id} className="hover:bg-page">
                       {row.getAllCells().map((cell) => (
-                        <Td key={cell.id} numeric={NUMERIC.has(cell.column.id)} className={cellClass(cell.column.id)}>
+                        <Td key={cell.id} comfortable numeric={NUMERIC.has(cell.column.id)} className={cellClass(cell.column.id)}>
                           <table.FlexRender cell={cell} />
                         </Td>
                       ))}

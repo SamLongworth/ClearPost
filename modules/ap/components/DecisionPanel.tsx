@@ -32,27 +32,120 @@ export function DecisionPanel(props: {
   const [mode, setMode] = useState<Mode>(null);
   const blocked = props.approveBlocker !== null || !props.canDecide;
 
+  // The form for the chosen secondary action opens above the bar, at a readable width.
+  const opened = mode ? (
+    <div className="max-w-[720px]">
+        {mode === "verify_bank" && (
+          <form action={action} className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-3" onSubmit={() => setMode(null)} aria-label="Verify bank details">
+            <input type="hidden" name="invoiceId" value={props.invoiceId} />
+            <input type="hidden" name="action" value="verify_bank" />
+            <p className="m-0 text-[12px] leading-normal text-muted">
+              Confirm the bank details with the supplier using contact details you already hold, never ones printed on this invoice. You will not be able to approve this invoice
+              afterwards.
+            </p>
+            <label className="flex flex-col gap-1 text-[12px] text-muted">
+              How did you confirm them? (required)
+              <select name="method" required defaultValue="" className="h-(--h-button) rounded-control border border-line-strong bg-surface px-2 text-ink">
+                <option value="" disabled>
+                  Choose
+                </option>
+                <option value="phone_known_number">Phone call to a number we already hold</option>
+                <option value="in_person">In person</option>
+                <option value="other">Other (explain in the note)</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-[12px] text-muted">
+              Note: who you spoke to and when (required)
+              <textarea name="text" className={textareaClass} required maxLength={1000} />
+            </label>
+            <label className="flex items-start gap-2 text-[12px] text-ink-secondary">
+              <input type="checkbox" name="keepExisting" className="mt-0.5" />
+              The supplier still uses its earlier account too (keep it on file). Leave unticked if the supplier has changed bank.
+            </label>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={pending}>
+                Record verification
+              </Button>
+              <Button size="sm" onClick={() => setMode(null)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {mode && mode !== "assign" && mode !== "verify_bank" && (
+          <form action={action} className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-3" onSubmit={() => setMode(null)}>
+            <input type="hidden" name="invoiceId" value={props.invoiceId} />
+            <input type="hidden" name="action" value={mode} />
+            <label className="flex flex-col gap-1 text-[12px] text-muted">
+              {mode === "reject" ? "Why is it rejected? (required)" : mode === "hold" ? "Note: what are you waiting for? (required)" : "What needs reviewing? (required)"}
+              <textarea name="text" className={textareaClass} required maxLength={1000} />
+            </label>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" variant={mode === "reject" ? "danger" : "secondary"} disabled={pending}>
+                {mode === "reject" ? "Reject invoice" : mode === "hold" ? "Put on hold" : "Send back"}
+              </Button>
+              <Button size="sm" onClick={() => setMode(null)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {mode === "assign" && (
+          <form action={action} className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-3" onSubmit={() => setMode(null)}>
+            <input type="hidden" name="invoiceId" value={props.invoiceId} />
+            <input type="hidden" name="action" value="assign" />
+            <label className="flex flex-col gap-1 text-[12px] text-muted">
+              Approver
+              <select name="assignee" defaultValue={props.assignee ?? ""} className="h-(--h-button) rounded-control border border-line-strong bg-surface px-2 text-ink">
+                <option value="">Nobody (any approver)</option>
+                {props.approvers.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={pending}>
+                Save assignment
+              </Button>
+              <Button size="sm" onClick={() => setMode(null)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+
+    </div>
+  ) : null;
+
   return (
-    <div className="flex flex-col gap-2" aria-label="Actions">
-      <form action={action} className="flex flex-col gap-2">
+    <div role="group" aria-label="Actions" className="flex flex-col gap-3">
+      {opened}
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <form action={action} className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <input type="hidden" name="invoiceId" value={props.invoiceId} />
         <input type="hidden" name="action" value="approve" />
         {props.open && props.canDecide && !blocked && (
-          <label className="flex flex-col gap-1 text-[12px] text-muted">
+          <label className="flex flex-col gap-1 text-[12px] text-muted sm:w-[260px]">
             {props.overrideNeeded ? "Comment (required: this invoice is assigned to someone else, so this is an admin override)" : "Comment (optional)"}
-            <textarea name="text" className={textareaClass} required={props.overrideNeeded} maxLength={1000} />
+            <textarea name="text" rows={1} className={`${textareaClass} min-h-(--h-button) resize-y`} required={props.overrideNeeded} maxLength={1000} />
           </label>
         )}
-        <Button type="submit" variant="primary" disabled={blocked || pending || !props.open} className="h-10">
+        <Button type="submit" variant="primary" disabled={blocked || pending || !props.open} className="h-11 px-5 text-[14px] font-semibold sm:self-end">
           {pending ? "Saving" : "Approve and post draft bill to Xero"}
         </Button>
-        <p className="m-0 text-[12px] text-muted">
+        <p className="m-0 min-w-0 text-[12px] leading-normal text-muted sm:max-w-[420px] sm:self-center">
           {!props.canDecide ? "Only admins and approvers can approve invoices." : (props.approveBlocker ?? "Approving creates a draft bill in Xero with the document attached.")}
         </p>
       </form>
 
+      <div className="flex flex-wrap gap-2 lg:justify-end">
       {props.open && props.canDecide && (
-        <div className="flex flex-wrap gap-2">
+        <>
           {props.onHold ? (
             <form action={action}>
               <input type="hidden" name="invoiceId" value={props.invoiceId} />
@@ -62,13 +155,12 @@ export function DecisionPanel(props: {
               </Button>
             </form>
           ) : (
-            <Button className="flex-1" onClick={() => setMode(mode === "hold" ? null : "hold")} aria-expanded={mode === "hold"}>
+            <Button onClick={() => setMode(mode === "hold" ? null : "hold")} aria-expanded={mode === "hold"}>
               Hold and contact supplier
             </Button>
           )}
           {props.bankVerify && (
             <Button
-              className="flex-1"
               disabled={!props.bankVerify.allowed}
               title={props.bankVerify.reason ?? undefined}
               onClick={() => setMode(mode === "verify_bank" ? null : "verify_bank")}
@@ -88,122 +180,43 @@ export function DecisionPanel(props: {
           <Button variant="danger" onClick={() => setMode(mode === "reject" ? null : "reject")} aria-expanded={mode === "reject"}>
             Reject
           </Button>
-        </div>
+        </>
       )}
 
       {props.failed && props.canDecide && (
-        <div className="flex flex-wrap gap-2">
-          <form action={action} className="flex-1">
+        <>
+          <form action={action}>
             <input type="hidden" name="invoiceId" value={props.invoiceId} />
             <input type="hidden" name="action" value="retry" />
-            <Button type="submit" disabled={pending} className="w-full">
+            <Button type="submit" disabled={pending}>
               Retry posting
             </Button>
           </form>
-          <Button className="flex-1" onClick={() => setMode(mode === "send_back" ? null : "send_back")} aria-expanded={mode === "send_back"}>
+          <Button onClick={() => setMode(mode === "send_back" ? null : "send_back")} aria-expanded={mode === "send_back"}>
             Send back to review
           </Button>
-        </div>
+        </>
       )}
 
       {props.xeroChange && props.open && props.canDecide && (
-        <form action={action} className="flex flex-col gap-1">
+        <form action={action}>
           <input type="hidden" name="invoiceId" value={props.invoiceId} />
           <input type="hidden" name="action" value="ack_xero_bank" />
           <Button type="submit" disabled={pending || !props.xeroChange.allowed} title={props.xeroChange.reason ?? undefined}>
             Acknowledge bank change in Xero
           </Button>
-          <p className="m-0 text-[12px] text-muted">
-            {props.xeroChange.reason ?? "Only after confirming the change with the supplier, using a number you already hold."}
-          </p>
         </form>
       )}
+      </div>
+      </div>
 
+      {props.xeroChange && props.open && props.canDecide && (
+        <p className="m-0 text-[12px] text-muted">
+          {props.xeroChange.reason ?? "Acknowledge the bank change only after confirming it with the supplier, using a number you already hold."}
+        </p>
+      )}
       {props.bankVerify && !props.bankVerify.allowed && props.bankVerify.reason && props.open && props.canDecide && (
         <p className="m-0 text-[12px] text-muted">{props.bankVerify.reason}</p>
-      )}
-
-      {mode === "verify_bank" && (
-        <form action={action} className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-3" onSubmit={() => setMode(null)} aria-label="Verify bank details">
-          <input type="hidden" name="invoiceId" value={props.invoiceId} />
-          <input type="hidden" name="action" value="verify_bank" />
-          <p className="m-0 text-[12px] leading-normal text-muted">
-            Confirm the bank details with the supplier using contact details you already hold, never ones printed on this invoice. You will not be able to approve this invoice
-            afterwards.
-          </p>
-          <label className="flex flex-col gap-1 text-[12px] text-muted">
-            How did you confirm them? (required)
-            <select name="method" required defaultValue="" className="h-(--h-button) rounded-control border border-line-strong bg-surface px-2 text-ink">
-              <option value="" disabled>
-                Choose
-              </option>
-              <option value="phone_known_number">Phone call to a number we already hold</option>
-              <option value="in_person">In person</option>
-              <option value="other">Other (explain in the note)</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[12px] text-muted">
-            Note: who you spoke to and when (required)
-            <textarea name="text" className={textareaClass} required maxLength={1000} />
-          </label>
-          <label className="flex items-start gap-2 text-[12px] text-ink-secondary">
-            <input type="checkbox" name="keepExisting" className="mt-0.5" />
-            The supplier still uses its earlier account too (keep it on file). Leave unticked if the supplier has changed bank.
-          </label>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Record verification
-            </Button>
-            <Button size="sm" onClick={() => setMode(null)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      )}
-
-      {mode && mode !== "assign" && mode !== "verify_bank" && (
-        <form action={action} className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-3" onSubmit={() => setMode(null)}>
-          <input type="hidden" name="invoiceId" value={props.invoiceId} />
-          <input type="hidden" name="action" value={mode} />
-          <label className="flex flex-col gap-1 text-[12px] text-muted">
-            {mode === "reject" ? "Why is it rejected? (required)" : mode === "hold" ? "Note: what are you waiting for? (required)" : "What needs reviewing? (required)"}
-            <textarea name="text" className={textareaClass} required maxLength={1000} />
-          </label>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" variant={mode === "reject" ? "danger" : "secondary"} disabled={pending}>
-              {mode === "reject" ? "Reject invoice" : mode === "hold" ? "Put on hold" : "Send back"}
-            </Button>
-            <Button size="sm" onClick={() => setMode(null)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      )}
-
-      {mode === "assign" && (
-        <form action={action} className="flex flex-col gap-2 rounded-panel border border-line bg-surface p-3" onSubmit={() => setMode(null)}>
-          <input type="hidden" name="invoiceId" value={props.invoiceId} />
-          <input type="hidden" name="action" value="assign" />
-          <label className="flex flex-col gap-1 text-[12px] text-muted">
-            Approver
-            <select name="assignee" defaultValue={props.assignee ?? ""} className="h-(--h-button) rounded-control border border-line-strong bg-surface px-2 text-ink">
-              <option value="">Nobody (any approver)</option>
-              {props.approvers.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={pending}>
-              Save assignment
-            </Button>
-            <Button size="sm" onClick={() => setMode(null)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
       )}
 
       <p role="status" className={`m-0 text-[12px] ${state.error ? "font-medium text-flagged-fg" : "text-ready-fg"}`}>

@@ -2,17 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KpiStrip } from "@/components/ui/KpiStrip";
-import { formatMonthLong, periodRange, recentMonths } from "@/lib/format";
+import { formatMoney, formatMonthLong, londonToday, periodRange, recentMonths } from "@/lib/format";
+import { selectInChunks } from "@/lib/supabase/inChunks";
+import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { getShellContext } from "@/lib/tenancy/context";
 import { loadMetrics } from "@/modules/ap/metrics";
+import { computeKpis, type QueueRow } from "@/modules/ap/queue";
 
 export const metadata: Metadata = { title: "Metrics" };
 
 const pct = (r: number | null) => (r === null ? "–" : `${Math.round(r * 100)}%`);
 const pounds = (pence: number | null) => (pence === null ? "–" : `£${(pence / 100).toFixed(pence < 100 ? 3 : 2)}`);
 
-/** Basic metrics for a calendar month (admins only). Counts only: no amounts, suppliers or document content. */
+/**
+ * Basic metrics for a calendar month (admins only): counts and totals, never suppliers or document content.
+ * "Due in the next 7 days" and "Posted without edits" moved here from the review queue (2026-12-06), whose
+ * strip now shows counts for right now.
+ */
 export default async function MetricsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await getShellContext();
   if (ctx.role !== "admin") notFound();
@@ -22,6 +29,27 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const range = periodRange(month)!;
   const m = await loadMetrics(createServiceClient(), ctx.tenant.id, range.start, range.end);
   const failures = m.postingFailed + m.extractionFailed + m.deadJobs;
+
+  // The two figures moved from the review queue, read through the admin's own session (row-level security).
+  const supabase = await createClient();
+  const [awaiting, posted] = await Promise.all([
+    supabase.from("invoices").select("id, status, due_date, gross").eq("tenant_id", ctx.tenant.id).in("status", ["needs_review", "ready", "flagged"]).limit(2000),
+    supabase.from("invoices").select("id, status, due_date, gross").eq("tenant_id", ctx.tenant.id).eq("status", "posted").gte("posted_at", range.start.toISOString()).lt("posted_at", range.end.toISOString()).limit(5000),
+  ]);
+  const asRows = (rows: { id: string; status: string; due_date: string | null; gross: number | string | null }[] | null) =>
+    (rows ?? []).map((r) => ({ id: r.id, status: r.status, dueDate: r.due_date, gross: Number(r.gross ?? 0), net: 0, vat: 0 }) as unknown as QueueRow);
+  const postedRows = asRows(posted.data);
+  const edited = postedRows.length
+    ? new Set(
+        (
+          await selectInChunks<{ invoice_id: string }>(postedRows.map((r) => r.id), "edits", (batch) =>
+            supabase.from("invoice_events").select("invoice_id").eq("tenant_id", ctx.tenant.id).eq("event_type", "invoice.field_edited").in("invoice_id", batch),
+          )
+        ).map((e) => e.invoice_id),
+      )
+    : new Set<string>();
+  const kpis = computeKpis(asRows(awaiting.data), postedRows, edited, londonToday());
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
   return (
     <div className="flex flex-col gap-5 px-8 py-6 max-sm:px-4">
@@ -44,6 +72,15 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
           { label: "Ready without review", value: pct(m.autoReadyRate), note: m.firstChecked ? `${m.autoReady} of ${m.firstChecked} on their first check` : "Nothing checked yet" },
           { label: "Failures", value: String(failures), note: failures ? "See below" : "None" },
           { label: "AI cost per invoice", value: pounds(m.aiCostPerInvoicePence), note: `${pounds(m.aiCostPence)} in total, ${m.aiInvoices} invoice${m.aiInvoices === 1 ? "" : "s"}` },
+        ]}
+      />
+
+      <KpiStrip
+        label="Due and accuracy"
+        columns={2}
+        items={[
+          { label: "Due in the next 7 days", value: formatMoney(kpis.dueSoon.gross), note: `${plural(kpis.dueSoon.count, "invoice")} awaiting approval, as of today` },
+          { label: "Posted without edits", value: kpis.postedWithoutEdits === null ? "No data" : `${kpis.postedWithoutEdits.toFixed(1)}%`, note: "Of this month's posted invoices. Target 95%" },
         ]}
       />
 

@@ -1,9 +1,9 @@
 export type Kpi = { label: string; value: string; note: string };
 
 /** One bordered container, equal cells separated by 1px dividers. Lead with money. */
-export function KpiStrip({ items }: { items: Kpi[] }) {
+export function KpiStrip({ items, columns = 4, label }: { items: Kpi[]; columns?: 2 | 4; label?: string }) {
   return (
-    <dl className="m-0 grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line lg:grid-cols-4">
+    <dl aria-label={label} className={`m-0 grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line ${columns === 4 ? "lg:grid-cols-4" : ""}`}>
       {items.map((k) => (
         <div key={k.label} className="bg-surface px-4 py-3">
           <dt className="text-[12px] font-medium text-muted">{k.label}</dt>

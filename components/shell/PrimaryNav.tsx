@@ -11,10 +11,17 @@ const LINKS = [
   { href: "/settings", label: "Settings" },
 ];
 
+/**
+ * White links on the black top bar. The active link is white with a 2px #C9D3E8 underline (ink blue on
+ * the black bar would fail contrast); the others are #C9D3E8 (12.4:1). On phones the row scrolls sideways.
+ */
 export function PrimaryNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Primary" className="flex gap-1 self-stretch">
+    <nav
+      aria-label="Primary"
+      className="order-3 -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto no-scrollbar border-t border-frame-line px-2 sm:order-2 sm:mx-0 sm:w-auto sm:self-stretch sm:overflow-visible sm:border-t-0 sm:px-0"
+    >
       {LINKS.map((l) => {
         const active = l.href === "/" ? pathname === "/" : pathname === l.href || pathname.startsWith(`${l.href}/`);
         return (
@@ -22,10 +29,10 @@ export function PrimaryNav() {
             key={l.href}
             href={l.href}
             aria-current={active ? "page" : undefined}
-            className={`flex h-(--h-topbar) items-center border-b-2 px-3.5 font-medium no-underline hover:no-underline ${
+            className={`flex h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 font-medium no-underline hover:no-underline sm:h-(--h-topbar) sm:px-3.5 ${
               active
-                ? "border-accent text-accent hover:text-accent"
-                : "border-transparent text-ink-secondary hover:text-ink"
+                ? "border-on-frame-muted text-on-frame hover:text-on-frame"
+                : "border-transparent text-on-frame-muted hover:text-on-frame"
             }`}
           >
             {l.label}
