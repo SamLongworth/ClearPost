@@ -210,6 +210,13 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <div className="flex min-w-0 flex-col gap-1">
             <dt className="text-[12px] text-on-frame-muted">Supplier</dt>
             <dd className="m-0 truncate text-[24px] font-semibold leading-tight tracking-[-0.015em]">{inv.supplier_name_raw ?? "Unknown supplier"}</dd>
+            {inv.supplier_name_raw && (
+              <dd className="m-0">
+                <Link href={`/review-queue?q=${encodeURIComponent(inv.supplier_name_raw)}`} className="text-[12px] text-on-frame-muted underline hover:text-on-frame">
+                  All invoices from this supplier
+                </Link>
+              </dd>
+            )}
           </div>
           <div className="flex flex-col gap-1">
             <dt className="text-[12px] text-on-frame-muted">Amount</dt>

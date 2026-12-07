@@ -8,6 +8,7 @@ import { getShellContext } from "@/lib/tenancy/context";
 import { InboundAlerts, type InboundAlert } from "@/modules/ap/components/InboundAlerts";
 import { ReviewQueue } from "@/modules/ap/components/ReviewQueue";
 import { parseChecks, type QueueRow } from "@/modules/ap/queue";
+import { normaliseQuery, searchInvoices } from "@/modules/ap/search";
 import { DUPLICATE_CHECKS } from "@/modules/ap/pipeline/decide";
 import { departmentLabel } from "@/modules/approvals/labels";
 import { OPEN_STATUSES, type InvoiceStatus } from "@/modules/ap/status";
@@ -51,6 +52,9 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
   const params = await searchParams;
   const defaultPeriod = recentMonths(1)[0].value;
   const range = periodRange(typeof params.period === "string" ? params.period : defaultPeriod) ?? periodRange(defaultPeriod)!;
+  // A search (?q=) looks through every invoice, of any status and date, by supplier name or invoice number.
+  const query = normaliseQuery(params.q);
+  const found = query ? await searchInvoices<InvoiceRecord>(supabase, ctx.tenant.id, query, COLUMNS) : null;
 
   // The number strip: real counts for right now (not the period), through the user's session. The four never
   // overlap: an invoice on hold counts only as on hold. Each also brings its gross amounts for the money line.
@@ -121,11 +125,11 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
       postedAt: r.posted_at,
     };
   };
-  const openRows = ((open.data ?? []) as InvoiceRecord[]).map(toRow);
-  const postedRows = ((posted.data ?? []) as InvoiceRecord[]).map(toRow);
+  // Without a search: the open queue and the period's posted invoices. With one: every match.
+  const rows = found ? found.rows.map(toRow) : [...((open.data ?? []) as InvoiceRecord[]), ...((posted.data ?? []) as InvoiceRecord[])].map(toRow);
 
   // Department approval labels: the latest request per invoice (departments are labels only).
-  const listed = [...openRows, ...postedRows].map((r) => r.id);
+  const listed = rows.map((r) => r.id);
   if (listed.length) {
     // In batches: one request with every listed id is too long once a tenant has a few hundred invoices.
     const [reqs, { data: depts }] = await Promise.all([
@@ -138,7 +142,7 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
     const deptName = new Map((depts ?? []).map((d) => [d.id as string, d.name as string]));
     const latest = new Map<string, { state: string; department_id: string }>();
     for (const r of reqs) if (!latest.has(r.invoice_id)) latest.set(r.invoice_id, r);
-    for (const row of [...openRows, ...postedRows]) {
+    for (const row of rows) {
       const r = latest.get(row.id);
       row.department = r ? departmentLabel(r.state, deptName.get(r.department_id)) : null;
     }
@@ -155,8 +159,13 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
       <InboundAlerts alerts={(alerts.data ?? []) as InboundAlert[]} canAcknowledge={canWrite(ctx.role)} />
       <ReviewQueue
         canUpload={canWrite(ctx.role)}
-        rows={[...openRows, ...postedRows]}
-        subtitle={`${plural(receivedInPeriod.count ?? 0, "invoice")} received in ${formatMonthLong(range.year, range.month)}. Amounts in GBP.`}
+        rows={rows}
+        query={query}
+        subtitle={
+          found
+            ? `${plural(found.rows.length, "invoice")} matching "${query}", across all dates and statuses${found.truncated ? " (the latest 500 shown)" : ""}. Amounts in GBP.`
+            : `${plural(receivedInPeriod.count ?? 0, "invoice")} received in ${formatMonthLong(range.year, range.month)}. Amounts in GBP.`
+        }
         kpis={
           <FigureStrip
             label="Invoices now"

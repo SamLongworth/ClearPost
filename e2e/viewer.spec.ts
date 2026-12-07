@@ -105,6 +105,63 @@ test.describe("review queue and invoice detail (viewer)", () => {
     expect(new Set([colours[0], colours[2], colours[3]]).size).toBe(1);
   });
 
+  test("find invoices by supplier or invoice number, across all dates and statuses, and open one with its audit trail", async ({ page }) => {
+    await page.goto("/review-queue");
+    const search = page.getByRole("search", { name: "Find invoices" });
+    const body = page.locator("tbody tr");
+
+    // By supplier: every row is that supplier's, and the subtitle says it is a search over everything.
+    await search.getByLabel("Supplier or invoice number").fill("ashgrove");
+    await search.getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/\/review-queue\?q=ashgrove$/);
+    await expect(page.getByText(/matching "ashgrove", across all dates and statuses/)).toBeVisible();
+    await expect(body.first()).toContainText("Ashgrove Facilities Management");
+    for (const row of await body.all()) await expect(row).toContainText("Ashgrove Facilities Management");
+
+    // By invoice number: exactly that invoice.
+    await search.getByLabel("Supplier or invoice number").fill("AFM-0198");
+    await search.getByRole("button", { name: "Search" }).click();
+    await expect(body).toHaveCount(1);
+    await expect(body.first()).toContainText("AFM-0198");
+
+    // Nothing found says so; Clear search returns to the queue.
+    await page.goto("/review-queue?q=No%20such%20supplier%20anywhere");
+    await expect(page.getByText('No invoices match "No such supplier anywhere" in this view.')).toBeVisible();
+    await page.getByRole("link", { name: "Clear search" }).click();
+    await expect(page).toHaveURL(/\/review-queue$/);
+
+    // Open the invoice from a search: its audit trail is there, and its band links back to the supplier's invoices.
+    await page.goto("/review-queue?q=AFM-0198");
+    await body.first().getByRole("link", { name: "Ashgrove Facilities Management" }).click();
+    await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("AFM-0198 held for review");
+    await page.getByRole("link", { name: "All invoices from this supplier" }).click();
+    await expect(page).toHaveURL(/\/review-queue\?q=Ashgrove/);
+    await expect(body.first()).toContainText("Ashgrove Facilities Management");
+  });
+
+  test("the supplier and invoice columns sort A to Z, then Z to A, then back to newest first", async ({ page }) => {
+    await page.goto("/review-queue");
+    const header = page.getByRole("columnheader", { name: /Supplier/ });
+    const suppliers = async () => (await page.locator("tbody tr td:nth-child(2)").allInnerTexts()).map((t) => t.trim());
+    const collator = new Intl.Collator("en-GB", { numeric: true, sensitivity: "base" });
+
+    await expect(header).toHaveAttribute("aria-sort", "none");
+    await header.getByRole("button").click();
+    await expect(header).toHaveAttribute("aria-sort", "ascending");
+    const asc = await suppliers();
+    expect(asc).toEqual([...asc].sort(collator.compare));
+    await header.getByRole("button").click();
+    await expect(header).toHaveAttribute("aria-sort", "descending");
+    const desc = await suppliers();
+    expect(desc).toEqual([...desc].sort(collator.compare).reverse());
+    await header.getByRole("button").click();
+    await expect(header).toHaveAttribute("aria-sort", "none");
+
+    const invoiceHeader = page.getByRole("columnheader", { name: /Invoice/ });
+    await invoiceHeader.getByRole("button").click();
+    await expect(invoiceHeader).toHaveAttribute("aria-sort", "ascending");
+  });
+
   test("at 390 pixels wide, the staff pages do not scroll sideways (the navigation scrolls in its own row)", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const path of ["/review-queue", `/review-queue/${FLAGGED_ID}`, "/"]) {
