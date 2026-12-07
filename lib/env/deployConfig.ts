@@ -9,6 +9,7 @@ import { parseKeyring } from "../crypto/secretBox.ts";
 import { sentryDsnFrom } from "../observability/sentry.ts";
 import { supabaseKeyProblem } from "./supabaseKeys.ts";
 import { appEnv, AppEnvError, type AppEnv } from "./appEnv.ts";
+import { marketingEnvProblems } from "../marketing/publish.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -161,6 +162,10 @@ export function checkDeployConfig(env: Env = process.env, phase: "build" | "runt
   if (env.SENTRY_DSN?.trim() && !sentryDsnFrom(env).dsn) err("SENTRY_DSN must be an https EU-region DSN (*.de.sentry.io).");
   if (target === "production" && !env.SENTRY_DSN?.trim()) err("SENTRY_DSN must be set in production.");
   if (env.AI_FIXTURE_INDEX !== undefined) err("AI_FIXTURE_INDEX is for development only: remove it.");
+
+  // ---------------------------------------------------------------- the marketing site (production only; staging shows a
+  // "staging, draft content" notice instead, so it can be deployed before the company details exist)
+  if (target === "production") for (const p of marketingEnvProblems(env)) err(p);
 
   // ---------------------------------------------------------------- the worker's schedule and the plan
   if (phase === "build") {

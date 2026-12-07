@@ -1209,3 +1209,66 @@
   margin-top: 4px;
   color: var(--color-ink-secondary);
 }
+
+/* Staging only: what is still draft (lib/marketing/publish.ts) */
+.mk-draft-notice {
+  margin: 0;
+  padding: 10px 20px;
+  background: #fbf0dc;
+  border-bottom: 1px solid #e8c98f;
+  font-size: 14px;
+  line-height: 20px;
+  color: #5c3a00;
+  text-align: center;
+}
+
+/* The privacy policy */
+.mk-legal {
+  max-width: 720px;
+}
+.mk .mk-legal h1 {
+  font-size: 40px;
+  line-height: 46px;
+}
+.mk .mk-legal h2 {
+  margin-top: 40px;
+  font-size: 24px;
+  line-height: 30px;
+}
+.mk .mk-legal p,
+.mk .mk-legal ul {
+  margin-top: 12px;
+  color: var(--color-ink-secondary);
+}
+.mk .mk-legal ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+.mk .mk-legal li + li {
+  margin-top: 6px;
+}
+.mk .mk-legal-updated {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+.mk .mk-legal-draft {
+  margin: 0 0 24px;
+  padding: 10px 14px;
+  background: #fbf0dc;
+  border: 1px solid #e8c98f;
+  border-radius: 4px;
+  font-size: 14px;
+  color: #5c3a00;
+}
+
+/* Links inside running text are underlined, so they never rely on colour alone (WCAG 1.4.1) */
+.mk :is(p, li) > a:not(.mk-btn):not(:where(.mk-frag *)) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* The error summary's links: at least 24 px tall to tap (WCAG 2.5.8) */
+.mk .mk-form-summary li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}

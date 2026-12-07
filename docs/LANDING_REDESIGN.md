@@ -57,13 +57,13 @@ Removed (stage 4, 2026-12-07): the checks grid and dialog (`ChecksSection`, `Che
 - Pauses on hover and on keyboard focus inside it. A visible pause control at the right end (a 44 px button, "Pause" / "Play", `aria-pressed`).
 - Static for `prefers-reduced-motion: reduce` and without JavaScript (`@media (scripting: none)`): the items wrap onto as many lines as needed, no movement, no control. Otherwise it is one clipped line from the first paint, so nothing below shifts when motion starts after hydration.
 - The control's visible text switches between Pause and Play (rather than a fixed label with `aria-pressed`), so its state is plain to everyone.
-- Items (only built claims from `docs/landing-claims.md`): two-step verification for every user; append-only audit log, to the second; nothing posts without a named approver; approval enforced in the database as well as on screen; each client's data kept separate; bank details stored encrypted; five checks on every invoice; draft bills in Xero with the PDF attached. Flagged: "ICO registered" (`MARKETING_ICO_REGISTERED`) and "Professional indemnity insurance" (`MARKETING_PI_INSURANCE`).
+- Items (only built claims from `docs/landing-claims.md`, `lib/marketing/ticker.ts`): two-step verification for every user; nothing posts without a named approver; append-only audit log, to the second; approval enforced in the database as well as on screen; uploaders can't approve their own invoices; five checks on every invoice; each client's data kept separate; bank details stored encrypted. Flagged: "ICO registered" (`MARKETING_ICO_REGISTERED`) and "Professional indemnity insurance" (`MARKETING_PI_INSURANCE`).
 
 ## 5. Flags and build checks
 
 - `MARKETING_LIVE_INTAKE`: shows benefit tile 3 and bento tile 5 (email in). Off until Week 4 stage C (live email intake) is done.
 - `MARKETING_ICO_REGISTERED`, `MARKETING_PI_INSURANCE`: each ticker item shows only when its flag is `true`.
-- The build check (not built yet; I build it in the stage that adds these flags): a production build with `MARKETING_PUBLISHED=true` fails if any `[[...]]` placeholder is rendered, the privacy page still carries its DRAFT marker, `MARKETING_LEAD_SECRET` is missing, or any of the three flags above is unset (it must be `true` or `false`, so nothing is left to chance).
+- The build check (built in stage 5, decision 2026-12-07): only when `CLEARPOST_ENV=production`, a build (and a server start) fails if any double-bracket placeholder is left in the marketing source, the privacy policy is still a draft (`PRIVACY_DRAFT`), `MARKETING_LEAD_SECRET` is missing or short, `NEXT_PUBLIC_SITE_URL` is not an https address, or any of `MARKETING_PUBLISHED` and the three flags is unset (each must be `true` or `false`). On staging it passes, and every marketing page shows a "Staging, draft content" notice listing what is still to do; staging is never indexed. Details: `docs/LANDING_PAGE_SPEC.md` section 9.
 
 ## 6. Quality bar
 

@@ -48,6 +48,13 @@ const prodEnv = (over: Record<string, string | undefined> = {}) =>
     SENTRY_DSN: "https://abc@o1.ingest.de.sentry.io/1",
     CLEARPOST_PLAN: "paid",
     CLEARPOST_WORKER_SCHEDULE: PRODUCTION_WORKER_SCHEDULE,
+    // The marketing site (production only).
+    MARKETING_PUBLISHED: "true",
+    MARKETING_LIVE_INTAKE: "false",
+    MARKETING_ICO_REGISTERED: "false",
+    MARKETING_PI_INSURANCE: "false",
+    MARKETING_LEAD_SECRET: "m".repeat(40),
+    NEXT_PUBLIC_SITE_URL: "https://www.example.test",
     ...over,
   });
 const errorsFor = (env: Record<string, string | undefined>, phase: "build" | "runtime" = "build") => checkDeployConfig(env, phase).errors;
@@ -104,6 +111,18 @@ describe("deployment guard", () => {
 
   it("a complete production setup on the paid plans passes", () => {
     expect(errorsFor(prodEnv())).toEqual([]);
+  });
+
+  it("production needs the marketing settings: every flag set, the lead secret, the site address", () => {
+    const errors = errorsFor(prodEnv({ MARKETING_PUBLISHED: undefined, MARKETING_LIVE_INTAKE: "", MARKETING_ICO_REGISTERED: "yes", MARKETING_LEAD_SECRET: "short", NEXT_PUBLIC_SITE_URL: "http://www.example.test/page" }));
+    const text = errors.join("\n");
+    for (const name of ["MARKETING_PUBLISHED", "MARKETING_LIVE_INTAKE", "MARKETING_ICO_REGISTERED", "MARKETING_LEAD_SECRET", "NEXT_PUBLIC_SITE_URL"]) expect(text, name).toContain(name);
+    expect(text).not.toContain("MARKETING_PI_INSURANCE");
+    expect(text).not.toContain("short");
+  });
+
+  it("staging builds without any marketing setting (it shows a draft notice instead)", () => {
+    expect(errorsFor(stagingEnv()).filter((e) => /MARKETING|NEXT_PUBLIC_SITE_URL/.test(e))).toEqual([]);
   });
 
   it("a deploy with nothing set is refused, naming every variable and never a value", () => {

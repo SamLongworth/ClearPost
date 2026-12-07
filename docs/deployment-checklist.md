@@ -217,6 +217,12 @@ off without touching the other. **Never use the Default workspace.** It cannot h
    | `RETENTION_MODE` | `dry-run` | type it |
    | `SENTRY_DSN` | optional on staging: your EU DSN, ending `.de.sentry.io` | Sentry |
    | `CLEARPOST_PLAN` | `free` | type it |
+   | `MARKETING_PUBLISHED` | `true` | type it: shows the marketing site at `/` with its "Staging, draft content" notice |
+   | `MARKETING_LEAD_SECRET` 🔒 | a new random string | generate (below); without it the walkthrough form says it cannot send |
+   | `NEXT_PUBLIC_SITE_URL` | the same as `APP_BASE_URL` | type it (canonical links; staging is never indexed anyway) |
+   | `MARKETING_LIVE_INTAKE` | `false` | type it (optional on staging; `true` only once email intake is live) |
+   | `MARKETING_ICO_REGISTERED` | `false` | type it (optional on staging) |
+   | `MARKETING_PI_INSURANCE` | `false` | type it (optional on staging) |
 
    **Generating the secrets.** Run each command in your own terminal, and paste the output straight into
    Vercel. Use a fresh output for each secret, and never reuse a development value.
@@ -224,7 +230,7 @@ off without touching the other. **Never use the Default workspace.** It cannot h
    node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
    ```
    - For `ENCRYPTION_KEYS`, type `1:` and then the output.
-   - `BANK_HASH_KEY` and `CRON_SECRET` each get their own output.
+   - `BANK_HASH_KEY`, `CRON_SECRET` and `MARKETING_LEAD_SECRET` each get their own output.
 
    **Not set on a deployment:** `AI_FIXTURE_INDEX`, `XERO_ALLOW_LIVE_POSTING`, and anything else from your
    `.env.local`. The guard refuses the first two.
@@ -338,6 +344,11 @@ Everything in Parts 1 to 4, with these differences.
      | `RETENTION_MODE` | `dry-run` first; `delete` once you have read a dry-run report. The guard requires one of the two. |
      | `SENTRY_DSN` | **required** in production: your EU DSN |
      | 🔴 `CLEARPOST_PLAN` | `paid`, only after upgrading Vercel **and** Supabase |
+     | `MARKETING_PUBLISHED` | `true` to publish the marketing site, `false` for the holding page: **required** either way |
+     | `MARKETING_LEAD_SECRET` 🔒 | **new**, 32+ random characters (generate as in Part 3) |
+     | `NEXT_PUBLIC_SITE_URL` | the marketing site's https address, e.g. `https://www.<your-domain>` |
+     | `MARKETING_LIVE_INTAKE`, `MARKETING_ICO_REGISTERED`, `MARKETING_PI_INSURANCE` | **each required**, `true` or `false`: `true` only once it is true (email intake live, ICO registered, insurance held) |
+     | (not variables) the marketing content | Fill every double-bracket placeholder (company details in `lib/marketing/site.ts`, the privacy policy's in `components/marketing/PrivacyPolicy.tsx`) and set `PRIVACY_DRAFT` to `false` in `lib/marketing/privacy.ts` after the policy is reviewed. The guard lists any left. |
      | (not a variable) the worker schedule | 🔴 In `vercel.ts` it must be `*/10 * * * *` (needs Vercel Pro). The production project deploys a `production` branch where that one line is changed; the guard refuses production without it. |
    - **Domains:** add your domain and follow Vercel's DNS steps.
    - **Deployment Protection:** Standard.

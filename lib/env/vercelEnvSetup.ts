@@ -28,6 +28,13 @@ export function fixedValues(baseUrl: string): Record<string, string> {
     USD_GBP_RATE: "0.79",
     EMAIL_TRANSPORT: "outbox",
     RETENTION_MODE: "dry-run",
+    // The marketing site: published on staging (with its "staging, draft content" notice), served at the same
+    // address, and every flagged claim off until it is true (docs/LANDING_REDESIGN.md section 5).
+    MARKETING_PUBLISHED: "true",
+    NEXT_PUBLIC_SITE_URL: baseUrl,
+    MARKETING_LIVE_INTAKE: "false",
+    MARKETING_ICO_REGISTERED: "false",
+    MARKETING_PI_INSURANCE: "false",
   };
 }
 
@@ -44,12 +51,12 @@ export const PROMPTED: { name: string; label: string; hidden: boolean; sensitive
 /** Fresh random secrets, made here and sent straight to Vercel: never printed, never saved. */
 export function generatedSecrets(random: (n: number) => Buffer = randomBytes): Record<string, string> {
   const key = () => random(32).toString("base64");
-  return { ENCRYPTION_KEYS: `1:${key()}`, BANK_HASH_KEY: key(), CRON_SECRET: key() };
+  return { ENCRYPTION_KEYS: `1:${key()}`, BANK_HASH_KEY: key(), CRON_SECRET: key(), MARKETING_LEAD_SECRET: key() };
 }
 
 /** What each name is sent as: secrets are Sensitive (unreadable afterwards), plain settings are not. */
 export function specsFor(values: Record<string, string>): Spec[] {
-  const secretNames = new Set(["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "XERO_CLIENT_SECRET", "ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET"]);
+  const secretNames = new Set(["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "XERO_CLIENT_SECRET", "ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET", "MARKETING_LEAD_SECRET"]);
   return Object.keys(values).map((name) => ({ name, sensitive: secretNames.has(name) }));
 }
 

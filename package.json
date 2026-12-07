@@ -25,8 +25,9 @@
     "operator:live-posting": "node scripts/operator-live-posting.mjs",
     "gate:week3": "node --env-file=.env.local scripts/xero-live.mjs --gate",
     "marketing:brand": "node scripts/marketing-brand-assets.mjs",
-    "test:marketing": "playwright test -c playwright.marketing.config.ts && playwright test -c playwright.marketing-flags.config.ts",
-    "vercel:env:staging": "node --no-warnings scripts/vercel-env-setup.mts"
+    "test:marketing": "playwright test -c playwright.marketing.config.ts && playwright test -c playwright.marketing-flags.config.ts && playwright test -c playwright.marketing-staging.config.ts",
+    "vercel:env:staging": "node --no-warnings scripts/vercel-env-setup.mts",
+    "lighthouse:marketing": "node scripts/lighthouse-marketing.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
@@ -44,6 +45,7 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
@@ -51,6 +53,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
+    "lighthouse": "^13.7.0",
     "postcss": "^8.5.34",
     "supabase": "^3.4.0",
     "tailwindcss": "^4.3.5",

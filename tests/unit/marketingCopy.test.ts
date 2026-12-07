@@ -9,6 +9,7 @@ const FILES = [
   ...readdirSync("components/marketing/fragments").filter((f) => f.endsWith(".tsx")).map((f) => join("components/marketing/fragments", f)),
   "lib/marketing/fixtures.ts",
   "lib/marketing/security.ts",
+  "lib/marketing/publish.ts",
   "lib/marketing/ticker.ts",
 ];
 const BANNED = [

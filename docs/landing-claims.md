@@ -95,5 +95,7 @@ does not go on the page.
 
 ## Consequences for the publish flag
 
-`MARKETING_PUBLISHED=true` is blocked until Week 4 stage C is complete (claim 1). Items marked verify are checked
-before publishing.
+Superseded on 2026-12-07: the email claims (claim 1) are no longer on the page unless `MARKETING_LIVE_INTAKE` is on,
+so publishing no longer waits for Week 4 stage C. Production refuses to build while a placeholder, the draft privacy
+policy or an unset flag remains (`docs/LANDING_PAGE_SPEC.md` section 9). Items marked verify are checked before
+publishing.
