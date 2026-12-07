@@ -41,6 +41,7 @@ test("black and white: no coloured bands, ink blue only on the primary button, t
       const bg = getComputedStyle(el).backgroundColor;
       if (bg === "rgba(0, 0, 0, 0)" || bg === "rgb(255, 255, 255)" || bg === "rgb(250, 251, 252)") continue;
       if (el.closest(".mk-frag")) continue; // the app's own components, in the app's own colours
+      if (el.closest(".mk-ill")) continue; // the features illustrations: status colours for the flags they show, ink lines
       if (el.matches(".mk-hero-frame")) continue; // the app's page colour behind the fragment
       const cls = (el as HTMLElement).className?.toString() ?? "";
       const allowed =
@@ -55,12 +56,15 @@ test("black and white: no coloured bands, ink blue only on the primary button, t
   expect(stray).toEqual([]);
   expect(await page.evaluate(() => getComputedStyle(document.querySelector(".mk")!).backgroundColor)).toBe("rgb(255, 255, 255)");
   // Sections are separated by a 1px #E2E5E9 line.
-  const borders = await page.locator("main > section + section:not(#see-it):not(.mk-benefits)").evaluateAll((els) => els.map((e) => `${getComputedStyle(e).borderTopWidth} ${getComputedStyle(e).borderTopColor}`));
-  expect(borders.length).toBeGreaterThanOrEqual(5);
+  const borders = await page.locator("main > section + section:not(#see-it):not(#features)").evaluateAll((els) => els.map((e) => `${getComputedStyle(e).borderTopWidth} ${getComputedStyle(e).borderTopColor}`));
+  expect(borders.length).toBeGreaterThanOrEqual(4);
   for (const b of borders) expect(b).toBe("1px rgb(226, 229, 233)");
-  // How it works: white, with hairlines between the three columns.
+  // How it works: white and
   expect(await page.locator("#how-it-works").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
-  expect(await page.locator(".mk-step").nth(1).evaluate((el) => getComputedStyle(el).borderLeftColor)).toBe("rgb(226, 229, 233)");
+  // drawn: numbered squares joined by a #CBD1D8 line, static.
+  expect(await page.locator(".mk-step").nth(0).evaluate((el) => getComputedStyle(el, "::before").backgroundColor)).toBe("rgb(203, 209, 216)");
+  expect(await page.locator(".mk-step-n").nth(1).evaluate((el) => getComputedStyle(el).borderTopColor)).toBe("rgb(20, 24, 31)");
+  expect(await page.locator("#how-it-works").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   // The header sits on a hairline, not a coloured line.
   expect(await page.locator(".mk-header").evaluate((el) => `${getComputedStyle(el).borderBottomWidth} ${getComputedStyle(el).borderBottomColor}`)).toBe("1px rgb(226, 229, 233)");
 });

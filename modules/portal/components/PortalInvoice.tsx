@@ -31,32 +31,14 @@ export function PortalInvoiceLayout({ band, document, children }: { band: ReactN
 }
 
 /** The black header band, as in the app: the four facts that matter, and nothing an approver does not need. */
-export function PortalHeaderBand({
-  invoice: inv,
-  request: r,
-  state,
-  plainLinks,
-}: {
-  invoice: Inv;
-  request: Req;
-  state: { label: string; tone: ChipTone };
-  /** A plain anchor instead of Next's Link (same markup): for the marketing site's inert fragments only. */
-  plainLinks?: boolean;
-}) {
+export function PortalHeaderBand({ invoice: inv, request: r, state }: { invoice: Inv; request: Req; state: { label: string; tone: ChipTone } }) {
   const cur = inv.currency;
   return (
     <section aria-label="Invoice" className="bg-frame text-on-frame">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 pb-6 pt-4 sm:px-8">
-        {plainLinks ? (
-          // eslint-disable-next-line @next/next/no-html-link-for-pages -- inert marketing fragment: a plain anchor, so Next never prefetches it
-          <a href="/portal" className="self-start text-[12px] font-medium text-on-frame-muted no-underline hover:text-on-frame hover:underline">
-            &#8249; Your approval requests
-          </a>
-        ) : (
-          <Link href="/portal" className="self-start text-[12px] font-medium text-on-frame-muted no-underline hover:text-on-frame hover:underline">
-            &#8249; Your approval requests
-          </Link>
-        )}
+        <Link href="/portal" className="self-start text-[12px] font-medium text-on-frame-muted no-underline hover:text-on-frame hover:underline">
+          &#8249; Your approval requests
+        </Link>
         <dl className="m-0 flex flex-wrap items-end gap-x-10 gap-y-4">
           <div className="flex min-w-0 flex-col gap-1">
             <dt className="text-[12px] text-on-frame-muted">Supplier</dt>

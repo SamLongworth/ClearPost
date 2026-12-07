@@ -427,25 +427,47 @@
   border-top: 1px solid var(--color-line);
 }
 
-/* How it works: three columns with hairlines between them */
+/* How it works: a drawn three-step line, across on a desktop, down on a phone (static) */
 .mk ol.mk-steps {
   display: grid;
-  margin-top: 48px;
+  margin-top: 40px;
 }
 .mk-step {
-  padding: 24px 0;
-  border-top: 1px solid var(--color-line);
+  position: relative;
+  padding: 0 0 32px 64px;
 }
-.mk-step:first-child {
-  border-top: 0;
-  padding-top: 0;
+.mk-step:last-child {
+  padding-bottom: 0;
 }
 .mk-step-n {
-  display: block;
-  margin-bottom: 12px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-ink);
+  border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 14px;
-  color: var(--color-muted);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+/* The line joining one step to the next */
+.mk-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 44px;
+  bottom: 0;
+  left: 21px;
+  width: 1.5px;
+  background: var(--color-line-strong);
+}
+.mk .mk-step h3 {
+  padding-top: 8px;
 }
 .mk-step p {
   margin-top: 8px;
@@ -454,20 +476,357 @@
 @media (min-width: 1024px) {
   .mk ol.mk-steps {
     grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+    margin-top: 56px;
   }
-  .mk-step,
-  .mk-step:first-child {
-    padding: 0 32px;
-    border-top: 0;
-    border-left: 1px solid var(--color-line);
+  .mk-step {
+    padding: 68px 0 0;
   }
-  .mk-step:first-child {
-    padding-left: 0;
-    border-left: 0;
+  .mk-step:not(:last-child)::before {
+    top: 21px;
+    bottom: auto;
+    left: 52px;
+    right: -32px;
+    width: auto;
+    height: 1.5px;
   }
-  .mk-step:last-child {
-    padding-right: 0;
+  .mk .mk-step h3 {
+    padding-top: 0;
   }
+}
+
+/* Features (docs/LANDING_PAGE_SPEC.md section 6): four tiles 2 by 2 from 1024 px, one column below; each a headline, a
+   line and an illustration in a fixed-size area sized to its fullest frame, so nothing shifts while it plays. */
+.mk main > section.mk-features {
+  border-top: 0;
+}
+.mk-features-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+}
+.mk-motion-control {
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.mk-motion-control:hover {
+  border-color: var(--color-ink);
+}
+.mk-motion-control:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.mk ul.mk-feature-grid {
+  display: grid;
+  gap: 24px;
+  margin-top: 40px;
+}
+@media (min-width: 1024px) {
+  .mk ul.mk-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 56px;
+  }
+}
+.mk-feature-tile {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  transition: border-color 120ms ease;
+}
+.mk-feature-tile:hover {
+  border-color: var(--color-line-strong);
+}
+@media (min-width: 640px) {
+  .mk-feature-tile {
+    padding: 32px;
+  }
+}
+.mk .mk-feature-title {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+@media (min-width: 1024px) {
+  .mk .mk-feature-title {
+    font-size: 28px;
+    line-height: 34px;
+  }
+}
+.mk .mk-feature-line {
+  margin-top: 8px;
+  color: var(--color-ink-secondary);
+}
+.mk ul.mk-feature-list {
+  display: grid;
+  gap: 12px 48px;
+  margin-top: 40px;
+}
+@media (min-width: 640px) {
+  .mk ul.mk-feature-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.mk-feature-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-ink-secondary);
+}
+.mk-feature-list li::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: var(--color-ink);
+}
+
+/* The illustrations: drawn in the site's tokens; each element's CSS is its finished state */
+.mk-ill {
+  display: flex;
+  flex-direction: column;
+  height: 312px; /* each one is sized below to its fullest frame (measured), so nothing moves while it plays */
+  margin-top: 24px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--color-ink);
+}
+.mk-ill-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  background: #fafbfc;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+}
+.mk .mk-ill-note {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-muted);
+}
+.mk .mk-ill-title {
+  font-weight: 600;
+}
+.mk-ill-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.mk-ill-sub {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-muted);
+}
+.mk-ill-mono {
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+.mk-ill-char,
+.mk-ill-char-wrap {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+}
+.mk-ill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.mk-ill-chip-danger {
+  background: var(--color-flagged-bg);
+  color: var(--color-flagged-fg);
+}
+.mk-ill-chip-neutral {
+  background: var(--color-divider);
+  color: var(--color-ink-secondary);
+}
+.mk-ill-tick {
+  flex: none;
+  color: var(--color-ready-fg);
+}
+.mk ol.mk-ill-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* (a) Bank details */
+.mk-ill-bank-row + .mk-ill-bank-row {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-divider);
+}
+.mk-ill-bank-fields {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: 32px;
+}
+.mk-ill-diff {
+  position: absolute;
+  inset: 0 -1px;
+  background: var(--color-flagged-bg);
+  border-bottom: 2px solid var(--color-flagged-fg);
+}
+
+/* (b) Audit trail */
+.mk-ill-audit-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--color-divider);
+  font-size: 14px;
+  line-height: 20px;
+}
+.mk-ill-audit-row .mk-ill-mono {
+  font-size: 14px;
+}
+.mk-ill-actions {
+  display: flex;
+  gap: 8px;
+}
+.mk-ill-button-wrap {
+  position: relative;
+}
+.mk-ill-button {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.mk-ill-pointer {
+  position: absolute;
+  right: 4px;
+  bottom: -12px;
+  opacity: 0;
+}
+.mk-ill-progress {
+  display: block;
+  height: 3px;
+  background: var(--color-ink);
+  border-radius: 2px;
+  transform-origin: left center;
+}
+.mk-ill-file {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  font-weight: 400;
+}
+
+/* (c) Steps */
+.mk ol.mk-ill-steplist {
+  gap: 20px;
+}
+/* Rows 44 px tall, 20 px apart: a node (32 px, centred) ends 38 px down, and the next starts 26 px later */
+.mk-ill-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 44px;
+}
+.mk-ill-node {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-ink);
+  border-radius: 4px;
+}
+.mk-ill-node-tick {
+  display: flex;
+}
+.mk-ill-node .mk-ill-tick {
+  width: 18px;
+  height: 18px;
+}
+.mk-ill-link {
+  position: absolute;
+  top: 38px;
+  left: 15px;
+  width: 2px;
+  height: 26px;
+  background: var(--color-ink);
+  transform-origin: top center;
+}
+.mk-ill-step-text {
+  font-size: 15px;
+}
+
+/* (d) Search */
+.mk-ill-field {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 4px;
+  font-size: 15px;
+}
+.mk-ill-caret {
+  position: absolute;
+  top: 1px;
+  right: -1px;
+  bottom: 1px;
+  width: 1.5px;
+  background: var(--color-ink);
+  opacity: 0;
+}
+.mk-ill-caret-start {
+  position: relative;
+  display: inline-block;
+  height: 20px;
+  margin-right: -1.5px;
+}
+.mk-ill-caret-final {
+  opacity: 1;
+}
+.mk-ill-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-divider);
+}
+.mk-ill-result-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 /* Footer */
@@ -769,130 +1128,6 @@
   border-top: 1px solid #d5dae0;
 }
 
-/* Benefit tiles (docs/LANDING_REDESIGN.md section 2): three across from 1280 px; one per row below, the fragment
-   beside the text from 1024 px and under it below that. The fragment's box bleeds off the tile's bottom edge. */
-.mk-benefits {
-  padding: 56px 0 0;
-}
-@media (min-width: 1024px) {
-  .mk-benefits {
-    padding-top: 72px;
-  }
-}
-.mk ul.mk-benefit-grid {
-  display: grid;
-  gap: 24px;
-}
-@media (min-width: 1280px) {
-  .mk ul.mk-benefit-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.mk-benefit {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 24px 20px 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-  transition: border-color 120ms ease;
-}
-.mk-benefit:hover {
-  border-color: var(--color-line-strong);
-}
-@media (min-width: 640px) {
-  .mk-benefit {
-    padding: 32px 32px 0;
-  }
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .mk-benefit {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    column-gap: 40px;
-    align-items: end;
-    padding: 0 0 0 40px;
-  }
-  .mk-benefit-text {
-    align-self: center;
-    padding: 40px 0;
-  }
-}
-@media (min-width: 1280px) {
-  .mk-benefit {
-    padding: 40px 40px 0;
-  }
-}
-.mk .mk-benefit-title {
-  font-size: 26px;
-  line-height: 32px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-@media (min-width: 640px) {
-  .mk .mk-benefit-title {
-    font-size: 28px;
-    line-height: 34px;
-  }
-}
-@media (min-width: 1280px) {
-  .mk .mk-benefit-title {
-    font-size: 32px;
-    line-height: 38px;
-  }
-}
-.mk .mk-benefit-line {
-  margin-top: 12px;
-  color: var(--color-ink-secondary);
-}
-/* The fragment's box: from the tile's padding to its right and bottom edges, on the app's page colour */
-.mk-benefit-shot {
-  position: relative;
-  margin: 28px -20px 0 0;
-  padding: 44px 0 0 12px;
-  background: #fafbfc;
-  border-top: 1px solid var(--color-line);
-  border-left: 1px solid var(--color-line);
-  border-top-left-radius: 4px;
-}
-@media (min-width: 640px) {
-  .mk-benefit-shot {
-    margin-right: -32px;
-  }
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .mk-benefit-shot {
-    margin: 40px 0 0;
-  }
-}
-@media (min-width: 1280px) {
-  .mk-benefit-shot {
-    margin: auto -40px 0 0;
-    margin-top: 32px;
-  }
-  .mk-benefit-text {
-    flex: 1 0 auto;
-  }
-}
-.mk-benefit-shot .mk-sample {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-}
-@media (min-width: 640px) {
-  .mk-benefit-shot {
-    padding-left: 20px;
-  }
-  .mk-benefit-shot .mk-sample {
-    left: 20px;
-  }
-}
-.mk main > section.mk-benefits {
-  border-top: 0;
-}
-
 /* Ticker (docs/LANDING_REDESIGN.md section 4). One clipped line from the first paint, so nothing shifts when it starts
    moving; a wrapped, still list for reduced motion and for browsers without JavaScript. */
 .mk-ticker {
@@ -962,27 +1197,6 @@
 .mk-ticker:focus-within .mk-ticker-track {
   animation-play-state: paused;
 }
-.mk-ticker-pause {
-  flex: none;
-  min-width: 72px;
-  min-height: 44px;
-  padding: 0 14px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-  font: inherit;
-  font-size: 15px;
-  color: var(--color-ink-secondary);
-  cursor: pointer;
-}
-.mk-ticker-pause:hover {
-  border-color: var(--color-line-strong);
-  color: var(--color-ink);
-}
-.mk-ticker-pause:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
 @media (prefers-reduced-motion: reduce), (scripting: none) {
   .mk-ticker-window {
     overflow: visible;
@@ -999,191 +1213,6 @@
     white-space: normal;
   }
 }
-@media (max-width: 639px) {
-  .mk-benefit-shot-no-phone {
-    display: none;
-  }
-  .mk-benefit:has(.mk-benefit-shot-no-phone) {
-    padding-bottom: 24px;
-  }
-}
-
-/* Features grid (docs/LANDING_REDESIGN.md section 2): 12 columns from 1024 px (7+5, 5+7, 4+4+4 or 6+6 when tile 5
-   is off); two columns from 768 with the large tiles full width; one column below. */
-.mk ul.mk-bento-grid {
-  display: grid;
-  gap: 24px;
-  margin-top: 40px;
-}
-@media (min-width: 768px) and (max-width: 1023px) {
-  .mk ul.mk-bento-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .mk-bento-tile.mk-tablet-full {
-    grid-column: 1 / -1;
-  }
-}
-@media (min-width: 1024px) {
-  .mk ul.mk-bento-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    margin-top: 56px;
-  }
-  .mk-bento-tile.mk-span-7 {
-    grid-column: span 7;
-  }
-  .mk-bento-tile.mk-span-6 {
-    grid-column: span 6;
-  }
-  .mk-bento-tile.mk-span-5 {
-    grid-column: span 5;
-  }
-  .mk-bento-tile.mk-span-4 {
-    grid-column: span 4;
-  }
-}
-.mk-bento-tile {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 24px 20px 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-  transition: border-color 120ms ease;
-}
-.mk-bento-tile:hover {
-  border-color: var(--color-line-strong);
-}
-@media (min-width: 640px) {
-  .mk-bento-tile {
-    padding: 32px 32px 0;
-  }
-}
-@media (min-width: 1024px) {
-  .mk-bento-tile {
-    padding: 40px 40px 0;
-  }
-}
-.mk .mk-bento-title {
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  text-wrap: balance;
-}
-@media (min-width: 1024px) {
-  .mk .mk-bento-large .mk-bento-title {
-    font-size: 26px;
-    line-height: 32px;
-  }
-}
-.mk .mk-bento-line {
-  margin-top: 8px;
-  max-width: 560px;
-  color: var(--color-ink-secondary);
-}
-.mk-bento-shot {
-  position: relative;
-  margin: auto -20px 0 0;
-  padding: 44px 0 0 12px;
-  background: #fafbfc;
-  border-top: 1px solid var(--color-line);
-  border-left: 1px solid var(--color-line);
-  border-top-left-radius: 4px;
-}
-.mk-bento-text {
-  margin-bottom: 28px;
-}
-@media (min-width: 640px) {
-  .mk-bento-shot {
-    margin-right: -32px;
-    padding-left: 20px;
-  }
-}
-@media (min-width: 1024px) {
-  .mk-bento-shot {
-    margin-right: -40px;
-  }
-  .mk-bento-text {
-    margin-bottom: 32px;
-  }
-}
-.mk-bento-shot .mk-sample {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-}
-@media (min-width: 640px) {
-  .mk-bento-shot .mk-sample {
-    left: 20px;
-  }
-}
-/* A tile that is text only at some widths (no crop of its fragment fits there) */
-@media (max-width: 639px) {
-  .mk-bento-shot.mk-no-shot-phone {
-    display: none;
-  }
-  .mk-bento-tile:has(.mk-no-shot-phone) {
-    padding-bottom: 24px;
-  }
-  .mk-bento-tile:has(.mk-no-shot-phone) .mk-bento-text {
-    margin-bottom: 0;
-  }
-}
-@media (min-width: 640px) and (max-width: 1023px) {
-  .mk-bento-shot.mk-no-shot-tablet {
-    display: none;
-  }
-  .mk-bento-tile:has(.mk-no-shot-tablet) {
-    padding-bottom: 24px;
-  }
-  .mk-bento-tile:has(.mk-no-shot-tablet) .mk-bento-text {
-    margin-bottom: 0;
-  }
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .mk-bento-shot.mk-no-shot-desktop {
-    display: none;
-  }
-  .mk-bento-tile:has(.mk-no-shot-desktop) {
-    padding-bottom: 24px;
-  }
-  .mk-bento-tile:has(.mk-no-shot-desktop) .mk-bento-text {
-    margin-bottom: 0;
-  }
-}
-@media (min-width: 1280px) {
-  .mk-bento-shot.mk-no-shot-wide {
-    display: none;
-  }
-  .mk-bento-tile:has(.mk-no-shot-wide) {
-    padding-bottom: 24px;
-  }
-  .mk-bento-tile:has(.mk-no-shot-wide) .mk-bento-text {
-    margin-bottom: 0;
-  }
-}
-/* The short list under the grid */
-.mk ul.mk-bento-more {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 32px;
-  margin-top: 40px;
-}
-.mk-bento-more li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--color-ink-secondary);
-}
-.mk-bento-more li::before {
-  content: "";
-  flex: none;
-  width: 6px;
-  height: 6px;
-  background: var(--color-ink);
-}
-
 /* Security (docs/LANDING_REDESIGN.md section 2): a plain list of facts, two columns from 1024 px */
 .mk ul.mk-security {
   display: grid;
@@ -1271,4 +1300,19 @@
   display: inline-flex;
   align-items: center;
   min-height: 24px;
+}
+.mk ol.mk-ill-card {
+  padding: 16px;
+}
+.mk-ill-bank {
+  height: 260px;
+}
+.mk-ill-audit {
+  height: 324px;
+}
+.mk-ill-steps {
+  height: 300px;
+}
+.mk-ill-search {
+  height: 312px;
 }

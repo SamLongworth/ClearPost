@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { BentoGrid } from "@/components/marketing/BentoGrid";
-import { BenefitTiles } from "@/components/marketing/BenefitTiles";
+import { FeaturesSection } from "@/components/marketing/features/FeaturesSection";
 import { Hero } from "@/components/marketing/Hero";
 import { HoldingPage } from "@/components/marketing/HoldingPage";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
@@ -16,16 +15,15 @@ export function generateMetadata(): Metadata {
   return landingMetadata();
 }
 
-// Page order (docs/LANDING_REDESIGN.md section 2): hero, benefit tiles, ticker, features grid, how it works,
+// Page order (docs/LANDING_PAGE_SPEC.md section 1): hero, ticker, features, how it works,
 // security, the walkthrough form; the header and footer come from MarketingFrame.
 export default function LandingPage() {
   if (!marketingPublished()) return <HoldingPage />;
   return (
     <MarketingFrame>
       <Hero />
-      <BenefitTiles />
       <TickerSection />
-      <BentoGrid />
+      <FeaturesSection />
       <HowItWorks />
       <Security />
       <WalkthroughSection />

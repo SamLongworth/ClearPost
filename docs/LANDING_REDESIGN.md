@@ -1,5 +1,10 @@
 # Clearpost landing page redesign: design spec (approved 2026-12-07)
 
+> Revised on 2026-12-07 after review: the benefit tiles and the seven-tile grid of cropped app fragments are gone.
+> The ticker sits under the hero; the features are four tiles with drawn, animated illustrations; How it works is a
+> drawn three-step line. `docs/LANDING_PAGE_SPEC.md` (sections 1, 5 and 6) describes the page as it is now; the
+> sections below about the benefit tiles and the bento grid are history.
+
 Product-led, minimal, confident. Replaces the current page; `docs/LANDING_PAGE_SPEC.md` is updated to match in the last stage. Decisions are recorded in section 8.
 
 ## 1. Foundations

@@ -10,8 +10,9 @@ the walkthrough requests in `docs/leads.md`. This file says what the site is and
 
 ### 0.1 What it is
 A short page for a UK finance lead: understand Clearpost (supplier invoices checked before they are paid, posted to
-Xero) in under a minute, then request a walkthrough. Product-led: the page shows the app's own screens, rendered from
-its components with sample data. It must feel like the same company as the product: precise, calm, flat.
+Xero) in under a minute, then request a walkthrough. The hero shows the app's own screen, rendered from its components
+with sample data; the features are shown with simple drawn illustrations. It must feel like the same company as the
+product: precise, calm, flat.
 
 ### 0.2 Hard rules
 - Flat: no shadows, gradients, glow, blur or glassmorphism. Radius 4 px. No pills, no emoji, no "AI" imagery, no
@@ -28,7 +29,8 @@ its components with sample data. It must feel like the same company as the produ
 - No invented proof: no customers, logos, testimonials, ratings, accuracy or time-saved figures. Never imply FCA
   authorisation.
 - No real person or real data in any fixture: only the seeded sample organisation and invented people.
-- The only motion is the ticker (section 5), and it stops for reduced motion.
+- The only motion is the ticker (section 5) and the features illustrations (section 6); both stop with the page's one
+  "Pause animations" control and are still for reduced motion and without JavaScript. The hero is static.
 
 ### 0.3 Claims gate
 Every factual statement is in `docs/landing-claims.md` with what backs it; ticker and security facts also with the
@@ -63,17 +65,17 @@ A production build fails while any of these is outstanding (section 9). Staging 
 
 1. Header: logo; How it works, Features, Security; Log in; Request a walkthrough.
 2. Hero (section 3).
-3. Benefit tiles (section 4).
-4. Ticker (section 5).
-5. Features grid, `#features` (section 6).
-6. How it works, `#how-it-works`: three steps on white, hairlines between the columns. Step 1 says upload (PDFs or
-   photos, one or several) until `MARKETING_LIVE_INTAKE` is on, then mentions forwarding emails.
-7. Security, `#security`, "Built to be audited.": seven facts in two columns from 1024 px
+3. Ticker (section 5).
+4. Features, `#features` (section 6).
+5. How it works, `#how-it-works`: a drawn three-step line (numbered squares joined by a #CBD1D8 line), across on a
+   desktop, down on a phone, static. Step 1 says upload (PDFs or photos, one or several) until
+   `MARKETING_LIVE_INTAKE` is on, then mentions forwarding emails.
+6. Security, `#security`, "Built to be audited.": seven facts in two columns from 1024 px
    (`lib/marketing/security.ts`), then ICO registration and insurance behind their flags; a fine-print line that
    invoices are read by a sub-processor listed in the privacy policy. No storage location until the hosted region is
    confirmed.
-8. The walkthrough form, `#walkthrough` (section 7).
-9. Footer: logo, Privacy policy, Contact, Log in; the company line with its placeholders; "Xero is a trademark of
+7. The walkthrough form, `#walkthrough` (section 7).
+8. Footer: logo, Privacy policy, Contact, Log in; the company line with its placeholders; "Xero is a trademark of
    Xero Limited. Clearpost is not affiliated with or endorsed by Xero."
 
 Every "Request a walkthrough" goes to `#walkthrough`. `/privacy`: the privacy policy (section 10).
@@ -94,39 +96,45 @@ document. The composition changes with the window because the app's layout does
 caption says what it shows.
 
 ## 4. Benefit tiles
-Three across from 1280 px; one per row with the fragment beside the text from 1024; under it below. (1) "Catch wrong
-bank details before you pay": the approval record with the bank details verified by phone, and the audit trail. (2)
-"A complete record in one click": the audit trail with Download CSV and Print view (text only on phones). (3) "From
-upload to Xero, end to end", or "From email to Xero" when `MARKETING_LIVE_INTAKE` is on: approved and posted to Xero
-as a draft bill.
+Removed on 2026-12-07 (with their fragments): the ticker sits directly under the hero.
 
 ## 5. Ticker
-One line under the tiles: the facts in `lib/marketing/ticker.ts`, each backed in the claims register, ICO and
+One line under the hero: the facts in `lib/marketing/ticker.ts`, each backed in the claims register, ICO and
 insurance behind their flags. Moves right to left at about 30 px a second after hydration, only without a
-reduced-motion preference; pauses on hover, on keyboard focus and with its Pause / Play button. A still, wrapped list
+reduced-motion preference; pauses on hover, on keyboard focus and with the page's one "Pause animations" control
+(in the features section). A still, wrapped list
 for reduced motion and without JavaScript (`@media (scripting: none)`). One clipped line from the first paint, so
 nothing shifts.
 
-## 6. Features grid and product fragments
-"Everything between the inbox and Xero.": seven tiles (7+5, 5+7, 4+4+4; tiles 6 and 7 take 6+6 when tile 5 is off)
-and a four-item list underneath. Tiles: printable audit trail; bank detail change flag; five checks; named approvers
-and department approvals (the approver portal); email in (behind `MARKETING_LIVE_INTAKE`); post to Xero; search every
-invoice. Text only where no crop fits at 14 px: search on phones, and from 1024 to 1279 px when tile 5 is on.
+## 6. Features and the hero's fragment
+"Everything between the inbox and Xero.": four large tiles (2 by 2 from 1024 px, one column below), each a headline,
+one line and an animated illustration (`components/marketing/features`), then a plain two-column list: five checks on
+every invoice; search every invoice by supplier or number; upload PDFs and photos (PNG or JPEG); forwarding supplier
+emails (only with `MARKETING_LIVE_INTAKE`); two-step verification for every user; uploaders can't approve their own
+invoices; duplicate detection.
 
-Fragments (`components/marketing/fragments/ProductFragment.tsx`):
-- The app's presentational components (`modules/ap/components/detail/InvoiceDetail.tsx`,
-  `modules/portal/components/PortalInvoice.tsx`, `modules/ap/components/QueueSearchForm.tsx`) with fixtures from
-  `lib/marketing/fixtures.ts`, passed through the app's own view functions. One exception, labelled as such: on
-  phones the features grid's audit trail uses `CompactAuditTrail`, the same entries stacked, built from the app's
-  styles (its three-column rows overlap at that width).
-- Server-rendered, no client JavaScript; `inert` and `aria-hidden`, with a text description; plain links
-  (`plainLinks`), so Next never prefetches app routes; no requests, no files (the document is drawn in HTML).
-- A view per window range (phone, tablet, desktop, wide), each with a fixed layout width, a CSS `zoom` of at least
-  14 divided by the smallest text in the crop (live text, sharp at any density) and a measured cut height.
-- Crop rules: bleed only off the bottom (and right) edge; never cut through text, a chip, a figure or a button; the key
-  element 24 px clear of every cut edge; no overlapping text; no control spilling out of its card; a "Sample data"
-  label on every fragment. `tests/marketing/support/crops.ts` checks all of it at seven widths.
-- The marketing stylesheet's element rules stop at `.mk-frag`, so the components look exactly as in the app.
+Tiles: (a) "Wrong bank details, caught" / "Held until someone confirms by phone."; (b) "A printable record of every
+invoice" / "Who did what, when, with every comment."; (c) "Approved by a named person, then posted" / "A draft bill in
+Xero with the PDF attached."; (d) "Find any invoice in seconds" / "Search by supplier or number, any status, any
+date."
+
+Illustrations:
+- Purpose-built HTML and CSS in the site's tokens, not the app's components or crops; invented sample names and
+  numbers, each labelled "Illustration with sample data."; `aria-hidden` (the headline and line are the accessible
+  content); all text 14 px or more; a fixed height per illustration, sized to its fullest frame, so nothing moves.
+- The markup is the finished state. Each moving element carries its timeline as keyframes (`data-kf`, built in
+  `lib/marketing/keyframes.ts`); `MotionRunner` plays them with the Web Animations API: opacity and transform only,
+  ease-out, 300 to 450 ms moves, 100 to 150 ms stagger, a 2.5 s hold on the finished state, a 600 ms fade, a short
+  pause, 8 to 8.5 s loops; per-letter spans for typing and backspacing; each tile at its own offset.
+- A tile plays only while at least half of it is in view. One "Pause animations" / "Play animations" control for the
+  page (the text switches) stops the tiles and the ticker. Reduced motion and no JavaScript: the finished state, still,
+  no control. The motion code is about 0.8 kB gzipped (`scripts/motion-size.mjs`, budget 3 kB, enforced by a test).
+- Quiet hover: the tile's border darkens.
+
+The hero's fragment (`components/marketing/fragments`, section 3) is the only place the app's own components are
+rendered: the presentational components with fixtures from `lib/marketing/fixtures.ts`, server-rendered, `inert` and
+`aria-hidden` with a caption, plain links so Next never prefetches, no requests; a view per window range with a CSS
+`zoom` of at least 14 divided by the smallest text, and measured cuts through whitespace only.
 
 ## 7. Walkthrough form
 Fields: work email (required); accounting system (required: Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365,
@@ -194,7 +202,9 @@ serious or critical violation.
 - `npm run test:marketing`: three servers, all production builds. Flags off (`playwright.marketing.config.ts`), every
   flag on (`playwright.marketing-flags.config.ts`, `*.flags.spec.ts`), and a staging deployment with made-up settings
   (`playwright.marketing-staging.config.ts`, `*.staging.spec.ts`). Hero, benefit tiles, ticker, features grid (crop
-  checks at seven widths), page order, privacy, form and protections, cookies, axe.
+  checks), features (14 px, no overlap or overflow at the start, middle and end of each loop at four widths, no layout
+  shift, paused out of view, the one control, the finished state for reduced motion and without JavaScript), page order,
+  privacy, form and protections, cookies, axe.
 - Unit: copy rules, flags, the production check and staging notes, the deployment guard, lead validation and tokens.
 - pgTAP for `marketing.leads`; the app's end-to-end suite still passes.
 

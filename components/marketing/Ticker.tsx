@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { motion } from "@/lib/marketing/motion";
 
 /*
   The ticker under the benefit tiles (docs/LANDING_REDESIGN.md section 4): short facts, each one backed in
@@ -8,7 +9,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
   reduced motion and for browsers without JavaScript, which see it still). After hydration, and only without a
   reduced-motion preference, the list is doubled (the copy hidden from screen readers) and moves right to left at
   about 30 px a second, looping without a visible join. It pauses while the pointer is over it or keyboard focus is
-  inside it, and the Pause button stops it until pressed again.
+  inside it, and the page's one "Pause animations" control (in the features section) stops it with everything else.
 */
 
 const SPEED = 30; // px per second
@@ -24,7 +25,7 @@ export function Ticker({ items }: { items: string[] }) {
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
   const reduced = useSyncExternalStore(subscribeReducedMotion, () => window.matchMedia("(prefers-reduced-motion: reduce)").matches, () => true);
   const moving = hydrated && !reduced;
-  const [paused, setPaused] = useState(false);
+  const paused = useSyncExternalStore(motion.subscribe, motion.paused, () => false);
   const track = useRef<HTMLDivElement>(null);
   const [duration, setDuration] = useState<number | null>(null);
 
@@ -55,11 +56,6 @@ export function Ticker({ items }: { items: string[] }) {
             {moving && list(true)}
           </div>
         </div>
-        {moving && (
-          <button type="button" className="mk-ticker-pause" onClick={() => setPaused((p) => !p)}>
-            {paused ? "Play" : "Pause"}
-          </button>
-        )}
       </div>
     </section>
   );

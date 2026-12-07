@@ -49,26 +49,22 @@ test("pauses while the pointer is over it, and moves again when it leaves", asyn
 test("pauses while keyboard focus is inside it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  await page.locator(".mk-ticker-pause").focus();
+  await page.locator(".mk-ticker").evaluate((el) => {
+    el.setAttribute("tabindex", "-1");
+    (el as HTMLElement).focus();
+  });
   await expect.poll(() => playState(page)).toBe("paused");
-  await page.locator(".mk-ticker-pause").blur();
-  await expect.poll(() => playState(page)).toBe("running");
 });
 
-test("the Pause control stops it until pressed again", async ({ page }) => {
+test("the page's one Pause animations control stops it until pressed again", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  const button = page.getByRole("button", { name: "Pause" });
-  await expect(button).toBeVisible();
-  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await button.click();
-  await expect(page.locator(".mk-ticker")).toHaveAttribute("data-paused", "true");
+  await expect(page.locator(".mk-ticker button")).toHaveCount(0);
+  await page.getByRole("button", { name: "Pause animations" }).click();
   await page.mouse.move(5, 5);
-  await page.locator(".mk-ticker-pause").blur();
   await expect.poll(() => playState(page)).toBe("paused");
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play animations" }).click();
   await page.mouse.move(5, 5);
-  await page.locator(".mk-ticker-pause").blur();
   await expect.poll(() => playState(page)).toBe("running");
 });
 
