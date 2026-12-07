@@ -6,6 +6,8 @@ import type { Instrumentation } from "next";
 //     Only variable names are logged, never values.
 //  2. Server error reporting (lib/observability/sentry.ts). Node.js runtime only; off unless SENTRY_DSN is an
 //     EU-region DSN.
+//  3. When the marketing site is published, whether walkthrough requests can be stored: logged as "marketing leads
+//     unavailable" with the reason if not. A warning only, in the background: the app itself still starts.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { isDeployment } = await import("./lib/env/appEnv");
@@ -19,6 +21,20 @@ export async function register() {
   }
   const { startSentry } = await import("./lib/observability/sentryServer");
   startSentry();
+  void checkMarketingLeads();
+}
+
+async function checkMarketingLeads() {
+  try {
+    const { marketingPublished } = await import("./lib/marketing/site");
+    if (!marketingPublished()) return;
+    const { createServiceClient } = await import("./lib/supabase/service");
+    const { marketingLeadsReady } = await import("./lib/marketing/leadsReady");
+    const r = await marketingLeadsReady(createServiceClient());
+    if (!r.ok) console.error(`[marketing] marketing leads unavailable: ${r.reason}`);
+  } catch (e) {
+    console.error(`[marketing] marketing leads unavailable: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 // The request (path, headers) and context are deliberately NOT passed on: only the error is reported, and

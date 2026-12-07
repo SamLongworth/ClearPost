@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { validateLead } from "@/lib/marketing/lead";
-import { checkFormToken, clientIp, hashIp } from "@/lib/marketing/leadServer";
+import { leadLog, writeLeadLog, type LeadStage } from "@/lib/marketing/leadLog";
+import { checkFormToken, clientIp, hashIp, leadSecret } from "@/lib/marketing/leadServer";
 import { reportServerError } from "@/lib/observability/sentryServer";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -16,7 +17,9 @@ export const dynamic = "force-dynamic";
        is more than 2 hours old;
     4. at most 5 requests per hour per IP, counted in the database by a keyed hash of the address (never the address);
     5. the insert goes through one database function that only the service role can run.
-  No cookies, no analytics. Failures are reported without personal data: never the request, its fields or the error text.
+  No cookies, no analytics. Every refusal and failure is logged on the server with the stage it happened at (and for
+  the database, the error's code, message and hint), never the visitor's fields, IP or the error's details
+  (lib/marketing/leadLog.ts). The visitor only ever sees the generic text.
   It answers JSON to the page's script, and a short plain page to a plain form post (the no-JavaScript fallback).
 */
 
@@ -60,40 +63,54 @@ async function readFields(req: NextRequest): Promise<Fields | null> {
   }
 }
 
+/** Logs where a request stopped, then answers it. */
+function stop(req: NextRequest, stage: LeadStage, status: number, body: { ok: boolean; error?: string; errors?: Record<string, string> }, extra: Parameters<typeof leadLog>[2] = {}): NextResponse {
+  writeLeadLog(leadLog(stage, status, extra));
+  return respond(req, status, body);
+}
+
 export async function POST(req: NextRequest) {
   const fields = await readFields(req);
-  if (!fields) return respond(req, 400, { ok: false, error: "That request could not be read." });
+  if (!fields) return stop(req, "read", 400, { ok: false, error: "That request could not be read." });
 
   // Honeypot: look like a success, store nothing.
-  if (typeof fields.website === "string" && fields.website.trim() !== "") return respond(req, 200, { ok: true });
+  if (typeof fields.website === "string" && fields.website.trim() !== "") return stop(req, "honeypot", 200, { ok: true });
+
+  // Without the secret nothing can be checked or stored: say the form is unavailable (not "reload the page").
+  const unavailable = { ok: false, error: "The form is not available right now." };
+  if (!leadSecret()) return stop(req, "secret", 503, unavailable, { reason: "MARKETING_LEAD_SECRET is missing or shorter than 32 characters" });
 
   const result = validateLead(fields);
-  if (!result.ok) return respond(req, 400, { ok: false, errors: result.errors });
+  if (!result.ok) return stop(req, "validation", 400, { ok: false, errors: result.errors }, { fields: Object.keys(result.errors) });
 
   const token = checkFormToken(fields.token, Date.now());
   if (token !== "ok") {
     const message = token === "expired" ? "This page has been open for a while. Reload it and try again." : "Something went wrong. Reload the page and try again.";
-    return respond(req, 400, { ok: false, error: message });
+    return stop(req, "timestamp", 400, { ok: false, error: message }, { reason: token });
   }
 
   const ipHash = hashIp(clientIp(req.headers));
-  if (!ipHash) return respond(req, 503, { ok: false, error: "The form is not available right now." });
+  if (!ipHash) return stop(req, "secret", 503, unavailable, { reason: "the IP hash key could not be made" });
 
   const { email, erp, erpOther, comment } = result.value;
+  const notSent = { ok: false, error: "Something went wrong and your request was not sent." };
+  let client: ReturnType<typeof createServiceClient>;
   try {
-    const { data, error } = await createServiceClient().rpc("marketing_submit_lead", {
-      p_email: email,
-      p_erp: erp,
-      p_erp_other: erpOther,
-      p_comment: comment,
-      p_ip_hash: ipHash,
-    });
-    if (error) throw new Error(`lead insert failed (${error.code ?? "no code"})`);
-    if (data === "rate_limited") return respond(req, 429, { ok: false, error: "Too many requests from your network. Please try again in an hour." });
+    client = createServiceClient();
+  } catch (e) {
+    reportServerError(new Error("marketing lead: database client could not be created"));
+    return stop(req, "client", 500, notSent, { error: e });
+  }
+  try {
+    const { data, error } = await client.rpc("marketing_submit_lead", { p_email: email, p_erp: erp, p_erp_other: erpOther, p_comment: comment, p_ip_hash: ipHash });
+    if (error) {
+      reportServerError(new Error(`marketing lead: insert failed (${error.code || "no code"})`));
+      return stop(req, "database_insert", 500, notSent, { db: error });
+    }
+    if (data === "rate_limited") return stop(req, "rate_limit", 429, { ok: false, error: "Too many requests from your network. Please try again in an hour." });
     return respond(req, 200, { ok: true });
   } catch (e) {
-    // Only the failure itself is reported, with no field values; the message above carries a code at most.
-    reportServerError(e instanceof Error ? new Error(e.message.replace(/[^\w ()-]/g, "")) : new Error("lead insert failed"));
-    return respond(req, 500, { ok: false, error: "Something went wrong and your request was not sent." });
+    reportServerError(new Error("marketing lead: insert threw"));
+    return stop(req, "database_insert", 500, notSent, { error: e });
   }
 }

@@ -284,7 +284,11 @@ its **own** app (step 5), so a client's connection never shares anything with de
 
 ## Part 5. The staging smoke test (fake data only)
 
-1. Open `<APP_BASE_URL>/api/health`. It should return `{"status":"ok"}`.
+1. Open `<APP_BASE_URL>/api/health`. It should return `{"status":"ok"}`. With `MARKETING_PUBLISHED=true` this
+   also checks walkthrough requests can be stored; `"failed": ["marketing leads"]` means they cannot (the reason is
+   in the logs, see `docs/leads.md`).
+   - In Supabase, **Settings > API > Exposed schemas** stays `public` and `graphql_public`. Do **not** add
+     `marketing`: the app reaches the leads table only through functions in `public` (`docs/leads.md`).
 2. Open the staging site. Check:
    - the amber **"Staging: fake data only"** bar shows at the top;
    - you can sign in;

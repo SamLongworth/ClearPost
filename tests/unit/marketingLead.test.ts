@@ -1,7 +1,7 @@
 // The walkthrough form's rules (docs/leads.md): validation shared by the browser and the server, the signed
 // timestamp, the IP hash, and the endpoint's protections.
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { ERP_OPTIONS, LIMITS, validateLead } from "@/lib/marketing/lead";
 import { MAX_AGE_MS, MIN_FILL_MS, checkFormToken, clientIp, hashIp, issueFormToken } from "@/lib/marketing/leadServer";
 
@@ -197,7 +197,8 @@ describe("POST /api/marketing/lead", () => {
   it("is unavailable, not open, when no secret is configured", async () => {
     delete process.env.MARKETING_LEAD_SECRET;
     const res = await post(valid());
-    expect(res.status).toBe(400); // the token cannot be checked: refused before anything is stored
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("The form is not available right now.");
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -214,5 +215,62 @@ describe("POST /api/marketing/lead", () => {
     const { POST } = await import("@/app/api/marketing/lead/route");
     const res = await POST(new NextRequest("http://localhost/api/marketing/lead", { method: "POST", headers: { "content-type": "application/json" }, body: "not json" }));
     expect(res.status).toBe(400);
+  });
+
+  describe("server-side log of where a request stopped", () => {
+    type Spy = MockInstance<(...args: unknown[]) => void>;
+    type Rec = { stage: string; outcome: string; status: number; reason?: string; fields?: string[]; db?: { code: string; message: string; hint: string } };
+    const lines = (spy: Spy): string[] => spy.mock.calls.map((c: unknown[]) => String(c[0]));
+    const record = (line: string): Rec => JSON.parse(line.replace("[marketing-lead] ", ""));
+    let error: Spy;
+    let warn: Spy;
+    beforeEach(() => {
+      error = vi.spyOn(console, "error").mockImplementation(() => undefined) as unknown as Spy;
+      warn = vi.spyOn(console, "warn").mockImplementation(() => undefined) as unknown as Spy;
+    });
+    const PERSONAL = ["sam@example.co.uk", "203.0.113.9", "Most invoices", "Pastel"];
+    const clean = (text: string) => PERSONAL.forEach((p) => expect(text).not.toContain(p));
+
+    it("a database failure: stage, code, message and hint as an error; never the details, the email or the IP", async () => {
+      rpc.mockResolvedValue({
+        data: null,
+        error: { code: "PGRST202", message: "Could not find the function public.marketing_submit_lead in the schema cache (sam@example.co.uk)", hint: "Reload the schema cache", details: "Failing row contains (sam@example.co.uk, Other, Pastel, Most invoices)" },
+      });
+      const res = await post({ ...valid(), erp: "Other", erpOther: "Pastel", comment: "Most invoices" });
+      expect(res.status).toBe(500);
+      expect((await res.json()).error).toBe("Something went wrong and your request was not sent.");
+      const logged = lines(error).filter((l) => l.startsWith("[marketing-lead]"));
+      expect(logged).toHaveLength(1);
+      const r = record(logged[0]);
+      expect(r).toMatchObject({ stage: "database_insert", outcome: "failed", status: 500, db: { code: "PGRST202", hint: "Reload the schema cache" } });
+      expect(r.db!.message).toContain("Could not find the function public.marketing_submit_lead");
+      expect(r.db!.message).toContain("[email]");
+      expect(logged[0]).not.toContain("Failing row");
+      clean(logged[0]);
+    });
+
+    it("a thrown database call is logged the same way", async () => {
+      rpc.mockRejectedValue(new Error("fetch failed: connect ECONNREFUSED 10.1.2.3:443"));
+      expect((await post(valid())).status).toBe(500);
+      const r = record(lines(error).find((l) => l.startsWith("[marketing-lead]"))!);
+      expect(r).toMatchObject({ stage: "database_insert", outcome: "failed" });
+      expect(r.db!.message).toContain("ECONNREFUSED [ip]:443");
+    });
+
+    it("each refusal is logged as a warning with its stage, and personal data never", async () => {
+      await post({ ...valid(), email: "nope", comment: "Most invoices" });
+      await post({ ...valid(), token: issueFormToken(Date.now() - 500) });
+      await post({ ...valid(), website: "http://spam.example" });
+      for (let i = 0; i < 6; i++) await post(valid());
+      delete process.env.MARKETING_LEAD_SECRET;
+      await post(valid());
+      const warned = lines(warn).filter((l) => l.startsWith("[marketing-lead]")).map(record);
+      expect(warned.map((r) => r.stage)).toEqual(["validation", "timestamp", "honeypot", "rate_limit"]);
+      expect(warned[0].fields).toEqual(["email"]);
+      expect(warned[1].reason).toBe("too_fast");
+      const failed = lines(error).filter((l) => l.startsWith("[marketing-lead]")).map(record);
+      expect(failed).toEqual([expect.objectContaining({ stage: "secret", outcome: "failed", status: 503 })]);
+      clean([...lines(warn), ...lines(error)].join("\n"));
+    });
   });
 });

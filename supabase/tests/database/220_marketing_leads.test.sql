@@ -1,4 +1,4 @@
--- Marketing leads (migration 0035): the lead store is reachable only by the service role, through one function that
+-- Marketing leads (migrations 0035 and 0038): the lead store is reachable only by the service role, through one function that
 -- rate-limits. Each test name says what is attempted and what happens.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -19,6 +19,15 @@ select is((select count(*)::int from pg_policies where schemaname = 'marketing')
 select ok(not has_function_privilege('anon', 'public.marketing_submit_lead(text, text, text, text, text)', 'execute'), 'anon cannot run marketing_submit_lead');
 select ok(not has_function_privilege('authenticated', 'public.marketing_submit_lead(text, text, text, text, text)', 'execute'), 'authenticated cannot run marketing_submit_lead');
 select ok(has_function_privilege('service_role', 'public.marketing_submit_lead(text, text, text, text, text)', 'execute'), 'the service role can run marketing_submit_lead');
+select ok(not has_table_privilege('anon', 'marketing.leads', 'update'), 'anon cannot update leads');
+select ok(not has_table_privilege('anon', 'marketing.leads', 'delete'), 'anon cannot delete from leads');
+select ok(not has_table_privilege('public', 'marketing.leads', 'select'), 'public (every role) cannot select from leads');
+
+-- The readiness probe (migration 0038): the service role only, and it writes and returns nothing but true.
+select ok(not has_function_privilege('anon', 'public.marketing_leads_ready()', 'execute'), 'anon cannot run marketing_leads_ready');
+select ok(not has_function_privilege('authenticated', 'public.marketing_leads_ready()', 'execute'), 'authenticated cannot run marketing_leads_ready');
+select ok(has_function_privilege('service_role', 'public.marketing_leads_ready()', 'execute'), 'the service role can run marketing_leads_ready');
+select is(public.marketing_leads_ready(), true, 'marketing_leads_ready: the table and the insert function are in place');
 
 -- Through the function: a valid lead is stored.
 select is(public.marketing_submit_lead('a@example.test', 'Xero', null, null, repeat('a', 64)), 'ok', 'a valid lead is stored');

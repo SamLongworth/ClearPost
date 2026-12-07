@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { isDeployment } from "@/lib/env/appEnv";
 import { checkDeployConfig } from "@/lib/env/deployConfig";
+import { marketingLeadsReady } from "@/lib/marketing/leadsReady";
+import { marketingPublished } from "@/lib/marketing/site";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +11,8 @@ export const maxDuration = 10;
 /*
   Uptime check (Week 4 stage B). Public, and returns no data: only whether this server's settings are complete
   and whether it can reach its database. 200 {"status":"ok"} or 503 {"status":"unavailable"}, with the failing
-  part named ("settings" or "database"), never which setting or why. Nothing is cached.
+  part named ("settings", "database", or "marketing leads" when the site is published but walkthrough requests
+  cannot be stored), never which setting or why: the reason is logged on the server. Nothing is cached.
 */
 export async function GET() {
   const failed: string[] = [];
@@ -20,6 +23,13 @@ export async function GET() {
     if (error) failed.push("database");
   } catch {
     failed.push("database");
+  }
+  if (marketingPublished() && !failed.includes("database")) {
+    const leads = await marketingLeadsReady(createServiceClient());
+    if (!leads.ok) {
+      console.error(`[marketing] marketing leads unavailable: ${leads.reason}`);
+      failed.push("marketing leads");
+    }
   }
   const body = failed.length ? { status: "unavailable", failed } : { status: "ok" };
   return NextResponse.json(body, { status: failed.length ? 503 : 200, headers: { "Cache-Control": "no-store" } });

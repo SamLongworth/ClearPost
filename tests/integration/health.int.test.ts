@@ -22,4 +22,11 @@ describe("/api/health", () => {
     const body = await res.json();
     expect(body).toEqual({ status: "unavailable", failed: ["settings"] });
   });
+
+  it("with the marketing site published, also checks walkthrough requests can be stored (migration 0038)", async () => {
+    vi.stubEnv("MARKETING_PUBLISHED", "true");
+    const res = await GET();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "ok" });
+  });
 });
