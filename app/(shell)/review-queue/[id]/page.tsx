@@ -1,17 +1,15 @@
 import { canWrite } from "@/lib/auth/roles";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { buttonClasses } from "@/components/ui/Button";
-import { Chip } from "@/components/ui/Chip";
-import { formatActivityTime, formatAmount, formatDate, formatDateTime, formatMoney, shortName } from "@/lib/format";
+import { formatActivityTime, formatAmount, formatDateTime, formatMoney, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 import { CodingForm } from "@/modules/ap/components/CodingForm";
 import { DecisionPanel } from "@/modules/ap/components/DecisionPanel";
+import { AuditTrailPanel, DocumentPane, FieldsAndChecks, InvoiceBanner, InvoiceDetailLayout, InvoiceHeaderBand } from "@/modules/ap/components/detail/InvoiceDetail";
 import { DepartmentApproval, type HolderOption, type RequestView } from "@/modules/approvals/components/DepartmentApproval";
 import { departmentLabel } from "@/modules/approvals/labels";
-import { COMMENT_NOT_KEPT, pairComments, type ExportEvent } from "@/modules/ap/auditExport";
+import { pairComments, type ExportEvent } from "@/modules/ap/auditExport";
 import { loadCommentSources } from "@/modules/ap/auditExportData";
 import { CODING_EDITABLE, approvalState, auditLine, detailChecks, extractedFields, queuePosition, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
 import { OPEN_STATUSES, STATUS_DISPLAY, type InvoiceStatus } from "@/modules/ap/status";
@@ -19,7 +17,6 @@ import { OPEN_STATUSES, STATUS_DISPLAY, type InvoiceStatus } from "@/modules/ap/
 export const metadata: Metadata = { title: "Invoice" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const RESULT_TONE = { pass: "ready", warn: "review", fail: "flagged", na: "neutral" } as const;
 
 type Row = DetailInvoice & {
   id: string;
@@ -178,130 +175,43 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const currentCostCentre =inv.tracking_suggested?.option ? ((tracking.data ?? []).find((t) => t.option_name === inv.tracking_suggested?.option)?.id ?? null) : null;
 
   const amount = inv.gross === null || inv.gross === undefined ? "Not read" : inv.currency && inv.currency !== "GBP" ? `${formatAmount(inv.gross)} ${inv.currency}` : formatMoney(inv.gross);
-  const navButton = "inline-flex size-8 items-center justify-center rounded-control border border-frame-line text-on-frame no-underline hover:bg-frame-hover hover:text-on-frame";
-
   return (
-    <div className="flex flex-col">
-      {/* The black header band: where you are, and the four facts that matter most. */}
-      <nav aria-label="Invoice" className="bg-frame text-on-frame">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 text-[12px] sm:px-8">
-          <Link href="/review-queue" className="font-medium text-on-frame-muted no-underline hover:text-on-frame hover:underline">
-            Review queue
-          </Link>
-          <span className="text-on-frame-muted" aria-hidden="true">
-            /
-          </span>
-          <span className="font-mono text-on-frame">{ref}</span>
-          <div className="ml-auto flex items-center gap-2">
-            {pos.index > 0 && <span className="mr-1 tabular-nums text-on-frame-muted">{`${pos.index} of ${pos.total}`}</span>}
-            {pos.prev ? (
-              <Link href={`/review-queue/${pos.prev}`} aria-label="Previous invoice" className={navButton}>
-                &#8249;
-              </Link>
-            ) : (
-              <button type="button" aria-label="Previous invoice" disabled className={`${navButton} cursor-not-allowed text-on-frame-muted opacity-60`}>
-                &#8249;
-              </button>
-            )}
-            {pos.next ? (
-              <Link href={`/review-queue/${pos.next}`} aria-label="Next invoice" className={navButton}>
-                &#8250;
-              </Link>
-            ) : (
-              <button type="button" aria-label="Next invoice" disabled className={`${navButton} cursor-not-allowed text-on-frame-muted opacity-60`}>
-                &#8250;
-              </button>
-            )}
-          </div>
-        </div>
-        <dl className="m-0 flex flex-wrap items-end gap-x-10 gap-y-4 px-4 pb-6 pt-3 sm:px-8">
-          <div className="flex min-w-0 flex-col gap-1">
-            <dt className="text-[12px] text-on-frame-muted">Supplier</dt>
-            <dd className="m-0 truncate text-[24px] font-semibold leading-tight tracking-[-0.015em]">{inv.supplier_name_raw ?? "Unknown supplier"}</dd>
-            {inv.supplier_name_raw && (
-              <dd className="m-0">
-                <Link href={`/review-queue?q=${encodeURIComponent(inv.supplier_name_raw)}`} className="text-[12px] text-on-frame-muted underline hover:text-on-frame">
-                  All invoices from this supplier
-                </Link>
-              </dd>
-            )}
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-[12px] text-on-frame-muted">Amount</dt>
-            <dd className="m-0 text-[24px] font-semibold leading-tight tracking-[-0.015em] tabular-nums">{amount}</dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-[12px] text-on-frame-muted">Due</dt>
-            <dd className="m-0 text-[15px] font-medium leading-tight tabular-nums">{inv.due_date ? formatDate(inv.due_date) : "No due date"}</dd>
-          </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-[12px] text-on-frame-muted">Status</dt>
-            <dd className="m-0 flex flex-wrap gap-1.5">
-              <Chip tone={STATUS_DISPLAY[status].tone}>{STATUS_DISPLAY[status].label}</Chip>
-              {reqLabel && <Chip tone={reqLabel.tone}>{reqLabel.text}</Chip>}
-            </dd>
-          </div>
-        </dl>
-      </nav>
+    <InvoiceDetailLayout
+      band={
+        <InvoiceHeaderBand
+          reference={ref}
+          position={pos}
+          supplier={inv.supplier_name_raw}
+          amount={amount}
+          dueDate={inv.due_date}
+          chips={[{ tone: STATUS_DISPLAY[status].tone, label: STATUS_DISPLAY[status].label }, ...(reqLabel ? [{ tone: reqLabel.tone, label: reqLabel.text }] : [])]}
+        />
+      }
+      document={<DocumentPane fileUrl={inv.file_path ? `/api/invoices/${inv.id}/file` : null} title={`Invoice document ${ref}`} />}
+      actions={
+        <DecisionPanel
+          invoiceId={inv.id}
+          canDecide={canDecide}
+          approveBlocker={isOpen ? ((blocker.data as string | null) ?? null) : approval.explanation}
+          overrideNeeded={overrideNeeded}
+          canSendBack={status === "ready"}
+          failed={status === "failed"}
+          onHold={inv.held_at ? { note: inv.hold_note } : null}
+          open={isOpen}
+          assignee={inv.assigned_approver_id}
+          approvers={((approvers.data ?? []) as { user_id: string; full_name: string }[]).map((a) => ({ id: a.user_id, name: shortName(a.full_name) }))}
+          bankVerify={bankVerify}
+          xeroChange={xeroChange}
+        />
+      }
+    >
+          <InvoiceBanner status={status} label={label} error={inv.error} postingFailure={post?.failure_reason ?? null} />
 
-      <div className="flex flex-col gap-6 px-4 py-6 sm:px-8 lg:flex-row lg:items-start">
-        <section aria-label="Extracted data and actions" className="flex min-w-0 flex-1 flex-col gap-4">
-          {status === "flagged" && (
-            <div role="alert" className="rounded-panel border border-flagged-line bg-flagged-bg px-4 py-3">
-              <div className="font-semibold text-flagged-fg">{label ?? "Flagged"}</div>
-              {inv.error && <div className="mt-1 leading-normal text-ink-secondary">{inv.error}</div>}
-            </div>
-          )}
-          {status === "failed" && (
-            <div role="alert" className="rounded-panel border border-flagged-line bg-flagged-bg px-4 py-3">
-              <div className="font-semibold text-flagged-fg">Posting to Xero failed</div>
-              <div className="mt-1 leading-normal text-ink-secondary">{post?.failure_reason ?? inv.error ?? "Retry, or send the invoice back to review."}</div>
-            </div>
-          )}
-          {status === "needs_review" && inv.error && (
-            <div role="status" className="rounded-panel border border-review-line bg-review-bg px-4 py-3">
-              <div className="font-semibold text-review-fg">{label ?? "Needs review"}</div>
-              <div className="mt-1 leading-normal text-ink-secondary">{inv.error}</div>
-            </div>
-          )}
-
-          <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
-            <section aria-label="Extracted fields" className="rounded-panel border border-line bg-surface">
-              <h2 className="m-0 border-b border-line px-4 py-3 text-[13px] font-semibold">Extracted fields</h2>
-              <dl className="m-0">
-                {fields.map((f) => (
-                  <div key={f.label} className="flex items-center gap-3 border-t border-divider px-4 py-2 first:border-t-0">
-                    <dt className="flex-[0_0_112px] text-muted">{f.label}</dt>
-                    <dd className="m-0 min-w-0 flex-1 break-words font-medium tabular-nums">{f.value}</dd>
-                    {f.conf !== null && (
-                      <span className="text-[12px] tabular-nums text-muted" title="How sure the reading was (advisory; it never decides the status)">
-                        {f.conf}%
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </dl>
-            </section>
-
-            <section aria-label="Checks" className="rounded-panel border border-line bg-surface">
-              <h2 className="m-0 border-b border-line px-4 py-3 text-[13px] font-semibold">Checks</h2>
-              {checks.length === 0 ? (
-                <p className="m-0 px-4 py-3 text-muted">{status === "received" || status === "extracting" ? "The checks run once the document has been read." : "No checks have run."}</p>
-              ) : (
-                <ul className="m-0 list-none p-0">
-                  {checks.map((c) => (
-                    <li key={c.check} className="flex flex-col gap-1 border-t border-divider px-4 py-2.5 first:border-t-0">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="font-medium">{c.title}</span>
-                        <Chip tone={RESULT_TONE[c.result]}>{c.resultLabel}</Chip>
-                      </div>
-                      {c.result !== "pass" && c.reason && <span className="text-[12px] leading-normal text-muted">{c.reason}</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+          <FieldsAndChecks
+            fields={fields}
+            checks={checks}
+            checksEmpty={status === "received" || status === "extracting" ? "The checks run once the document has been read." : "No checks have run."}
+          />
 
           <CodingForm
             invoiceId={inv.id}
@@ -376,72 +286,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             <DepartmentApproval invoiceId={inv.id} request={requestView} holders={holderOptions} canSend={canSend} sendBlocker={sendBlocker} />
           )}
 
-          <section aria-label="Audit trail" className="rounded-panel border border-line bg-surface p-4">
-            <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h2 className="m-0 text-[13px] font-semibold">Audit trail</h2>
-              {/* Plain links, not prefetched: opening either one is recorded on this trail. */}
-              <div className="ml-auto flex gap-2">
-                <a href={`/api/invoices/${inv.id}/audit`} download className={buttonClasses("secondary", "sm", "no-underline hover:no-underline")}>
-                  Download CSV
-                </a>
-                <a href={`/print/invoices/${inv.id}/audit`} target="_blank" rel="noopener" className={buttonClasses("secondary", "sm", "no-underline hover:no-underline")}>
-                  Print view
-                </a>
-              </div>
-            </div>
-            {audit.length === 0 ? (
-              <p className="m-0 text-muted">No events yet.</p>
-            ) : (
-              <ol className="m-0 flex list-none flex-col p-0">
-                {audit.map((a, i) => (
-                  <li key={i} className="flex gap-3.5 border-t border-divider py-1.5">
-                    <span className="flex-[0_0_96px] tabular-nums text-muted">{a.when}</span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span>{a.what}</span>
-                      {a.comment && <span className="whitespace-pre-wrap break-words text-[12px] text-ink-secondary">{a.comment === COMMENT_NOT_KEPT ? a.comment : `Comment: ${a.comment}`}</span>}
-                    </span>
-                    <span className="text-[12px] text-muted">{a.who}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        </section>
-
-        {/* The document stays in view while the fields and checks scroll beside it. */}
-        <section aria-label="Invoice document" className="flex flex-col lg:sticky lg:top-4 lg:w-[540px] lg:shrink-0">
-          <div className="flex justify-center rounded-panel border border-line bg-preview-bg p-4">
-            {inv.file_path ? (
-              <iframe
-                // #toolbar=0 hides the browser's own PDF toolbar where it supports it (Chrome, Edge); others ignore it.
-                src={`/api/invoices/${inv.id}/file#toolbar=0&navpanes=0&view=FitH`}
-                title={`Invoice document ${ref}`}
-                className="h-[70vh] w-full border border-preview-line bg-surface lg:h-[calc(100vh-11rem)]"
-              />
-            ) : (
-              <p className="m-0 py-10 text-muted">No document stored for this invoice.</p>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* The action bar stays at the bottom of the window: the primary action, and why it is disabled when it is. */}
-      <div className="border-t border-line bg-surface px-4 py-3 sm:sticky sm:bottom-0 sm:z-10 sm:px-8">
-        <DecisionPanel
-          invoiceId={inv.id}
-          canDecide={canDecide}
-          approveBlocker={isOpen ? ((blocker.data as string | null) ?? null) : approval.explanation}
-          overrideNeeded={overrideNeeded}
-          canSendBack={status === "ready"}
-          failed={status === "failed"}
-          onHold={inv.held_at ? { note: inv.hold_note } : null}
-          open={isOpen}
-          assignee={inv.assigned_approver_id}
-          approvers={((approvers.data ?? []) as { user_id: string; full_name: string }[]).map((a) => ({ id: a.user_id, name: shortName(a.full_name) }))}
-          bankVerify={bankVerify}
-          xeroChange={xeroChange}
-        />
-      </div>
-    </div>
+          <AuditTrailPanel invoiceId={inv.id} entries={audit} />
+    </InvoiceDetailLayout>
   );
 }
