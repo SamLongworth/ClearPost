@@ -121,7 +121,7 @@ tile's sample file is named by the real export's own function (`exportFileName`)
 
 Illustrations:
 - Purpose-built HTML and CSS in the site's tokens, not the app's components or crops; invented sample names and
-  numbers, each labelled "Illustration with sample data."; `aria-hidden` (the headline and line are the accessible
+  numbers (no caption: the owner removed "Illustration with sample data." on 2026-12-07); `aria-hidden` (the headline and line are the accessible
   content); all text 14 px or more; a fixed height per illustration, sized to its fullest frame, so nothing moves.
 - The markup is the finished state. Each moving element carries its timeline as keyframes (`data-kf`, built in
   `lib/marketing/keyframes.ts`); `MotionRunner` plays them with the Web Animations API: opacity and transform only,

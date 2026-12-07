@@ -23,11 +23,22 @@ async function frame(page: Page, id: string, at: (loop: number) => number) {
   }, t);
 }
 
-/** Text shown in a tile's illustration right now: size, overlaps and anything outside its box. */
+/** Text shown in a tile's illustration right now: size, overlaps and anything outside its card's padding. */
 async function shownText(page: Page, id: string) {
   return tile(page, id).evaluate((el) => {
     const ill = el.querySelector(".mk-ill")!;
     const box = ill.getBoundingClientRect();
+    // The card's content box: text must stay clear of its padding, not only inside its border.
+    const card = ill.querySelector(".mk-ill-card")!;
+    const cs = getComputedStyle(card);
+    const cr = card.getBoundingClientRect();
+    const px = (p: string) => parseFloat(cs.getPropertyValue(p));
+    const inner = {
+      left: cr.left + px("border-left-width") + px("padding-left"),
+      right: cr.right - px("border-right-width") - px("padding-right"),
+      top: cr.top + px("border-top-width") + px("padding-top"),
+      bottom: cr.bottom - px("border-bottom-width") - px("padding-bottom"),
+    };
     const tileBox = el.getBoundingClientRect();
     const opacity = (n: Element | null) => {
       let o = 1;
@@ -49,7 +60,7 @@ async function shownText(page: Page, id: string) {
         const a = shown[i].r, b = shown[j].r;
         if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) overlaps.push(`${shown[i].t} / ${shown[j].t}`);
       }
-    const outside = shown.filter(({ r }) => r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5).map((s) => s.t);
+    const outside = shown.filter(({ r }) => r.left < inner.left - 0.5 || r.right > inner.right + 0.5 || r.top < inner.top - 0.5 || r.bottom > inner.bottom + 0.5).map((s) => s.t);
     return {
       count: shown.length,
       smallest: Math.min(...shown.map((s) => s.size)),
@@ -67,7 +78,7 @@ const FRAMES: [string, (L: number) => number][] = [
   ["end", (L) => L * 0.58],
 ];
 
-test("four tiles, the list, the illustrations hidden from screen readers and labelled as samples", async ({ page }) => {
+test("four tiles, the list, the illustrations hidden from screen readers", async ({ page }) => {
   await page.goto("/");
   const s = page.locator("#features");
   await expect(s.locator("#features-title")).toHaveText("Everything between the inbox and Xero.");
@@ -75,7 +86,6 @@ test("four tiles, the list, the illustrations hidden from screen readers and lab
   await expect(s.locator(".mk-feature-line")).toHaveText(TILES.map((t) => t.line));
   for (const t of TILES) {
     await expect(tile(page, t.id).locator(".mk-ill")).toHaveAttribute("aria-hidden", "true");
-    await expect(tile(page, t.id).locator(".mk-ill-note")).toHaveText("Illustration with sample data.");
   }
   await expect(s.locator(".mk-feature-list li")).toHaveText([
     "Five checks on every invoice",
@@ -89,7 +99,7 @@ test("four tiles, the list, the illustrations hidden from screen readers and lab
   await expect(s.locator(".mk-frag")).toHaveCount(0);
 });
 
-for (const width of [1280, 768, 390, 360]) {
+for (const width of [1280, 1024, 768, 390, 360]) {
   test(`illustrations at ${width} px: 14 px minimum, nothing overlapping or outside, at the start, middle and end`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");

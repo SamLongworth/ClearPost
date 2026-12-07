@@ -3,14 +3,11 @@ import { exportFileName } from "@/modules/ap/auditExport";
 
 /*
   The features section's four illustrations (docs/LANDING_PAGE_SPEC.md section 6). Purpose-built drawings in the
-  site's own style, not the app's components or crops of it; every name and number is invented sample data, and
-  each says so. The markup is the finished state; MotionRunner plays the keyframes in data-kf (opacity and
-  transform only) while the tile is at least half in view. Each illustration is aria-hidden: the tile's headline
+  site's own style, not the app's components or crops of it; every name and number is invented sample data. The
+  markup is the finished state; MotionRunner plays the keyframes in data-kf (opacity and transform only) while the tile is at least half in view. Each illustration is aria-hidden: the tile's headline
   and line are the accessible content. Every element sits where it ends up from the first frame, so nothing moves
   the layout.
 */
-
-const SAMPLE = <p className="mk-ill-note">Illustration with sample data.</p>;
 
 // (a) Changed bank details, held. ---------------------------------------------------------------------------------
 export const BANK_LOOP = 8000;
@@ -67,7 +64,6 @@ export function BankIllustration() {
           Held: confirm by phone
         </span>
       </div>
-      {SAMPLE}
     </div>
   );
 }
@@ -82,7 +78,10 @@ const AUDIT_ROWS = [
 ];
 
 // Named exactly as the real export names it (invoice number, then the London date of the export).
-const AUDIT_FILE = exportFileName("AFM-0198", "2026-11-24");
+const AUDIT_DATE = "2026-11-24";
+const AUDIT_FILE = exportFileName("AFM-0198", AUDIT_DATE);
+// Where a narrow tile wraps the name: before the date, never inside it.
+const AUDIT_FILE_BREAK = AUDIT_FILE.lastIndexOf(AUDIT_DATE);
 
 export function AuditIllustration() {
   const L = AUDIT_LOOP;
@@ -132,10 +131,14 @@ export function AuditIllustration() {
         </div>
         <span className="mk-ill-progress" data-kf={draw(L, progressAt, out, "X", 600)} />
         <span className="mk-ill-chip mk-ill-file" data-kf={appear(L, fileAt, out)}>
-          {AUDIT_FILE} <Tick />
+          <span className="mk-ill-file-name">
+            <span>{AUDIT_FILE.slice(0, AUDIT_FILE_BREAK)}</span>
+            <wbr />
+            <span>{AUDIT_FILE.slice(AUDIT_FILE_BREAK)}</span>
+          </span>
+          <Tick />
         </span>
       </div>
-      {SAMPLE}
     </div>
   );
 }
@@ -164,7 +167,6 @@ export function StepsIllustration() {
           </li>
         ))}
       </ol>
-      {SAMPLE}
     </div>
   );
 }
@@ -218,7 +220,6 @@ export function SearchIllustration() {
           ))}
         </ol>
       </div>
-      {SAMPLE}
     </div>
   );
 }
