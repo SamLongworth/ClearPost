@@ -25,7 +25,7 @@ export async function loadAuditExport(supabase: SupabaseClient, invoiceId: strin
 
   const { data: inv } = await supabase
     .from("invoices")
-    .select("id, tenant_id, supplier_name_raw, invoice_number, gross, currency, status, held_at, hold_note, error")
+    .select("id, tenant_id, supplier_name_raw, invoice_number, gross, currency, status")
     .eq("id", invoiceId)
     .maybeSingle();
   if (!inv) return null;
@@ -35,15 +35,13 @@ export async function loadAuditExport(supabase: SupabaseClient, invoiceId: strin
   const { data: mine } = await supabase.from("memberships").select("role").eq("tenant_id", tenantId).eq("user_id", uid).maybeSingle();
   if (!mine || !isStaffRole(mine.role)) return null;
 
-  const [tenant, events, names, approvers, holders, approvals, verifications, requests] = await Promise.all([
+  const [tenant, events, names, approvers, holders, comments] = await Promise.all([
     supabase.from("tenants").select("is_sample").eq("id", tenantId).maybeSingle(),
     supabase.from("invoice_events").select("created_at, event_type, actor_type, actor_id, detail").eq("invoice_id", invoiceId).eq("tenant_id", tenantId).order("created_at").order("id"),
     supabase.rpc("tenant_member_names", { p_tenant: tenantId }),
     supabase.rpc("tenant_approvers", { p_tenant: tenantId }),
     supabase.rpc("tenant_budget_holders", { p_tenant: tenantId }),
-    supabase.from("invoice_approvals").select("approver_id, decision, comment, kind, created_at").eq("invoice_id", invoiceId).eq("tenant_id", tenantId),
-    supabase.from("bank_verifications").select("verified_by, note, created_at").eq("invoice_id", invoiceId).eq("tenant_id", tenantId),
-    supabase.from("approval_requests").select("requested_by, note, created_at, state, decision_comment, decided_at").eq("invoice_id", invoiceId).eq("tenant_id", tenantId),
+    loadCommentSources(supabase, tenantId, invoiceId),
   ]);
   if (events.error) return null;
 
@@ -57,28 +55,7 @@ export async function loadAuditExport(supabase: SupabaseClient, invoiceId: strin
   const me = people.get(uid) ?? { name: auth.user?.email ?? "You", role: ROLE_WORDS[mine.role as string] ?? String(mine.role) };
   people.set(uid, { name: me.name, role: ROLE_WORDS[mine.role as string] ?? me.role });
 
-  // The comments and notes typed with decisions, with the event each belongs to.
   const evs = (events.data ?? []) as ExportEvent[];
-  const comments: CommentSource[] = [];
-  for (const a of (approvals.data ?? []) as { approver_id: string; decision: string; comment: string | null; kind: string; created_at: string }[]) {
-    if (!a.comment) continue;
-    const type = a.kind === "department" ? (a.decision === "approved" ? "invoice.department_approved" : "invoice.department_rejected") : a.decision === "approved" ? "invoice.approved" : "invoice.rejected";
-    comments.push({ eventTypes: [type], actorId: a.approver_id, at: a.created_at, text: a.comment });
-  }
-  for (const v of (verifications.data ?? []) as { verified_by: string; note: string; created_at: string }[]) {
-    comments.push({ eventTypes: ["invoice.bank_verified"], actorId: v.verified_by, at: v.created_at, text: v.note });
-  }
-  for (const r of (requests.data ?? []) as { requested_by: string; note: string | null; created_at: string; state: string; decision_comment: string | null; decided_at: string | null }[]) {
-    if (r.note) comments.push({ eventTypes: ["invoice.approval_requested"], actorId: r.requested_by, at: r.created_at, text: r.note });
-    if (r.state === "cancelled" && r.decision_comment && r.decided_at) comments.push({ eventTypes: ["invoice.approval_request_cancelled"], actorId: null, at: r.decided_at, text: r.decision_comment });
-  }
-  // Only the latest hold note and send-back comment are kept on the invoice.
-  if (inv.held_at && inv.hold_note) comments.push({ eventTypes: ["invoice.held"], actorId: null, at: inv.held_at as string, text: inv.hold_note as string });
-  const SENT_BACK = "Sent back to review: ";
-  const lastSentBack = [...evs].reverse().find((e) => e.event_type === "invoice.sent_back");
-  if (lastSentBack && typeof inv.error === "string" && inv.error.startsWith(SENT_BACK)) {
-    comments.push({ eventTypes: ["invoice.sent_back"], actorId: lastSentBack.actor_id, at: lastSentBack.created_at, text: inv.error.slice(SENT_BACK.length) });
-  }
 
   const status = inv.status as InvoiceStatus;
   const gross = inv.gross as number | string | null;
@@ -104,6 +81,36 @@ export async function loadAuditExport(supabase: SupabaseClient, invoiceId: strin
 }
 
 export const exportCsv = (e: AuditExport) => auditCsv(e.header, e.rows);
+
+/**
+ * Every comment and note typed with a decision on this invoice, from the append-only tables that keep each
+ * one in full, with the event it belongs to. Read with the user's own session (the same rules as the invoice).
+ */
+export async function loadCommentSources(supabase: SupabaseClient, tenantId: string, invoiceId: string): Promise<CommentSource[]> {
+  const [approvals, verifications, requests, notes] = await Promise.all([
+    supabase.from("invoice_approvals").select("approver_id, decision, comment, kind, created_at").eq("invoice_id", invoiceId).eq("tenant_id", tenantId),
+    supabase.from("bank_verifications").select("verified_by, note, created_at").eq("invoice_id", invoiceId).eq("tenant_id", tenantId),
+    supabase.from("approval_requests").select("requested_by, note, created_at, state, decision_comment, decided_at").eq("invoice_id", invoiceId).eq("tenant_id", tenantId),
+    supabase.from("invoice_notes").select("kind, author_id, body, created_at").eq("invoice_id", invoiceId).eq("tenant_id", tenantId),
+  ]);
+  const out: CommentSource[] = [];
+  for (const a of (approvals.data ?? []) as { approver_id: string; decision: string; comment: string | null; kind: string; created_at: string }[]) {
+    if (!a.comment) continue;
+    const type = a.kind === "department" ? (a.decision === "approved" ? "invoice.department_approved" : "invoice.department_rejected") : a.decision === "approved" ? "invoice.approved" : "invoice.rejected";
+    out.push({ eventTypes: [type], actorId: a.approver_id, at: a.created_at, text: a.comment });
+  }
+  for (const v of (verifications.data ?? []) as { verified_by: string; note: string; created_at: string }[]) {
+    out.push({ eventTypes: ["invoice.bank_verified"], actorId: v.verified_by, at: v.created_at, text: v.note });
+  }
+  for (const r of (requests.data ?? []) as { requested_by: string; note: string | null; created_at: string; state: string; decision_comment: string | null; decided_at: string | null }[]) {
+    if (r.note) out.push({ eventTypes: ["invoice.approval_requested"], actorId: r.requested_by, at: r.created_at, text: r.note });
+    if (r.state === "cancelled" && r.decision_comment && r.decided_at) out.push({ eventTypes: ["invoice.approval_request_cancelled"], actorId: null, at: r.decided_at, text: r.decision_comment });
+  }
+  for (const n of (notes.data ?? []) as { kind: string; author_id: string | null; body: string; created_at: string }[]) {
+    out.push({ eventTypes: [n.kind === "hold" ? "invoice.held" : "invoice.sent_back"], actorId: n.author_id, at: n.created_at, text: n.body });
+  }
+  return out;
+}
 
 /** Records the export on the invoice's own trail, through log_event() with the user's session. */
 export async function recordExport(supabase: SupabaseClient, e: AuditExport, format: "csv" | "print"): Promise<void> {

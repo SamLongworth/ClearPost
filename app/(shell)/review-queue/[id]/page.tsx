@@ -11,6 +11,8 @@ import { CodingForm } from "@/modules/ap/components/CodingForm";
 import { DecisionPanel } from "@/modules/ap/components/DecisionPanel";
 import { DepartmentApproval, type HolderOption, type RequestView } from "@/modules/approvals/components/DepartmentApproval";
 import { departmentLabel } from "@/modules/approvals/labels";
+import { COMMENT_NOT_KEPT, pairComments, type ExportEvent } from "@/modules/ap/auditExport";
+import { loadCommentSources } from "@/modules/ap/auditExportData";
 import { CODING_EDITABLE, approvalState, auditLine, detailChecks, extractedFields, queuePosition, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
 import { OPEN_STATUSES, STATUS_DISPLAY, type InvoiceStatus } from "@/modules/ap/status";
 
@@ -68,7 +70,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
   // Everything is read through the signed-in user's session: row-level security decides what they see.
   const canDecide = canWrite(ctx.role);
-  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage, verification, deptRequest, departments, holders] = await Promise.all([
+  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage, verification, deptRequest, departments, holders, commentSources] = await Promise.all([
     supabase
       .from("invoices")
       .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at, supplier_id, checked_at, uploaded_by, coded_by, bank_verified_by")
@@ -93,6 +95,8 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     supabase.from("approval_requests").select("id, state, assignee, requested_by, department_id, note, decision_comment, decided_at, created_at").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("departments").select("id, name").eq("tenant_id", ctx.tenant.id),
     supabase.rpc("tenant_budget_holders", { p_tenant: ctx.tenant.id }),
+    // The comments and notes typed with decisions, kept in full; paired with their events exactly as the export does.
+    loadCommentSources(supabase, ctx.tenant.id, id),
   ]);
   const inv = data as Row | null;
   if (!inv) notFound();
@@ -103,7 +107,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const approval = approvalState(status, checks);
   const pos = queuePosition(((queue.data ?? []) as { id: string }[]).map((q) => q.id), id);
   const nameById = new Map(((names.data ?? []) as { user_id: string; full_name: string }[]).map((n) => [n.user_id, shortName(n.full_name)]));
-  const audit = ((events.data ?? []) as (AuditEvent & { actor_id: string | null })[]).map((e) => ({
+  const auditEvents = (events.data ?? []) as (AuditEvent & { actor_id: string | null })[];
+  const auditComments = pairComments(auditEvents as unknown as ExportEvent[], commentSources);
+  const audit = auditEvents.map((e, i) => ({
+    comment: auditComments[i],
     when: formatActivityTime(e.created_at),
     what: auditLine(e),
     who: e.actor_type === "user" && e.actor_id ? (nameById.get(e.actor_id) ?? "A user") : "Clearpost",
@@ -389,7 +396,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 {audit.map((a, i) => (
                   <li key={i} className="flex gap-3.5 border-t border-divider py-1.5">
                     <span className="flex-[0_0_96px] tabular-nums text-muted">{a.when}</span>
-                    <span className="flex-1">{a.what}</span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span>{a.what}</span>
+                      {a.comment && <span className="whitespace-pre-wrap break-words text-[12px] text-ink-secondary">{a.comment === COMMENT_NOT_KEPT ? a.comment : `Comment: ${a.comment}`}</span>}
+                    </span>
                     <span className="text-[12px] text-muted">{a.who}</span>
                   </li>
                 ))}

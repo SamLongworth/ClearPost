@@ -11,7 +11,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { totp } from "@/e2e/support/totp";
-import { exportCsv, loadAuditExport, recordExport } from "@/modules/ap/auditExportData";
+import { pairComments, type ExportEvent } from "@/modules/ap/auditExport";
+import { exportCsv, loadAuditExport, loadCommentSources, recordExport } from "@/modules/ap/auditExportData";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -63,8 +64,17 @@ beforeAll(async () => {
   holder = bh.client;
   // Events: one from the system, one hold by the admin (through the real decision function, with its note).
   expect((await service.from("invoice_events").insert({ tenant_id: A, invoice_id: INV, actor_type: "system", event_type: "invoice.received", detail: { summary: "Received by upload" } })).error).toBeNull();
-  const held = await admin.client.rpc("hold_invoice", { p_invoice: INV, p_note: "Waiting for the supplier, call back Monday" });
-  expect(held.error, held.error?.message).toBeNull();
+  // Two holds with different notes, then a rejection with a comment: every one of them must be kept in full.
+  for (const [fn, args] of [
+    ["hold_invoice", { p_invoice: INV, p_note: "Waiting for the supplier, call back Monday" }],
+    ["release_hold", { p_invoice: INV }],
+    ["hold_invoice", { p_invoice: INV, p_note: "Second hold: the price differs from the quote" }],
+    ["release_hold", { p_invoice: INV }],
+    ["reject_invoice", { p_invoice: INV, p_comment: "Duplicate of an invoice already paid, ref BP-9" }],
+  ] as const) {
+    const r = await admin.client.rpc(fn, args);
+    expect(r.error, `${fn}: ${r.error?.message}`).toBeNull();
+  }
   // The budget holder has a pending request for this invoice, so can_view_invoice() is true for them.
   const { data: dept } = await service.from("departments").insert({ tenant_id: A, name: "Marketing" }).select("id").single();
   expect((await service.from("approval_requests").insert({ tenant_id: A, invoice_id: INV, requested_by: adminId, assignee: bh.id, department_id: dept!.id })).error).toBeNull();
@@ -74,15 +84,32 @@ describe("audit trail export", () => {
   it("a viewer can export it: header facts, events oldest first, who, the hold note", async () => {
     const data = await loadAuditExport(viewer, INV);
     expect(data).not.toBeNull();
-    expect(data!.header).toMatchObject({ supplier: "Export Test Supplies Ltd", invoiceNumber: "=EX-1", amount: "£120.00", status: "Needs review", sample: false });
+    expect(data!.header).toMatchObject({ supplier: "Export Test Supplies Ltd", invoiceNumber: "=EX-1", amount: "£120.00", status: "Rejected", sample: false });
     expect(data!.header.exportedBy).toBe("Test viewer (viewer)");
-    expect(data!.rows.map((r) => r.event)).toEqual(["Received", "Put on hold"]);
+    expect(data!.rows.map((r) => r.event)).toEqual(["Received", "Put on hold", "Hold released", "Put on hold", "Hold released", "Rejected"]);
     expect(data!.rows[0].who).toBe("System");
     expect(data!.rows[1].who).toBe("Test admin (admin)");
-    expect(data!.rows[1].comment).toBe("Waiting for the supplier, call back Monday");
+    // Every note and comment, in full, each on its own event (not only the latest hold).
+    expect(data!.rows.map((r) => r.comment)).toEqual([
+      "",
+      "Waiting for the supplier, call back Monday",
+      "",
+      "Second hold: the price differs from the quote",
+      "",
+      "Duplicate of an invoice already paid, ref BP-9",
+    ]);
+    expect(data!.rows[5]).toMatchObject({ statusBefore: "Processing", statusAfter: "Rejected" });
     expect(data!.fileName).toMatch(/^clearpost-audit-EX-1-\d{4}-\d{2}-\d{2}\.csv$/);
     const csv = exportCsv(data!);
     expect(csv).toContain("\"'=EX-1\""); // the invoice number starts with =, so it is neutralised
+  });
+
+  it("the invoice screen shows exactly the same comments as the export", async () => {
+    const { data: events } = await viewer.from("invoice_events").select("created_at, event_type, actor_id, detail").eq("invoice_id", INV).order("id");
+    const screen = pairComments(events as ExportEvent[], await loadCommentSources(viewer, A, INV)).filter((c) => c);
+    const exported = (await loadAuditExport(viewer, INV))!.rows.map((r) => r.comment).filter((c) => c);
+    expect(screen).toEqual(exported);
+    expect(screen).toHaveLength(3);
   });
 
   it("the export is recorded, and shows up in the next export", async () => {

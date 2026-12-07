@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditCsv, buildExportRows, COLUMNS, csvCell, exportFileName, statusAfterEvent, toCsv, type ExportEvent, type Person } from "@/modules/ap/auditExport";
+import { auditCsv, buildExportRows, COLUMNS, COMMENT_NOT_KEPT, csvCell, exportFileName, pairComments, statusAfterEvent, toCsv, type ExportEvent, type Person } from "@/modules/ap/auditExport";
 
 const london = (iso: string) => `L:${iso.slice(11, 19)}`;
 const ev = (t: string, type: string, over: Partial<ExportEvent> = {}): ExportEvent => ({ created_at: `2026-12-01T${t}.000Z`, event_type: type, actor_type: "system", actor_id: null, detail: null, ...over });
@@ -154,5 +154,25 @@ describe("exportFileName", () => {
     expect(exportFileName("INV/2026 #12", "2026-12-07")).toBe("clearpost-audit-INV-2026-12-2026-12-07.csv");
     expect(exportFileName('../"evil"\r\n', "2026-12-07")).toBe("clearpost-audit-..-evil-2026-12-07.csv");
     expect(exportFileName(null, "2026-12-07")).toBe("clearpost-audit-no-number-2026-12-07.csv");
+  });
+});
+
+describe("pairComments (shared by the screen and the export)", () => {
+  it("returns comments in the events' own order, whatever order they come in, matching the export", () => {
+    const events = [
+      ev("10:00:00", "invoice.approved", { actor_type: "user", actor_id: SAM }),
+      ev("09:00:00", "invoice.held", { actor_type: "user", actor_id: SAM, detail: { note: true } }),
+      ev("09:30:00", "invoice.held", { actor_type: "user", actor_id: SAM, detail: { note: true } }),
+    ];
+    const sources = [
+      { eventTypes: ["invoice.held"], actorId: SAM, at: "2026-12-01T09:00:00.100Z", text: "first hold" },
+      { eventTypes: ["invoice.held"], actorId: SAM, at: "2026-12-01T09:30:00.100Z", text: "second hold" },
+      { eventTypes: ["invoice.approved"], actorId: SAM, at: "2026-12-01T10:00:00.050Z", text: "ok to pay" },
+    ];
+    expect(pairComments(events, sources)).toEqual(["ok to pay", "first hold", "second hold"]);
+    // The export (oldest first) carries the same comments.
+    expect(buildExportRows(events, people, sources, london).map((r) => r.comment)).toEqual(["first hold", "second hold", "ok to pay"]);
+    // With nothing kept for an event that says it had a note, both say so.
+    expect(pairComments([events[1]], [])).toEqual([COMMENT_NOT_KEPT]);
   });
 });

@@ -5,9 +5,9 @@
   What goes into an export, and what never does:
     - each event's own summary line (exactly what the screen's audit trail shows), its type in plain words,
       who did it and when;
-    - the comment or note typed with a decision, from the tables that hold it (approvals, bank
-      verifications, department requests, the hold note, the send-back comment), all readable on the
-      screens by the same person;
+    - the comment or note typed with a decision, from the append-only tables that keep each one in full
+      (invoice_approvals, bank_verifications, approval_requests, invoice_notes), the same comments the
+      invoice screen's audit trail shows (pairComments is shared);
     - the status before and after, for events that change it;
     - NEVER an event's raw detail: bank details appear only as the masked display the screen shows
       ("sort code 99-01-03, account ending 0039"), already inside the summary line, and nothing else from the
@@ -33,6 +33,39 @@ export type ExportRow = {
 };
 
 const PAIR_WINDOW_MS = 10_000;
+
+/** Shown when an event says a comment was given but its text was not kept (before migration 0037). */
+export const COMMENT_NOT_KEPT = "(a comment was given; its text is no longer kept)";
+
+/**
+ * The comment or note for each event (in the same order as `events`), or "". Each comment is matched to the
+ * nearest event of its type by the same person, written in the same transaction (seconds apart at most), and
+ * used once. Shared by the invoice screen's audit trail and the export, so the two always match.
+ */
+export function pairComments(events: Pick<ExportEvent, "created_at" | "event_type" | "actor_id" | "detail">[], comments: CommentSource[]): string[] {
+  const unused = comments.map((c) => ({ ...c, t: Date.parse(c.at) }));
+  const order = events.map((e, i) => i).sort((a, b) => Date.parse(events[a].created_at) - Date.parse(events[b].created_at) || a - b);
+  const out = events.map(() => "");
+  for (const i of order) {
+    const e = events[i];
+    const t = Date.parse(e.created_at);
+    let best = -1;
+    for (let j = 0; j < unused.length; j++) {
+      const c = unused[j];
+      if (!c.eventTypes.includes(e.event_type)) continue;
+      if (c.actorId && e.actor_id && c.actorId !== e.actor_id) continue;
+      if (Math.abs(c.t - t) > PAIR_WINDOW_MS) continue;
+      if (best === -1 || Math.abs(c.t - t) < Math.abs(unused[best].t - t)) best = j;
+    }
+    if (best !== -1) {
+      out[i] = unused[best].text;
+      unused.splice(best, 1);
+    } else if (e.detail?.comment === true || e.detail?.note === true) {
+      out[i] = COMMENT_NOT_KEPT;
+    }
+  }
+  return out;
+}
 
 /** The status an event leaves the invoice in, for the events that change it (from the database's own rules). */
 export function statusAfterEvent(e: ExportEvent): InvoiceStatus | null {
@@ -73,32 +106,15 @@ export function buildExportRows(
   formatLondon: (iso: string) => string,
 ): ExportRow[] {
   const sorted = [...events].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
-  const unused = comments.map((c) => ({ ...c, t: Date.parse(c.at) }));
+  const paired = pairComments(sorted, comments);
   let current: InvoiceStatus | null = null;
-  return sorted.map((e) => {
+  return sorted.map((e, index) => {
     const after = statusAfterEvent(e);
     const before = current;
     if (after) current = after;
     const changes = after !== null && after !== before;
 
-    // The nearest unused comment for this event type (and person, when both are known).
-    const t = Date.parse(e.created_at);
-    let best = -1;
-    for (let i = 0; i < unused.length; i++) {
-      const c = unused[i];
-      if (!c.eventTypes.includes(e.event_type)) continue;
-      if (c.actorId && e.actor_id && c.actorId !== e.actor_id) continue;
-      if (Math.abs(c.t - t) > PAIR_WINDOW_MS) continue;
-      if (best === -1 || Math.abs(c.t - t) < Math.abs(unused[best].t - t)) best = i;
-    }
-    let comment = "";
-    if (best !== -1) {
-      comment = unused[best].text;
-      unused.splice(best, 1);
-    } else if (e.detail?.comment === true || e.detail?.note === true) {
-      // The event says a comment was given, but only the latest hold note and send-back comment are kept.
-      comment = "(a comment was given; its text is no longer kept)";
-    }
+    const comment = paired[index];
 
     const person = e.actor_id ? people.get(e.actor_id) : undefined;
     const summary = typeof e.detail?.summary === "string" ? e.detail.summary : "";

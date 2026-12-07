@@ -63,6 +63,8 @@ test("upload to detail: an invoice is read, checked and shown with its document"
   await expect(page.getByRole("region", { name: "Approval", exact: true })).toContainText("Posting to Xero requested");
   await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Approved");
   await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Posting to Xero requested");
+  // The approval comment is on the screen's audit trail, in full (as in the export).
+  await expect(page.getByRole("region", { name: "Audit trail" })).toContainText("Comment: Checked against the purchase order");
   // Approving queued the posting AND started the worker straight away (no scheduled run, and this test never
   // runs the worker itself). This test server has posting switched off, so the job reports that it is waiting,
   // which shows the worker ran: without it the section would still say "Queued to post to Xero."
