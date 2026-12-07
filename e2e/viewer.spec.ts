@@ -162,6 +162,48 @@ test.describe("review queue and invoice detail (viewer)", () => {
     await expect(invoiceHeader).toHaveAttribute("aria-sort", "ascending");
   });
 
+  test("export the audit trail: CSV download and print view, each recorded on the trail", async ({ page, context }) => {
+    await page.goto(`/review-queue/${FLAGGED_ID}`);
+    const trail = page.getByRole("region", { name: "Audit trail" });
+
+    // CSV: downloaded with the agreed name, UTF-8 with a BOM, the header facts and the events.
+    const [download] = await Promise.all([page.waitForEvent("download"), trail.getByRole("link", { name: "Download CSV" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^clearpost-audit-AFM-0198-\d{4}-\d{2}-\d{2}\.csv$/);
+    const bytes = readFileSync((await download.path())!);
+    expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const csv = bytes.toString("utf8");
+    expect(csv).toContain('"Audit trail","Sample data"');
+    expect(csv).toContain('"Supplier","Ashgrove Facilities Management"');
+    expect(csv).toContain('"Invoice number","AFM-0198"');
+    expect(csv).toContain('"Current status","Flagged"');
+    expect(csv).toContain('"Exported by","');
+    expect(csv).toContain('"Time (UTC, ISO 8601)","Time (London)","Event","Details","Who","Status before","Status after","Comment or note"');
+    expect(csv).toContain("AFM-0198 held for review: bank details differ");
+    expect(csv).toContain('"System"');
+
+    // Print view: its own clean page, without the app frame, with the same facts and the trail.
+    const print = await context.newPage();
+    await print.goto(`/print/invoices/${FLAGGED_ID}/audit`);
+    await expect(print.getByRole("heading", { name: "Ashgrove Facilities Management, invoice AFM-0198" })).toBeVisible();
+    await expect(print.getByRole("button", { name: "Print" })).toBeVisible();
+    await expect(print.getByText("Sample data", { exact: true })).toBeVisible();
+    await expect(print.getByRole("navigation", { name: "Primary" })).toHaveCount(0); // no app frame
+    await expect(print.getByRole("columnheader", { name: "Comment or note" })).toBeVisible();
+    await expect(print.getByRole("cell", { name: "AFM-0198 held for review: bank details differ" })).toBeVisible();
+    // The CSV export, made a moment ago, is already on the printed trail: its latest row (earlier runs of
+    // this test leave earlier exports on this seeded invoice; this page's own opening is recorded after it is read).
+    await expect(print.locator("tbody tr").last()).toContainText("Audit trail exported as CSV");
+    // Printed: the Print button is hidden.
+    await print.emulateMedia({ media: "print" });
+    await expect(print.getByRole("button", { name: "Print" })).toBeHidden();
+    await print.close();
+
+    // Both exports now appear on the invoice's own audit trail.
+    await page.reload();
+    await expect(trail).toContainText("Audit trail exported as CSV");
+    await expect(trail).toContainText("Audit trail opened for printing");
+  });
+
   test("at 390 pixels wide, the staff pages do not scroll sideways (the navigation scrolls in its own row)", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const path of ["/review-queue", `/review-queue/${FLAGGED_ID}`, "/"]) {

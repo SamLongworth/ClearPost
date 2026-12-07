@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en-GB" className={`${inter.variable} ${jetbrains.variable}`}>
       <body>
         {staging && (
-          <div role="note" aria-label="Environment" className="bg-[#7a4b00] px-4 py-1 text-center text-[12px] font-medium text-white">
+          <div role="note" aria-label="Environment" className="bg-[#7a4b00] px-4 py-1 print:hidden text-center text-[12px] font-medium text-white">
             Staging: fake data only. Never upload a real invoice or connect a real Xero organisation here.
           </div>
         )}

@@ -2,6 +2,7 @@ import { canWrite } from "@/lib/auth/roles";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { buttonClasses } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { formatActivityTime, formatAmount, formatDate, formatDateTime, formatMoney, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -369,7 +370,18 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           )}
 
           <section aria-label="Audit trail" className="rounded-panel border border-line bg-surface p-4">
-            <h2 className="m-0 mb-2.5 text-[13px] font-semibold">Audit trail</h2>
+            <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h2 className="m-0 text-[13px] font-semibold">Audit trail</h2>
+              {/* Plain links, not prefetched: opening either one is recorded on this trail. */}
+              <div className="ml-auto flex gap-2">
+                <a href={`/api/invoices/${inv.id}/audit`} download className={buttonClasses("secondary", "sm", "no-underline hover:no-underline")}>
+                  Download CSV
+                </a>
+                <a href={`/print/invoices/${inv.id}/audit`} target="_blank" rel="noopener" className={buttonClasses("secondary", "sm", "no-underline hover:no-underline")}>
+                  Print view
+                </a>
+              </div>
+            </div>
             {audit.length === 0 ? (
               <p className="m-0 text-muted">No events yet.</p>
             ) : (

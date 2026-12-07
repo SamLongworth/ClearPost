@@ -74,22 +74,46 @@ export function approvalState(status: InvoiceStatus, checks: DetailCheck[]): { b
 
 export type AuditEvent = { created_at: string; event_type: string; actor_type: string; detail: { summary?: unknown } | null };
 
-const EVENT_TEXT: Record<string, string> = {
+/** Every invoice event type, in plain words (the audit trail's fallback line and the export's "Event" column). */
+export const EVENT_TEXT: Record<string, string> = {
   "invoice.uploaded": "Uploaded",
   "invoice.received": "Received",
   "invoice.extracted": "Fields read from the document",
   "invoice.extraction_failed": "Could not be read",
   "invoice.checked": "Checks run",
+  "invoice.checks_rerun": "Checks run again",
   "invoice.duplicate_detected": "Same file as an earlier invoice",
   "invoice.unreadable": "File could not be read",
   "invoice.coding_changed": "Coding changed",
+  "invoice.field_edited": "Field corrected",
+  "invoice.assigned": "Assigned to an approver",
+  "invoice.unassigned": "Assignment removed",
+  "invoice.held": "Put on hold",
+  "invoice.hold_released": "Hold released",
+  "invoice.approved": "Approved",
+  "invoice.rejected": "Rejected",
+  "invoice.sent_back": "Sent back to review",
+  "invoice.post_requested": "Posting to Xero requested",
+  "invoice.bank_verified": "Bank details verified",
+  "invoice.bank_account_verified": "Verified bank details applied",
+  "invoice.bank_verification_failed": "Bank verification could not be applied",
+  "invoice.xero_bank_change_acknowledged": "Change of bank details in Xero acknowledged",
+  "invoice.approval_requested": "Sent for department approval",
+  "invoice.approval_request_cancelled": "Department approval request cancelled",
+  "invoice.department_approved": "Approved by the department",
+  "invoice.department_rejected": "Rejected by the department",
+  "invoice.approval_email_queued": "Approval email queued",
+  "invoice.posting_started": "Posting to Xero started",
   "invoice.xero_draft_created": "Draft bill created in Xero",
   "invoice.xero_draft_adopted": "Existing draft bill in Xero matched",
+  "invoice.posting_adopted": "Existing draft bill in Xero used",
   "invoice.attachment_added": "Document attached in Xero",
   "invoice.posted_to_xero": "Posted to Xero",
   "invoice.posting_failed": "Posting to Xero failed",
   "invoice.posting_waiting": "Posting waiting for Xero",
   "invoice.posting_retried": "Posting retried",
+  "invoice.file_deleted": "Stored document deleted (retention)",
+  "invoice.audit_exported": "Audit trail exported",
 };
 
 /** One audit-trail line: our own summary text, which never contains invoice contents. */
