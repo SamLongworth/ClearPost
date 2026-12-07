@@ -6,10 +6,10 @@ import { MotionRunner } from "./MotionRunner";
 // "Everything between the inbox and Xero." (docs/LANDING_PAGE_SPEC.md section 6): four tiles, each a headline, a line
 // and an animated illustration, then a plain list of the other features. Every statement is in docs/landing-claims.md.
 const TILES = [
-  { id: "bank", title: "Wrong bank details, caught", line: "Held until someone confirms by phone.", loop: BANK_LOOP, offset: 0, art: <BankIllustration /> },
-  { id: "audit", title: "A printable record of every invoice", line: "Who did what, when, with every comment.", loop: AUDIT_LOOP, offset: 2300, art: <AuditIllustration /> },
+  { id: "bank", title: "Changed bank details, held", line: "Not approved until someone confirms them with the supplier.", loop: BANK_LOOP, offset: 0, art: <BankIllustration /> },
+  { id: "audit", title: "A printable record of every invoice", line: "Who did what and when, to print or download.", loop: AUDIT_LOOP, offset: 2300, art: <AuditIllustration /> },
   { id: "steps", title: "Approved by a named person, then posted", line: "A draft bill in Xero with the PDF attached.", loop: STEPS_LOOP, offset: 4700, art: <StepsIllustration /> },
-  { id: "search", title: "Find any invoice in seconds", line: "Search by supplier or number, any status, any date.", loop: SEARCH_LOOP, offset: 6100, art: <SearchIllustration /> },
+  { id: "search", title: "Find any invoice by supplier or number", line: "Any status, any date.", loop: SEARCH_LOOP, offset: 6100, art: <SearchIllustration /> },
 ];
 
 function otherFeatures(email: boolean): string[] {

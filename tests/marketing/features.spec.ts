@@ -4,10 +4,10 @@ import { expect, test, type Page } from "@playwright/test";
 // one control for every animation on the page, and a static finished state for reduced motion and no JavaScript.
 
 const TILES = [
-  { id: "bank", title: "Wrong bank details, caught", line: "Held until someone confirms by phone." },
-  { id: "audit", title: "A printable record of every invoice", line: "Who did what, when, with every comment." },
+  { id: "bank", title: "Changed bank details, held", line: "Not approved until someone confirms them with the supplier." },
+  { id: "audit", title: "A printable record of every invoice", line: "Who did what and when, to print or download." },
   { id: "steps", title: "Approved by a named person, then posted", line: "A draft bill in Xero with the PDF attached." },
-  { id: "search", title: "Find any invoice in seconds", line: "Search by supplier or number, any status, any date." },
+  { id: "search", title: "Find any invoice by supplier or number", line: "Any status, any date." },
 ];
 
 const tile = (page: Page, id: string) => page.locator(`.mk-feature-tile[data-tile="${id}"]`);
@@ -174,6 +174,8 @@ async function finishedState(page: Page) {
   expect(await seen("[data-tile='bank'] .mk-ill-diff")).toEqual([1, 1, 1, 1, 1]);
   expect(await seen("[data-tile='audit'] .mk-ill-audit-row")).toEqual([1, 1, 1, 1]);
   expect(await seen("[data-tile='audit'] .mk-ill-file")).toEqual([1]);
+  // Named as the real export names it: clearpost-audit-<number>-<YYYY-MM-DD>.csv.
+  await expect(page.locator("[data-tile='audit'] .mk-ill-file")).toHaveText(/^clearpost-audit-AFM-0198-\d{4}-\d{2}-\d{2}\.csv\s*$/);
   expect(await seen("[data-tile='audit'] .mk-ill-pointer")).toEqual([0, 0]);
   expect(await seen("[data-tile='steps'] .mk-ill-node-tick")).toEqual([1, 1, 1, 1]);
   expect(await seen("[data-tile='search'] .mk-ill-char")).toEqual(Array(8).fill(1));

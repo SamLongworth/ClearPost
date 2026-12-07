@@ -1,4 +1,5 @@
 import { appear, draw, during, kf, letter, press, HOLD } from "@/lib/marketing/keyframes";
+import { exportFileName } from "@/modules/ap/auditExport";
 
 /*
   The features section's four illustrations (docs/LANDING_PAGE_SPEC.md section 6). Purpose-built drawings in the
@@ -11,7 +12,7 @@ import { appear, draw, during, kf, letter, press, HOLD } from "@/lib/marketing/k
 
 const SAMPLE = <p className="mk-ill-note">Illustration with sample data.</p>;
 
-// (a) Wrong bank details, caught. ---------------------------------------------------------------------------------
+// (a) Changed bank details, held. ---------------------------------------------------------------------------------
 export const BANK_LOOP = 8000;
 const BANK_ON_FILE = { sort: "20-41-77", account: "6612 0453" };
 const BANK_ON_INVOICE = { sort: "20-41-77", account: "8312 4409" };
@@ -80,6 +81,9 @@ const AUDIT_ROWS = [
   { time: "11:05", what: "Approved", who: "R. Haynes" },
 ];
 
+// Named exactly as the real export names it (invoice number, then the London date of the export).
+const AUDIT_FILE = exportFileName("AFM-0198", "2026-11-24");
+
 export function AuditIllustration() {
   const L = AUDIT_LOOP;
   const rowAt = (i: number) => 400 + i * 130;
@@ -128,7 +132,7 @@ export function AuditIllustration() {
         </div>
         <span className="mk-ill-progress" data-kf={draw(L, progressAt, out, "X", 600)} />
         <span className="mk-ill-chip mk-ill-file" data-kf={appear(L, fileAt, out)}>
-          clearpost-audit-AFM-0198.csv <Tick />
+          {AUDIT_FILE} <Tick />
         </span>
       </div>
       {SAMPLE}
@@ -165,7 +169,7 @@ export function StepsIllustration() {
   );
 }
 
-// (d) Find any invoice in seconds. ----------------------------------------------------------------------------------
+// (d) Find any invoice by supplier or number. ----------------------------------------------------------------------
 export const SEARCH_LOOP = 8000;
 const QUERY = "Ashgrove";
 const RESULTS = [

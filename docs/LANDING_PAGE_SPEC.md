@@ -113,10 +113,11 @@ every invoice; search every invoice by supplier or number; upload PDFs and photo
 emails (only with `MARKETING_LIVE_INTAKE`); two-step verification for every user; uploaders can't approve their own
 invoices; duplicate detection.
 
-Tiles: (a) "Wrong bank details, caught" / "Held until someone confirms by phone."; (b) "A printable record of every
-invoice" / "Who did what, when, with every comment."; (c) "Approved by a named person, then posted" / "A draft bill in
-Xero with the PDF attached."; (d) "Find any invoice in seconds" / "Search by supplier or number, any status, any
-date."
+Tiles: (a) "Changed bank details, held" / "Not approved until someone confirms them with the supplier."; (b) "A
+printable record of every invoice" / "Who did what and when, to print or download."; (c) "Approved by a named person,
+then posted" / "A draft bill in Xero with the PDF attached."; (d) "Find any invoice by supplier or number" / "Any
+status, any date." No speed or accuracy claims: every headline and line is a row in docs/landing-claims.md. The audit
+tile's sample file is named by the real export's own function (`exportFileName`), with a date.
 
 Illustrations:
 - Purpose-built HTML and CSS in the site's tokens, not the app's components or crops; invented sample names and
