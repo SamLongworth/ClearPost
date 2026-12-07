@@ -9,7 +9,8 @@ import { OUT, localSupabase } from "../e2e/support/env";
 // the approver portal page from the seeded sample organisation, normalised (no nonces, no build ids), so two runs
 // (before and after) can be compared with `diff`. Runs only when SNAPSHOT_HTML names an output folder:
 //   SNAPSHOT_HTML=<folder> npx playwright test -c playwright.screens.config.ts html-snapshot
-// Run marketing:screens once first: it attaches the sample documents and creates the portal request this reads.
+// Run it twice on the same data (before and after a change): it only reads. The portal pages need a pending
+// approval request in the sample organisation; the end-to-end suite or the app itself can create one.
 
 const DEST = process.env.SNAPSHOT_HTML ? resolve(process.env.SNAPSHOT_HTML) : "";
 const HARTLEY_WEBB = "00000000-0000-4000-8000-000000000001";

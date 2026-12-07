@@ -1,15 +1,15 @@
 // Copy rules for the marketing site (docs/LANDING_PAGE_SPEC.md section 0.2), checked on the files that hold its
-// words: no em dashes, no exclamation marks, none of the banned words, and the check hash links round-trip.
+// words: no em dashes, no exclamation marks, none of the banned words.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHECKS, checkFromHash, hashForCheck } from "@/lib/marketing/checks";
 
 const FILES = [
   ...readdirSync("components/marketing").filter((f) => f.endsWith(".tsx")).map((f) => join("components/marketing", f)),
   ...readdirSync("components/marketing/fragments").filter((f) => f.endsWith(".tsx")).map((f) => join("components/marketing/fragments", f)),
   "lib/marketing/fixtures.ts",
-  "lib/marketing/checks.ts",
+  "lib/marketing/security.ts",
+  "lib/marketing/ticker.ts",
 ];
 const BANNED = [
   "ai-powered", "revolutionise", "revolutionize", "seamless", "effortless", "unlock", "supercharge", "game-changing",
@@ -33,10 +33,4 @@ describe("marketing copy", () => {
     for (const b of BANNED) expect(lower, `banned: ${b}`).not.toContain(b);
   });
 
-  it("every check has a unique slug and its hash round-trips", () => {
-    expect(new Set(CHECKS.map((c) => c.slug)).size).toBe(5);
-    CHECKS.forEach((_, i) => expect(checkFromHash(hashForCheck(i))).toBe(i));
-    expect(checkFromHash("#check-nope")).toBeNull();
-    expect(checkFromHash("#security")).toBeNull();
-  });
 });

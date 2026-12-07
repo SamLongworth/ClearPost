@@ -4,6 +4,7 @@ import { ApprovalSummary, AuditTrailPanel, ChecksPanel, ExtractedFieldsPanel, In
 import { QueueSearchForm } from "@/modules/ap/components/QueueSearchForm";
 import { PortalDetails, PortalHeaderBand, PortalNote } from "@/modules/portal/components/PortalInvoice";
 import { requestState } from "@/modules/portal/view";
+import { CompactAuditTrail } from "./fragments/CompactAuditTrail";
 import { ProductFragment, SampleLabel, scaleFor, type Breakpoint, type FragmentView } from "./fragments/ProductFragment";
 
 // The features grid (docs/LANDING_REDESIGN.md section 2): seven tiles of varied sizes, each with a headline, a line
@@ -37,6 +38,8 @@ type Tile = {
   /** For a fragment whose smallest text is larger than 12 px, a smaller scale and so a wider layout. */
   scale?: number;
   content: React.ReactNode;
+  /** A different composition for phones, where the app's own one does not fit. */
+  phoneContent?: React.ReactNode;
 };
 
 function views(t: Tile): FragmentView[] {
@@ -47,7 +50,7 @@ function views(t: Tile): FragmentView[] {
     // The widths are for SCALE; a smaller scale fits proportionally more layout into the same box.
     const base = at === "tablet" ? WIDTH.tablet[t.tabletFull ? "full" : "half"] : at === "phone" ? WIDTH.phone.full : WIDTH[at][t.span];
     const width = Math.floor((base * SCALE) / scale);
-    return [{ at: [at], width, height, scale, content: t.content }];
+    return [{ at: [at], width, height, scale, content: at === "phone" && t.phoneContent ? t.phoneContent : t.content }];
   });
 }
 
@@ -64,8 +67,11 @@ export function bentoTiles(email: boolean): Tile[] {
       title: "Printable audit trail",
       text: "Print or export the full history of any invoice: who did what, when, with every comment.",
       description: "Sample: the audit trail of invoice BP-20481, with its Download CSV and Print view buttons.",
-      heights: { wide: 236, desktop: 236, tablet: 236 },
+      heights: { wide: 236, desktop: 236, tablet: 236, phone: 276 },
       content: <AuditTrailPanel invoiceId={POSTED_AUDIT.invoiceId} entries={POSTED_AUDIT.entries} />,
+      // On a phone the app's three-column rows overlap, so the same entries are shown stacked under the buttons
+      // (CompactAuditTrail: the app's styles, not its layout).
+      phoneContent: <CompactAuditTrail invoiceId={POSTED_AUDIT.invoiceId} entries={POSTED_AUDIT.entries} />,
     },
     {
       id: "bank",

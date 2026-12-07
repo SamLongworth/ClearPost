@@ -25,7 +25,6 @@
     "operator:live-posting": "node scripts/operator-live-posting.mjs",
     "gate:week3": "node --env-file=.env.local scripts/xero-live.mjs --gate",
     "marketing:brand": "node scripts/marketing-brand-assets.mjs",
-    "marketing:screens": "playwright test -c playwright.screens.config.ts",
     "test:marketing": "playwright test -c playwright.marketing.config.ts && playwright test -c playwright.marketing-flags.config.ts",
     "vercel:env:staging": "node --no-warnings scripts/vercel-env-setup.mts"
   },

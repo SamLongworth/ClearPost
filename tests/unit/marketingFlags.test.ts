@@ -26,3 +26,15 @@ describe("marketing flags", () => {
     expect(tickerItems({ MARKETING_ICO_REGISTERED: "true", MARKETING_PI_INSURANCE: "true" }).join(" ")).not.toMatch(/UK/);
   });
 });
+
+import { securityFacts } from "@/lib/marketing/security";
+
+describe("security facts", () => {
+  it("show the company facts only when their flags are on, and never a storage location", () => {
+    const off = securityFacts({}).map((f) => f.title);
+    expect(off).toHaveLength(7);
+    expect(off.join(" ")).not.toMatch(/ICO|indemnity|UK/);
+    const on = securityFacts({ MARKETING_ICO_REGISTERED: "true", MARKETING_PI_INSURANCE: "true" }).map((f) => f.title);
+    expect(on.slice(-2)).toEqual(["ICO registered.", "Professional indemnity insurance."]);
+  });
+});

@@ -9,7 +9,7 @@ export const WIDTHS = [1280, 1100, 1024, 768, 640, 390, 360];
  * `email` is whether tile 5 is on.
  */
 export function textOnly(id: string, width: number, email: boolean): boolean {
-  if (width < 640) return id === "audit" || id === "search";
+  if (width < 640) return id === "search";
   if (width >= 1024 && width < 1280) return email && id === "search";
   return false;
 }
@@ -35,6 +35,7 @@ export function cropTests(ids: string[], email: boolean) {
         expect(f.cutBottom, `${id}: cut by the bottom edge`).toEqual([]);
         expect(f.cutRight, `${id}: cut by the right edge`).toEqual([]);
         expect(f.overlaps, `${id}: overlapping text`).toEqual([]);
+        expect(f.spills, `${id}: controls spilling out of their card`).toEqual([]);
         expect(f.keyInside, `${id}: key element inside`).toBe(true);
         expect(f.keyClearBottom, `${id}: key element clear of the bottom cut`).toBeGreaterThanOrEqual(24);
         expect(f.keyClearRight, `${id}: key element clear of the right cut`).toBeGreaterThanOrEqual(24);

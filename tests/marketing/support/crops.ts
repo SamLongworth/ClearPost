@@ -13,6 +13,8 @@ export type CropFacts = {
   cutBottom: string[];
   cutRight: string[];
   overlaps: string[];
+  /** Controls (links, buttons, inputs, chips) that spill out of the card they sit in. */
+  spills: string[];
   keyInside: boolean;
   keyClearBottom: number;
   keyClearRight: number;
@@ -60,6 +62,13 @@ export async function cropFacts(page: Page, tileSel: string, key: KeySpec, measu
         if (r.bottom > vr.bottom + 0.5) cutBottom.push(`[${el.tagName} ${el.textContent?.trim() ?? ""}]`);
         if (r.right > vr.right + 0.5) cutRight.push(`[${el.tagName} ${el.textContent?.trim() ?? ""}]`);
       }
+      const spills: string[] = [];
+      for (const el of view.querySelectorAll("a, button, input, .inline-block")) {
+        const card = el.closest(".rounded-panel, section, nav");
+        if (!card || !view.contains(card)) continue;
+        const r = el.getBoundingClientRect(), c = card.getBoundingClientRect();
+        if (r.right > c.right + 0.5 || r.left < c.left - 0.5) spills.push(`${el.tagName} ${el.textContent?.trim() ?? ""}`);
+      }
       const overlaps: string[] = [];
       for (let i = 0; i < shown.length; i++)
         for (let j = i + 1; j < shown.length; j++) {
@@ -102,6 +111,7 @@ export async function cropFacts(page: Page, tileSel: string, key: KeySpec, measu
         cutBottom,
         cutRight,
         overlaps,
+        spills,
         keyInside: !!kr && kr.top >= vr.top && kr.left >= vr.left && kr.right <= vr.right && kr.bottom <= vr.bottom,
         keyClearBottom: kr ? vr.bottom - kr.bottom : -1,
         keyClearRight: bleedsRight && kr ? vr.right - kr.right : Infinity,
