@@ -15,11 +15,12 @@ test("see it: one large frame right under the hero, with explicit size, honest a
   await page.goto("/");
   const sections = page.locator("main > section");
   await expect(sections.nth(0)).toHaveClass(/mk-hero/);
-  // Since the redesign: hero, benefit tiles, ticker, then (until the last stage removes it) See it, then How it works.
+  // Since the redesign: hero, benefit tiles, ticker, features grid, then (until the last stage removes it) See it, then How it works.
   await expect(sections.nth(1)).toHaveClass(/mk-benefits/);
   await expect(sections.nth(2)).toHaveClass(/mk-ticker/);
-  await expect(sections.nth(3)).toHaveAttribute("id", "see-it");
-  await expect(sections.nth(4)).toHaveAttribute("id", "how-it-works");
+  await expect(sections.nth(3)).toHaveAttribute("id", "features");
+  await expect(sections.nth(4)).toHaveAttribute("id", "see-it");
+  await expect(sections.nth(5)).toHaveAttribute("id", "how-it-works");
 
   const img = page.locator("#see-it img");
   expect(await img.getAttribute("width")).toBe("1040");
@@ -59,7 +60,7 @@ test("the frame is flat: 1px #E2E5E9 border, 4px corners, no shadow, on a #EEF0F
 test("three feature cards: headlines, alternating sides, screenshots that bleed off the panel edge", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  const cards = page.locator("#features article");
+  const cards = page.locator("#feature-cards article");
   await expect(cards).toHaveCount(3);
   await expect(cards.locator("h3")).toHaveText([
     "Changed bank details are flagged before you pay.",
@@ -97,7 +98,7 @@ test("on a phone the text comes first and the screenshot below, with no sideways
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await loadAll(page);
-  const cards = page.locator("#features article");
+  const cards = page.locator("#feature-cards article");
   for (let i = 0; i < 3; i++) {
     const text = (await cards.nth(i).locator(".mk-feature-text").boundingBox())!;
     const shot = (await cards.nth(i).locator(".mk-feature-shot").boundingBox())!;

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BentoGrid } from "@/components/marketing/BentoGrid";
 import { BenefitTiles } from "@/components/marketing/BenefitTiles";
 import { ChecksSection } from "@/components/marketing/ChecksSection";
 import { DoesDoesnt } from "@/components/marketing/DoesDoesnt";
@@ -26,6 +27,7 @@ export default function LandingPage() {
       <Hero />
       <BenefitTiles />
       <TickerSection />
+      <BentoGrid />
       <SeeIt />
       <HowItWorks />
       <ChecksSection />

@@ -6,6 +6,7 @@ import { formatActivityTime } from "@/lib/format";
 import type { AuditEntry, VerificationView } from "@/modules/ap/components/detail/InvoiceDetail";
 import { detailChecks, extractedFields, type DetailInvoice } from "@/modules/ap/detail";
 import { STATUS_DISPLAY } from "@/modules/ap/status";
+import type { PortalInvoice } from "@/modules/portal/view";
 
 /** Sample invoice AFM-0198: the bank details on the invoice differ from the account on file. */
 const flaggedRow: DetailInvoice & { id: string; error: string; checks: unknown } = {
@@ -121,3 +122,61 @@ export const POSTED = {
   approved: { by: "R. Haynes", at: "2026-12-03T16:40:12Z", postRequested: true },
   posting: { state: "done", attempt: 1, postedAt: "2026-12-03T16:41:05Z", error: null, adopted: false, xeroDocumentId: "6c1f0e2a-58d4-4b7e-9a31-2f0d8c5e7b14", xeroMessage: null },
 };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Bento grid. Same sample organisation and people; nothing here is a real person or real data.
+
+/** Tile 2: AFM-0198 put on hold while the new account is confirmed. */
+export const BANK_HELD = {
+  assignedTo: "R. Haynes",
+  hold: { since: "2026-12-02T09:20:00Z", note: "Waiting for Ashgrove to confirm the new account by phone." },
+};
+
+/** Tile 3: a clean invoice (BP-20481): the seed's "ok" checks, through the app's view function. */
+export const CLEAN_CHECKS = detailChecks({
+  results: [
+    { check: "duplicate", result: "pass", label: "", reason: "No earlier invoice from this supplier has the same number, or the same amount and date." },
+    { check: "supplier", result: "pass", label: "", reason: "Matched to the supplier in Xero." },
+    { check: "totals", result: "pass", label: "", reason: "Net plus VAT equals the total, and the lines match." },
+    { check: "bank", result: "pass", label: "", reason: "The bank details match the account on file for this supplier." },
+    { check: "sanity", result: "pass", label: "", reason: "The date, VAT rates and currency are plausible." },
+  ],
+  label: "5 of 5 passed",
+}).checks;
+
+/** Tile 4: MO-5521 sent to a budget holder in Marketing, as the portal shows it. */
+export const PORTAL_REQUEST: PortalInvoice = {
+  request: {
+    id: "sample-request",
+    state: "pending",
+    department: "Marketing",
+    requestedBy: "Rachel Haynes",
+    requestedAt: "2026-12-04T10:15:00Z",
+    note: "Over the usual event budget",
+    decidedAt: null,
+    decisionComment: null,
+    blocker: null,
+  },
+  invoice: {
+    supplier: "Marlowe Office Supplies",
+    invoiceNumber: "MO-5521",
+    invoiceDate: "2026-12-02",
+    dueDate: "2027-01-01",
+    currency: "GBP",
+    net: 214.9,
+    vat: 42.98,
+    gross: 257.88,
+    docType: "invoice",
+    status: "ready",
+    hasDocument: true,
+    checks: ["duplicate", "supplier", "totals", "bank", "sanity"].map((check) => ({ check, result: "pass" })),
+  },
+  lines: [],
+};
+
+/** Tile 5: what was read from TS-90214, an emailed invoice from Tideway Software Ltd. */
+export const EMAILED_FIELDS = extractedFields(
+  { status: "ready", supplier_name_raw: "Tideway Software Ltd", invoice_number: "TS-90214", invoice_date: "2026-12-01", due_date: "2026-12-31", currency: "GBP", net: 480, vat: 96, gross: 576, extraction: null },
+  null,
+);
+

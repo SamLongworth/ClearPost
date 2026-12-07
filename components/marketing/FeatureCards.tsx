@@ -35,7 +35,7 @@ const CARDS: Card[] = [
 
 export function FeatureCards() {
   return (
-    <section id="features" className="mk-section" aria-label="What Clearpost shows you">
+    <section id="feature-cards" className="mk-section" aria-label="What Clearpost shows you">
       <div className="mk-container mk-features">
         {CARDS.map((c, i) => (
           <article key={c.title} className={`mk-feature${i % 2 === 1 ? " mk-feature-flip" : ""}`}>
