@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { formatAmount, formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { totals, type QueueRow } from "../queue";
 import { DEPARTMENT_FILTERS, type DepartmentFilter } from "@/modules/approvals/labels";
+import { QueueSearchForm } from "./QueueSearchForm";
 import { UploadInvoiceDialog } from "./UploadInvoiceDialog";
 import { STATUS_DISPLAY } from "../status";
 
@@ -187,28 +188,7 @@ export function ReviewQueue({ rows, subtitle, kpis, canUpload, query }: { rows: 
               ))}
             </TabsList>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 pl-4">
-            <form role="search" aria-label="Find invoices" method="get" action="/review-queue" className="flex items-center gap-2">
-              <label className="sr-only" htmlFor="queue-search">
-                Supplier or invoice number
-              </label>
-              <input
-                id="queue-search"
-                type="search"
-                name="q"
-                defaultValue={query ?? ""}
-                maxLength={100}
-                placeholder="Supplier or invoice number"
-                className="h-(--h-button-sm) w-[240px] max-w-full rounded-control border border-line-strong bg-surface px-2 text-ink placeholder:text-muted"
-              />
-              <Button type="submit" size="sm">
-                Search
-              </Button>
-              {query ? (
-                <Link href="/review-queue" className="whitespace-nowrap text-[12px]">
-                  Clear search
-                </Link>
-              ) : null}
-            </form>
+            <QueueSearchForm query={query} />
             <label className="flex items-center gap-2 text-[12px] text-muted">
               Department approval
               <select

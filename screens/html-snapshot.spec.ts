@@ -60,6 +60,13 @@ test("snapshot the invoice detail and portal pages", async ({ page, browser }) =
     await save(page, `detail-${inv.invoice_number}`);
   }
 
+  // The review queue, as it opens and with a search.
+  for (const [name, url] of [["queue", "/review-queue"], ["queue-search", "/review-queue?q=Ashgrove"]]) {
+    await page.goto(url);
+    await expect(page.getByRole("heading", { name: "Review queue" })).toBeVisible();
+    await save(page, name);
+  }
+
   const { data: requests } = await service.from("approval_requests").select("id").eq("tenant_id", HARTLEY_WEBB);
   expect(requests?.length ?? 0).toBeGreaterThan(0);
   const phone = await browser.newContext({ viewport: { width: 1280, height: 900 } });
