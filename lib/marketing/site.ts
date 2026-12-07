@@ -17,3 +17,14 @@ export function marketingPublished(env: Record<string, string | undefined> = pro
 
 export const SITE_TITLE = "Clearpost | Supplier invoice automation for Xero";
 export const SITE_DESCRIPTION = "Clearpost reads supplier invoices, checks them against your records and queues them for approval before posting to Xero.";
+
+/**
+ * Claims that wait on a fact outside the code (docs/LANDING_REDESIGN.md section 5). Each is shown only when its flag
+ * is exactly "true". The production build check (stage 5) fails if any of them is unset.
+ */
+export const MARKETING_FLAGS = ["MARKETING_LIVE_INTAKE", "MARKETING_ICO_REGISTERED", "MARKETING_PI_INSURANCE"] as const;
+export type MarketingFlag = (typeof MARKETING_FLAGS)[number];
+
+export function flagOn(flag: MarketingFlag, env: Record<string, string | undefined> = process.env): boolean {
+  return env[flag] === "true";
+}

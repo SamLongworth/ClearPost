@@ -2,6 +2,8 @@
 // (supabase/seed.sql: Hartley & Webb Ltd and its invented suppliers), so no name or figure is real. The fragments
 // pass it through the app's own view functions (modules/ap/detail.ts), exactly as the screens do with database rows.
 // Dates are fixed, so the page renders the same on every request.
+import { formatActivityTime } from "@/lib/format";
+import type { AuditEntry, VerificationView } from "@/modules/ap/components/detail/InvoiceDetail";
 import { detailChecks, extractedFields, type DetailInvoice } from "@/modules/ap/detail";
 import { STATUS_DISPLAY } from "@/modules/ap/status";
 
@@ -72,3 +74,50 @@ export const FLAGGED_INVOICE = {
     bank: { name: "Ashgrove Facilities Management", sortCode: "20-41-77", account: "8312 4409" },
   },
 } as const;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Benefit tiles. People are the sample organisation's: R. Haynes (approver, from the seed) and T. Hartley (an
+// invented sample admin; the seed's admin account is a real person's, so it is not used on a public page).
+// Times are formatted by the app's own functions against a fixed "now", so they never read "Today".
+
+
+const SAMPLE_NOW = new Date("2026-12-10T12:00:00Z");
+const at = (iso: string) => formatActivityTime(iso, SAMPLE_NOW);
+
+/** Tile 1: AFM-0198 after an admin confirmed the new account by phone. */
+export const BANK_VERIFIED = {
+  invoiceId: FLAGGED_INVOICE.id,
+  assignedTo: "R. Haynes",
+  verification: {
+    display: "Sort code 20-41-77, account ending 4409",
+    method: "phone_known_number",
+    by: "T. Hartley",
+    at: "2026-12-02T10:42:18Z",
+    note: "Called Ashgrove on the number in our supplier file. They confirmed the new account.",
+    state: "applied",
+  } satisfies VerificationView,
+  audit: [
+    { when: at("2026-12-02T09:12:04Z"), what: "Received", who: "Clearpost", comment: null },
+    { when: at("2026-12-02T09:13:00Z"), what: "AFM-0198 held for review: bank details differ", who: "Clearpost", comment: null },
+    { when: at("2026-12-02T10:42:18Z"), what: "Bank details verified", who: "T. Hartley", comment: null },
+    { when: at("2026-12-02T10:42:31Z"), what: "Checks run again", who: "Clearpost", comment: null },
+  ] satisfies AuditEntry[],
+};
+
+/** Tile 2: the audit trail of a posted invoice, BP-20481 from Brightwell Packaging Ltd. */
+export const POSTED_AUDIT = {
+  invoiceId: "10000000-0000-4000-8000-000000000001",
+  entries: [
+    { when: at("2026-12-03T16:02:31Z"), what: "Received", who: "Clearpost", comment: null },
+    { when: at("2026-12-03T16:03:02Z"), what: "Checks run", who: "Clearpost", comment: null },
+    { when: at("2026-12-03T16:40:12Z"), what: "Approved", who: "R. Haynes", comment: "Matches PO 4471." },
+    { when: at("2026-12-03T16:41:05Z"), what: "Posted to Xero", who: "Clearpost", comment: null },
+    { when: at("2026-12-04T09:15:40Z"), what: "Audit trail exported as CSV", who: "R. Haynes", comment: null },
+  ] satisfies AuditEntry[],
+};
+
+/** Tile 3: BP-20481 approved and posted as a draft bill. */
+export const POSTED = {
+  approved: { by: "R. Haynes", at: "2026-12-03T16:40:12Z", postRequested: true },
+  posting: { state: "done", attempt: 1, postedAt: "2026-12-03T16:41:05Z", error: null, adopted: false, xeroDocumentId: "6c1f0e2a-58d4-4b7e-9a31-2f0d8c5e7b14", xeroMessage: null },
+};

@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // Product fragments (docs/LANDING_REDESIGN.md section 3): the app's own components with fixture data, inert,
 // hidden from screen readers, never smaller than 14 px, cropped only through whitespace, no requests.
 
-const WIDTHS = [1440, 1280, 1100, 1024, 768, 390];
+const WIDTHS = [1440, 1280, 1100, 1024, 1023, 768, 640, 600, 390, 360];
 
 /** The hero fragment view showing at this width, and facts about what it shows. */
 async function heroView(page: Page) {
@@ -35,6 +35,8 @@ async function heroView(page: Page) {
       return r.top >= vr.top && r.bottom <= vr.bottom && r.left >= vr.left && r.right <= vr.right;
     };
     const failed = [...view.querySelectorAll('section[aria-label="Checks"] li')].find((li) => li.textContent?.includes("Bank details match supplier record"));
+    const reason = failed?.querySelector(":scope > span")?.getBoundingClientRect();
+    const fieldRows = [...view.querySelectorAll('section[aria-label="Extracted fields"] dl > div')].map((d) => d.getBoundingClientRect().bottom - vr.top);
     return {
       count: views.length,
       ariaHidden: view.getAttribute("aria-hidden"),
@@ -47,6 +49,9 @@ async function heroView(page: Page) {
       smallest,
       bannerShown: inside(view.querySelector('[role="alert"]')),
       failedChipShown: inside(failed?.querySelector("span.inline-block") ?? null),
+      // The failed check's description repeats the banner's sentence: the crop ends above it.
+      reasonHidden: !!reason && reason.top >= vr.bottom - 1,
+      fieldCutOffBoundary: fieldRows.length ? Math.min(...fieldRows.map((b) => Math.abs(b - vr.height))) : 0,
       documentShown: !!view.querySelector(".mk-doc") && view.querySelector(".mk-doc")!.getBoundingClientRect().left < vr.right,
     };
   });
@@ -69,6 +74,9 @@ for (const width of WIDTHS) {
     expect(v.cutRight, "text cut by the right edge").toEqual([]);
     expect(v.bannerShown, "the bank-details banner is shown whole").toBe(true);
     expect(v.failedChipShown, "the Failed chip is shown whole").toBe(true);
+    expect(v.reasonHidden, "the banner's sentence is not shown twice").toBe(true);
+    // Where the fields card shows, the panel edge cuts it on a row boundary.
+    expect(v.fieldCutOffBoundary).toBeLessThanOrEqual(2);
     // From 1024 px the document is beside the checks, as in the app.
     expect(v.documentShown).toBe(width >= 1024);
   });
@@ -139,4 +147,17 @@ test("no layout shift from the hero visual", async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(0.01);
+});
+
+test("at 1280 x 720 the top of the visual's black band is on the first screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const band = page.locator(".mk-hero .mk-frag-view.mk-at-wide nav[aria-label='Invoice']");
+  const box = (await band.boundingBox())!;
+  expect(box.y).toBeLessThan(720 - 40); // the band's top, with some of it showing
+  // About 40 px between the buttons and the visual's panel.
+  const actions = (await page.locator(".mk-hero-actions").boundingBox())!;
+  const panel = (await page.locator(".mk-hero-panel").boundingBox())!;
+  expect(Math.round(panel.y - (actions.y + actions.height))).toBe(40);
 });

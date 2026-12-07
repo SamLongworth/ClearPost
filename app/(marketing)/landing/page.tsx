@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BenefitTiles } from "@/components/marketing/BenefitTiles";
 import { ChecksSection } from "@/components/marketing/ChecksSection";
 import { DoesDoesnt } from "@/components/marketing/DoesDoesnt";
 import { FeatureCards } from "@/components/marketing/FeatureCards";
@@ -7,6 +8,7 @@ import { HoldingPage } from "@/components/marketing/HoldingPage";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
 import { SeeIt } from "@/components/marketing/SeeIt";
+import { TickerSection } from "@/components/marketing/TickerSection";
 import { Trust } from "@/components/marketing/Trust";
 import { WalkthroughSection } from "@/components/marketing/WalkthroughSection";
 import { landingMetadata } from "@/lib/marketing/metadata";
@@ -22,6 +24,8 @@ export default function LandingPage() {
   return (
     <MarketingFrame>
       <Hero />
+      <BenefitTiles />
+      <TickerSection />
       <SeeIt />
       <HowItWorks />
       <ChecksSection />

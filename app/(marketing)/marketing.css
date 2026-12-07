@@ -312,16 +312,16 @@
 
 /* Hero: headline, subline, actions, then the product (docs/LANDING_REDESIGN.md section 2) */
 .mk-hero {
-  padding: 56px 0 0;
+  padding: 40px 0 0;
 }
 @media (min-width: 640px) {
   .mk-hero {
-    padding-top: 80px;
+    padding-top: 56px;
   }
 }
 @media (min-width: 1024px) {
   .mk-hero {
-    padding-top: 112px;
+    padding-top: 64px;
   }
 }
 .mk-hero-text {
@@ -356,21 +356,21 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 28px;
-  margin-top: 32px;
+  margin-top: 24px;
 }
 @media (min-width: 1024px) {
   .mk-hero-actions {
-    margin-top: 40px;
+    margin-top: 28px;
   }
 }
 
 /* The hero visual: a #FAFBFC panel; the app's screen in a white frame, cut by the panel's bottom edge */
 .mk-hero-visual {
-  margin: 48px 0 0;
+  margin: 32px 0 0;
 }
 @media (min-width: 1024px) {
   .mk-hero-visual {
-    margin-top: 64px;
+    margin-top: 40px;
   }
 }
 .mk-hero-panel {
@@ -1091,6 +1091,9 @@
   position: relative;
   overflow: hidden;
 }
+.mk-frag-view.mk-frag-centre .mk-frag {
+  margin: 0 auto;
+}
 @media (max-width: 639px) {
   .mk-frag-view.mk-at-phone {
     display: block;
@@ -1140,7 +1143,7 @@
 .mk-doc {
   width: 100%;
   min-height: 760px;
-  padding: 28px 24px;
+  padding: 15px 24px 28px; /* the top is set so the hero crop's cut falls between the document's lines */
   background: #fff;
   border: 1px solid var(--color-preview-line);
   font-family: Arial, Helvetica, sans-serif;
@@ -1205,4 +1208,243 @@
 .mk-doc-bank {
   padding-top: 12px;
   border-top: 1px solid #d5dae0;
+}
+
+/* Benefit tiles (docs/LANDING_REDESIGN.md section 2): three across from 1280 px; one per row below, the fragment
+   beside the text from 1024 px and under it below that. The fragment's box bleeds off the tile's bottom edge. */
+.mk-benefits {
+  padding: 56px 0 0;
+}
+@media (min-width: 1024px) {
+  .mk-benefits {
+    padding-top: 72px;
+  }
+}
+.mk ul.mk-benefit-grid {
+  display: grid;
+  gap: 24px;
+}
+@media (min-width: 1280px) {
+  .mk ul.mk-benefit-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.mk-benefit {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 24px 20px 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  transition: border-color 120ms ease;
+}
+.mk-benefit:hover {
+  border-color: var(--color-line-strong);
+}
+@media (min-width: 640px) {
+  .mk-benefit {
+    padding: 32px 32px 0;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .mk-benefit {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: 40px;
+    align-items: end;
+    padding: 0 0 0 40px;
+  }
+  .mk-benefit-text {
+    align-self: center;
+    padding: 40px 0;
+  }
+}
+@media (min-width: 1280px) {
+  .mk-benefit {
+    padding: 40px 40px 0;
+  }
+}
+.mk .mk-benefit-title {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+@media (min-width: 640px) {
+  .mk .mk-benefit-title {
+    font-size: 28px;
+    line-height: 34px;
+  }
+}
+@media (min-width: 1280px) {
+  .mk .mk-benefit-title {
+    font-size: 32px;
+    line-height: 38px;
+  }
+}
+.mk .mk-benefit-line {
+  margin-top: 12px;
+  color: var(--color-ink-secondary);
+}
+/* The fragment's box: from the tile's padding to its right and bottom edges, on the app's page colour */
+.mk-benefit-shot {
+  position: relative;
+  margin: 28px -20px 0 0;
+  padding: 44px 0 0 12px;
+  background: #fafbfc;
+  border-top: 1px solid var(--color-line);
+  border-left: 1px solid var(--color-line);
+  border-top-left-radius: 4px;
+}
+@media (min-width: 640px) {
+  .mk-benefit-shot {
+    margin-right: -32px;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .mk-benefit-shot {
+    margin: 40px 0 0;
+  }
+}
+@media (min-width: 1280px) {
+  .mk-benefit-shot {
+    margin: auto -40px 0 0;
+    margin-top: 32px;
+  }
+  .mk-benefit-text {
+    flex: 1 0 auto;
+  }
+}
+.mk-benefit-shot .mk-sample {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+}
+@media (min-width: 640px) {
+  .mk-benefit-shot {
+    padding-left: 20px;
+  }
+  .mk-benefit-shot .mk-sample {
+    left: 20px;
+  }
+}
+.mk main > section.mk-benefits {
+  border-top: 0;
+}
+
+/* Ticker (docs/LANDING_REDESIGN.md section 4). One clipped line from the first paint, so nothing shifts when it starts
+   moving; a wrapped, still list for reduced motion and for browsers without JavaScript. */
+.mk-ticker {
+  margin-top: 56px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+}
+@media (min-width: 1024px) {
+  .mk-ticker {
+    margin-top: 72px;
+  }
+}
+.mk main > section.mk-ticker {
+  border-top: 1px solid var(--color-line);
+}
+.mk-ticker-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+}
+.mk-ticker-window {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.mk-ticker-track {
+  display: flex;
+  width: max-content;
+}
+.mk ul.mk-ticker-list {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.mk-ticker-list li {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-right: 20px;
+  white-space: nowrap;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--color-ink-secondary);
+}
+.mk-ticker-list li::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 4px;
+  background: var(--color-line-strong);
+}
+@keyframes mk-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.mk-ticker[data-moving="true"] .mk-ticker-track {
+  animation: mk-ticker 60s linear infinite;
+}
+.mk-ticker[data-paused="true"] .mk-ticker-track,
+.mk-ticker:hover .mk-ticker-track,
+.mk-ticker:focus-within .mk-ticker-track {
+  animation-play-state: paused;
+}
+.mk-ticker-pause {
+  flex: none;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--color-ink-secondary);
+  cursor: pointer;
+}
+.mk-ticker-pause:hover {
+  border-color: var(--color-line-strong);
+  color: var(--color-ink);
+}
+.mk-ticker-pause:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .mk-ticker-window {
+    overflow: visible;
+  }
+  .mk-ticker-track {
+    width: auto;
+  }
+  .mk ul.mk-ticker-list {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 16px 0;
+  }
+  .mk-ticker-list li {
+    white-space: normal;
+  }
+}
+@media (max-width: 639px) {
+  .mk-benefit-shot-no-phone {
+    display: none;
+  }
+  .mk-benefit:has(.mk-benefit-shot-no-phone) {
+    padding-bottom: 24px;
+  }
 }

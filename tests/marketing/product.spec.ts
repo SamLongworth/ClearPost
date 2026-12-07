@@ -15,8 +15,11 @@ test("see it: one large frame right under the hero, with explicit size, honest a
   await page.goto("/");
   const sections = page.locator("main > section");
   await expect(sections.nth(0)).toHaveClass(/mk-hero/);
-  await expect(sections.nth(1)).toHaveAttribute("id", "see-it");
-  await expect(sections.nth(2)).toHaveAttribute("id", "how-it-works");
+  // Since the redesign: hero, benefit tiles, ticker, then (until the last stage removes it) See it, then How it works.
+  await expect(sections.nth(1)).toHaveClass(/mk-benefits/);
+  await expect(sections.nth(2)).toHaveClass(/mk-ticker/);
+  await expect(sections.nth(3)).toHaveAttribute("id", "see-it");
+  await expect(sections.nth(4)).toHaveAttribute("id", "how-it-works");
 
   const img = page.locator("#see-it img");
   expect(await img.getAttribute("width")).toBe("1040");

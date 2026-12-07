@@ -18,7 +18,8 @@ const document = (
 );
 
 /**
- * Under the hero: the flagged invoice AFM-0198 as the app shows it. From 1280 px, the whole screen: the header band,
+ * Under the hero: the flagged invoice AFM-0198 as the app shows it. Every crop ends just below the failed check's
+ * title: its description is the banner's sentence again, so it is cut rather than shown twice. From 1280 px, the whole screen: the header band,
  * the banner, the extracted fields and checks, and the document beside them, cut by the panel's bottom edge.
  * From 1024 px the app stacks fields and checks, so the crop keeps the banner and checks beside the document (the
  * header band would put the status chip past the crop's edge, so it is left out there).
@@ -34,9 +35,10 @@ export function HeroVisual() {
             views={[
               {
                 at: ["wide"],
-                width: 1200,
-                // Cut between rows: just below the failed bank check and the last extracted field (measured).
-                height: 693,
+                width: 1185,
+                // Measured cut: just below the failed check's title (its description repeats the banner, so it is left
+                // out), on the row boundary under Due date in the fields card, and in a gap between lines of the document.
+                height: 587,
                 scale: SCALE,
                 content: (
                   <InvoiceDetailLayout band={band} document={document}>
@@ -48,8 +50,8 @@ export function HeroVisual() {
               {
                 at: ["desktop"],
                 width: 1000,
-                // Cut just below the failed bank check (measured).
-                height: 487,
+                // Measured cut: just below the failed check's title, in a gap between lines of the document.
+                height: 405,
                 scale: SCALE,
                 content: (
                   <InvoiceDetailLayout band={null} document={document}>
@@ -59,8 +61,26 @@ export function HeroVisual() {
                 ),
               },
               {
-                at: ["tablet", "phone"],
+                at: ["tablet"],
+                width: 435,
+                // Measured cut: just below the failed check's title.
+                height: 405,
                 scale: SCALE,
+                centre: true,
+                content: (
+                  <InvoiceDetailLayout band={null} document={null}>
+                    {banner}
+                    <ChecksPanel checks={[...inv.checks]} empty={CHECKS_EMPTY} />
+                  </InvoiceDetailLayout>
+                ),
+              },
+              {
+                at: ["phone"],
+                width: 243,
+                // Measured cut: just below the failed check's title.
+                height: 550,
+                scale: SCALE,
+                centre: true,
                 content: (
                   <InvoiceDetailLayout band={null} document={null}>
                     {banner}
