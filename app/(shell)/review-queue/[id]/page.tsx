@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 import { CodingForm } from "@/modules/ap/components/CodingForm";
 import { DecisionPanel } from "@/modules/ap/components/DecisionPanel";
-import { AuditTrailPanel, DocumentPane, FieldsAndChecks, InvoiceBanner, InvoiceDetailLayout, InvoiceHeaderBand } from "@/modules/ap/components/detail/InvoiceDetail";
+import { ApprovalSummary, AuditTrailPanel, DocumentPane, FieldsAndChecks, InvoiceBanner, InvoiceDetailLayout, InvoiceHeaderBand, PostingPanel } from "@/modules/ap/components/detail/InvoiceDetail";
 import { DepartmentApproval, type HolderOption, type RequestView } from "@/modules/approvals/components/DepartmentApproval";
 import { departmentLabel } from "@/modules/approvals/labels";
 import { pairComments, type ExportEvent } from "@/modules/ap/auditExport";
@@ -46,18 +46,7 @@ type RequestRow = { id: string; state: string; assignee: string; requested_by: s
 
 type VerificationRow = { verified_by: string; method: string; note: string; display: string; state: string; created_at: string };
 
-const METHOD_TEXT: Record<string, string> = { phone_known_number: "by phone, on a number already held", in_person: "in person", other: "another way" };
-
 type PostingRow = { attempt: number; state: string; failure_reason: string | null; adopted: boolean; xero_document_id: string | null };
-
-const POSTING_STATE: Record<string, string> = {
-  queued: "Queued to post to Xero.",
-  working: "Posting to Xero now.",
-  created: "Draft bill created in Xero; attaching the document.",
-  attached: "Draft bill created in Xero with the document attached.",
-  done: "Posted to Xero as a draft bill with the document attached.",
-  failed: "Posting to Xero failed.",
-};
 
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -226,60 +215,28 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           />
 
           {(inv.assigned_approver_id || inv.held_at || inv.approved_at || lastVerification) && (
-            <section aria-label="Approval" className="flex flex-col gap-1 rounded-panel border border-line bg-surface px-4 py-3">
-              {inv.approved_at && (
-                <p className="m-0">
-                  Approved by <span className="font-medium">{nameOf(inv.approver_id)}</span> on <span className="tabular-nums">{formatDateTime(inv.approved_at)}</span>
-                  {inv.post_requested_at ? ". Posting to Xero requested." : "."}
-                </p>
-              )}
-              {inv.assigned_approver_id && !inv.approved_at && (
-                <p className="m-0">
-                  Assigned for approval to <span className="font-medium">{nameOf(inv.assigned_approver_id)}</span>.
-                </p>
-              )}
-              {lastVerification && (
-                <p className="m-0">
-                  Bank details ({lastVerification.display}) verified {METHOD_TEXT[lastVerification.method] ?? ""} by{" "}
-                  <span className="font-medium">{nameOf(lastVerification.verified_by)}</span> on <span className="tabular-nums">{formatDateTime(lastVerification.created_at)}</span>:{" "}
-                  {lastVerification.note}
-                  {lastVerification.state === "pending" ? " (being applied; the checks are running again)" : lastVerification.state === "failed" ? " (could not be applied; verify again)" : ""}
-                </p>
-              )}
-              {inv.held_at && (
-                <p className="m-0 text-review-fg">
-                  On hold since <span className="tabular-nums">{formatDateTime(inv.held_at)}</span>: {inv.hold_note}
-                </p>
-              )}
-            </section>
+            <ApprovalSummary
+              approved={inv.approved_at ? { by: nameOf(inv.approver_id), at: inv.approved_at, postRequested: !!inv.post_requested_at } : null}
+              assignedTo={inv.assigned_approver_id ? nameOf(inv.assigned_approver_id) : null}
+              verification={
+                lastVerification
+                  ? { display: lastVerification.display, method: lastVerification.method, by: nameOf(lastVerification.verified_by), at: lastVerification.created_at, note: lastVerification.note, state: lastVerification.state }
+                  : null
+              }
+              hold={inv.held_at ? { since: inv.held_at, note: inv.hold_note } : null}
+            />
           )}
 
           {post && (
-            <section aria-label="Posting to Xero" className="flex flex-col gap-1 rounded-panel border border-line bg-surface px-4 py-3">
-              <h2 className="m-0 text-[13px] font-semibold">Posting to Xero</h2>
-              <p className="m-0">
-                {POSTING_STATE[post.state] ?? "Posting to Xero."}
-                {post.attempt > 1 ? ` Attempt ${post.attempt}.` : ""}
-              </p>
-              {inv.posted_at && (
-                <p className="m-0 text-muted">
-                  Posted on <span className="tabular-nums">{formatDateTime(inv.posted_at)}</span>.
-                </p>
-              )}
-              {(status === "approved" || status === "posting") && inv.error && <p className="m-0 text-review-fg">{inv.error}</p>}
-              {post.adopted && <p className="m-0 text-muted">An existing draft in Xero, created by Clearpost earlier, was used rather than a new one.</p>}
-              {(post.xero_document_id ?? inv.xero_invoice_id) && (
-                <p className="m-0 text-[12px] text-muted">
-                  Xero document <span className="font-mono">{post.xero_document_id ?? inv.xero_invoice_id}</span>
-                </p>
-              )}
-              {typeof xeroMessage.data === "string" && xeroMessage.data && (
-                <div className="mt-1 rounded-control border border-line bg-surface-subtle px-2.5 py-2 text-[12px]">
-                  <div className="font-medium">Xero said</div>
-                  <div className="leading-normal text-ink-secondary">{xeroMessage.data}</div>
-                </div>
-              )}
-            </section>
+            <PostingPanel
+              state={post.state}
+              attempt={post.attempt}
+              postedAt={inv.posted_at}
+              error={(status === "approved" || status === "posting") && inv.error ? inv.error : null}
+              adopted={post.adopted}
+              xeroDocumentId={post.xero_document_id ?? inv.xero_invoice_id}
+              xeroMessage={typeof xeroMessage.data === "string" && xeroMessage.data ? xeroMessage.data : null}
+            />
           )}
 
           {(requestView || canSend || (canWrite(ctx.role) && isOpen)) && (

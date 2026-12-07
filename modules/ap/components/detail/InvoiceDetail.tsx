@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/Button";
 import { Chip, type ChipTone } from "@/components/ui/Chip";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { COMMENT_NOT_KEPT } from "@/modules/ap/auditExport";
 import type { DetailCheck, ExtractedField } from "@/modules/ap/detail";
 import type { InvoiceStatus } from "@/modules/ap/status";
@@ -277,6 +277,108 @@ export function DocumentPane({ fileUrl, title, children }: { fileUrl: string | n
             <p className="m-0 py-10 text-muted">No document stored for this invoice.</p>
           ))}
       </div>
+    </section>
+  );
+}
+
+const METHOD_TEXT: Record<string, string> = { phone_known_number: "by phone, on a number already held", in_person: "in person", other: "another way" };
+
+export type VerificationView = { display: string; method: string; by: string | null; at: string; note: string; state: string };
+
+/** Who approved or is assigned, how the bank details were verified, and any hold. The page decides whether to show it. */
+export function ApprovalSummary({
+  approved,
+  assignedTo,
+  verification,
+  hold,
+}: {
+  approved: { by: string | null; at: string; postRequested: boolean } | null;
+  assignedTo: string | null;
+  verification: VerificationView | null;
+  hold: { since: string; note: string | null } | null;
+}) {
+  return (
+    <section aria-label="Approval" className="flex flex-col gap-1 rounded-panel border border-line bg-surface px-4 py-3">
+      {approved && (
+        <p className="m-0">
+          Approved by <span className="font-medium">{approved.by}</span> on <span className="tabular-nums">{formatDateTime(approved.at)}</span>
+          {approved.postRequested ? ". Posting to Xero requested." : "."}
+        </p>
+      )}
+      {assignedTo !== null && !approved && (
+        <p className="m-0">
+          Assigned for approval to <span className="font-medium">{assignedTo}</span>.
+        </p>
+      )}
+      {verification && (
+        <p className="m-0">
+          Bank details ({verification.display}) verified {METHOD_TEXT[verification.method] ?? ""} by{" "}
+          <span className="font-medium">{verification.by}</span> on <span className="tabular-nums">{formatDateTime(verification.at)}</span>:{" "}
+          {verification.note}
+          {verification.state === "pending" ? " (being applied; the checks are running again)" : verification.state === "failed" ? " (could not be applied; verify again)" : ""}
+        </p>
+      )}
+      {hold && (
+        <p className="m-0 text-review-fg">
+          On hold since <span className="tabular-nums">{formatDateTime(hold.since)}</span>: {hold.note}
+        </p>
+      )}
+    </section>
+  );
+}
+
+const POSTING_STATE: Record<string, string> = {
+  queued: "Queued to post to Xero.",
+  working: "Posting to Xero now.",
+  created: "Draft bill created in Xero; attaching the document.",
+  attached: "Draft bill created in Xero with the document attached.",
+  done: "Posted to Xero as a draft bill with the document attached.",
+  failed: "Posting to Xero failed.",
+};
+
+/** Where posting to Xero has got to. Xero's own message is passed only to those allowed to see it. */
+export function PostingPanel({
+  state,
+  attempt,
+  postedAt,
+  error,
+  adopted,
+  xeroDocumentId,
+  xeroMessage,
+}: {
+  state: string;
+  attempt: number;
+  postedAt: string | null;
+  error: string | null;
+  adopted: boolean;
+  xeroDocumentId: string | null;
+  xeroMessage: string | null;
+}) {
+  return (
+    <section aria-label="Posting to Xero" className="flex flex-col gap-1 rounded-panel border border-line bg-surface px-4 py-3">
+      <h2 className="m-0 text-[13px] font-semibold">Posting to Xero</h2>
+      <p className="m-0">
+        {POSTING_STATE[state] ?? "Posting to Xero."}
+        {attempt > 1 ? ` Attempt ${attempt}.` : ""}
+      </p>
+      {postedAt && (
+        <p className="m-0 text-muted">
+          Posted on <span className="tabular-nums">{formatDateTime(postedAt)}</span>.
+        </p>
+      )}
+      {error && <p className="m-0 text-review-fg">{error}</p>}
+      {adopted && <p className="m-0 text-muted">An existing draft in Xero, created by Clearpost earlier, was used rather than a new one.</p>}
+      {xeroDocumentId && (
+        <p className="m-0 text-[12px] text-muted">
+          Xero document <span className="font-mono">{xeroDocumentId}</span>
+        </p>
+      )}
+      {xeroMessage && (
+        <div className="mt-1 rounded-control border border-line bg-surface-subtle px-2.5 py-2 text-[12px]">
+          <div className="font-medium">Xero said</div>
+          <div className="leading-normal text-ink-secondary">{xeroMessage}</div>
+        </div>
+      )}
     </section>
   );
 }
