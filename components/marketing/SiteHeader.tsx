@@ -6,7 +6,7 @@ import { Wordmark } from "./Wordmark";
 
 const LINKS = [
   { href: "#how-it-works", label: "How it works" },
-  { href: "#checks", label: "Checks" },
+  { href: "#features", label: "Features" },
   { href: "#security", label: "Security" },
 ];
 

@@ -31,9 +31,9 @@ test("see it: one large frame right under the hero, with explicit size, honest a
   // Shown at its natural size, so the app's text is as big as the app draws it (never scaled down).
   const shown = await img.evaluate((el) => (el as HTMLImageElement).getBoundingClientRect().width);
   expect(shown).toBeGreaterThanOrEqual(1030);
-  // The frame fills the content width: the container is 1120 wide, the panel padding 40 each side.
+  // The frame fills the content width (1200 since the redesign's grid).
   const frame = await page.locator("#see-it .mk-product").boundingBox();
-  expect(Math.round(frame!.width)).toBe(1120);
+  expect(Math.round(frame!.width)).toBe(1200);
 });
 
 test("the frame is flat: 1px #E2E5E9 border, 4px corners, no shadow, on a #EEF0F3 panel that clips", async ({ page }) => {

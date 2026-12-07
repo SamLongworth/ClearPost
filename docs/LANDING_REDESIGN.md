@@ -1,0 +1,82 @@
+# Clearpost landing page redesign: design spec (approved 2026-12-07)
+
+Product-led, minimal, confident. Replaces the current page; `docs/LANDING_PAGE_SPEC.md` is updated to match in the last stage. Decisions are recorded in section 8.
+
+## 1. Foundations
+
+| | Desktop (≥1024) | Tablet (640 to 1023) | Phone (<640) |
+|---|---|---|---|
+| Grid | 12 columns, 1200 px max content, 24 px gutters, 40 px page margin | 6 columns, 24 px gutters, 32 px margin | 4 columns, 16 px gutters, 20 px margin |
+| Between sections | 120 px | 96 px | 72 px |
+| Hero headline | 72/76, weight 600, -0.025em | 56/60 | 40/44 |
+| Section heading (h2) | 48/54, weight 600, -0.02em | 40/46 | 32/38 |
+| Benefit tile headline | 32/38, weight 600 | 28/34 | 26/32 |
+| Bento tile headline | 26/32 large tiles, 22/28 small, weight 600 | 22/28 | 22/28 |
+| Lead (subline) | 22/32 | 20/30 | 18/28 |
+| Body | 17/28 | 17/28 | 16/26 |
+| Small and labels | 14/20 (nothing smaller anywhere on the page) | | |
+
+- Colour: page white; tiles and visual panels #FAFBFC; text #14181F, #3A4350, #5B6572; borders and dividers 1px #E2E5E9; hover border #CBD1D8. Ink blue #23407A only for primary buttons, text links, the logo and focus rings (2px, 2px offset). Status colours appear only inside product fragments, as the app draws them.
+- Type: Inter 400, 500, 600 (600 for marketing headlines only; the app is unchanged). JetBrains Mono for references and figures, as the app does.
+- Spacing scale: 4, 8, 12, 16, 24, 32, 48, 64, 96, 120. Radius 4 everywhere. No shadows, gradients, glow, blur or emoji.
+- Sections are separated by space and, where two white sections meet, a 1px divider. No coloured bands.
+
+## 2. Page and layout
+
+1. **Header** (64 px, sticky, white, 1px bottom border): logo; How it works, Features, Security; Log in (text); Request a walkthrough (primary). Phone: logo, Menu (text button, panel), primary button.
+2. **Hero**: left-aligned, headline over 10 columns: "Every supplier invoice checked before you pay it." Subline: "Clearpost reads each supplier invoice, runs five checks and holds anything wrong for a named approver." Primary button and "See how it works" link. 64 px below, the **hero visual**: the flagged invoice AFM-0198 detail (document beside the fields, the red bank-details banner, the failed check), full content width on a #FAFBFC panel with 48 px top and side padding, cut by the panel's bottom edge. The app's layout follows the window, not the panel, so the crop differs by width: from 1280 px the whole screen (band, banner, fields and checks side by side, document beside them), cut just below the failed check at 693 px; 1024 to 1279 px the banner and checks beside the document (the band is left out, as its status chip would pass the edge), cut at 487 px; below 1024 the banner and the checks, shown whole (the app puts the document underneath). A caption under the panel says what it shows.
+3. **Benefit tiles**: three equal tiles (4 columns each; stacked on tablet and phone), white, 1px border, 40 px padding, headline at the top, one line under it, a small fragment at the bottom bleeding off the bottom edge. (1) Catch wrong bank details before you pay. (2) A complete record in one click: print or export the audit trail of any invoice. (3) "From upload to Xero, end to end" while `MARKETING_LIVE_INTAKE` is off (true today), "From email to Xero, end to end" when it is on, so the row never has a gap.
+4. **Ticker** (section 4).
+5. **Bento grid** (`#features`), heading "Everything between the inbox and Xero.", seven tiles, desktop rows: [1 audit trail, 7 cols, 520 px][2 bank flag, 5 cols, 520 px] / [3 five checks, 5 cols, 480 px][4 approvers and portal, 7 cols, 480 px] / [5 email in, 4][6 post to Xero, 4][7 search, 4], 400 px. If tile 5 is gated off, tiles 6 and 7 take 6 columns each (tablet: one per row at full width), so no row has a gap. Tablet: large tiles full width, small tiles two per row. Phone: one column, text above fragment. Tile: #FAFBFC, 1px border, 32 px padding (24 phone), headline and one or two lines at the top, fragment below, bleeding off the bottom and/or right edge. Hover: border darkens to #CBD1D8, nothing else. Below the grid, a plain four-item list: two-step verification for every user; uploaders can't approve their own invoices; duplicate detection; PDFs and photos (PNG or JPEG) accepted.
+6. **How it works** (`#how-it-works`): three steps on white, hairline dividers between columns, mono step numbers.
+7. **Security** (`#security`): plain list of facts, two columns on desktop.
+8. **Form** (`#walkthrough`): as agreed (work email, accounting system with Other and its text box, optional comment, protections, leads migration). Every "Request a walkthrough" goes here.
+9. **Footer**: as now (placeholders stay until Sam supplies them).
+
+Removed: the checks grid and dialog, "does and doesn't", trust strip, See it, feature cards, ProductFrame, the screenshot script and its PNGs, and any leftover hero or animation code.
+
+## 3. Product fragments (no screenshots)
+
+- **What renders**: the app's own presentational components with fixture data, as server components (no client JavaScript added). Where a piece now lives inline in a page (the invoice header band, banner, extracted fields, checks list, audit trail with Download CSV and Print view, document pane, portal summary), it is extracted into a component that takes props, and the page uses it with identical output. Proof: the existing e2e suite plus a test comparing the page's HTML before and after. No other app change.
+- **Wrapper** `ProductFragment` (`components/marketing/fragments`): a list of views, each for named window widths (phone, tablet, desktop, wide), with the content to render, a layout `width` (or the box's own), a `scale` and an optional visible `height`. The app's Tailwind breakpoints follow the window, so each width range gets the composition that reads well there.
+- **Isolation**: fixtures only (`lib/marketing/fixtures.ts`, the seeded sample organisation's figures, passed through the app's own view functions). No auth, database, network or server actions: fragments are rendered with `inert` and `aria-hidden="true"`, links are plain anchors (`plainLinks`, so Next never prefetches them), and the document pane shows a fixture invoice drawn in HTML, not an iframe. The marketing stylesheet's element rules stop at `.mk-frag`, so the components look exactly as in the app. Client components are avoided; budget: the page's JavaScript grows by no more than 20 kB gzipped.
+- **Legibility**: text in a fragment is never smaller than 14 px as displayed. Each fragment's scale is at least 14 divided by the smallest text size inside its crop (the app uses 12 and 13 px in places), and never below 1. Scaling uses CSS `zoom` on live text (re-laid out, not a bitmap), so it stays sharp at any density.
+- **Honesty**: every fragment shows a "Sample data" label (the app's own chip where the crop includes the top bar, otherwise a 14 px label in the tile's top corner). Each tile has a visible text description of what the fragment shows, so screen readers lose nothing.
+
+### Cropping rules
+1. Bleed only off the tile's outer edges (bottom, right, or both), never off the top or left.
+2. Never cut through a status chip, a figure, a button label, or the first words of a line; cut through whitespace, a table row boundary or a long paragraph's end.
+3. The fragment's key element (named per tile, for example the "Failed" chip) sits fully inside the tile with at least 24 px clear of any cut edge.
+4. On a phone, if the desktop crop would cut the key element, the tile uses a tighter crop at scale 1 or more instead of shrinking.
+5. Fixed tile heights and fixed crop boxes: no layout shift, nothing loads late.
+
+## 4. Ticker
+
+- A single-line strip directly under the benefit tiles, 56 px tall, white, 1px borders top and bottom, 17 px #3A4350 text, items separated by a 4 px #CBD1D8 square.
+- Moves right to left at about 30 px a second, looping seamlessly (the list is rendered twice; the copy is `aria-hidden`).
+- Pauses on hover and on keyboard focus inside it. A visible pause control at the right end (a 44 px button, "Pause" / "Play", `aria-pressed`).
+- Static for `prefers-reduced-motion: reduce` and without JavaScript: the items wrap onto as many lines as needed, no movement, no control. Motion starts only after hydration and only with no reduced-motion preference.
+- Items (only built claims from `docs/landing-claims.md`): two-step verification for every user; append-only audit log, to the second; nothing posts without a named approver; approval enforced in the database as well as on screen; each client's data kept separate; bank details stored encrypted; five checks on every invoice; draft bills in Xero with the PDF attached. Flagged: "ICO registered" (`MARKETING_ICO_REGISTERED`) and "Professional indemnity insurance" (`MARKETING_PI_INSURANCE`).
+
+## 5. Flags and build checks
+
+- `MARKETING_LIVE_INTAKE`: shows benefit tile 3 and bento tile 5 (email in). Off until Week 4 stage C (live email intake) is done.
+- `MARKETING_ICO_REGISTERED`, `MARKETING_PI_INSURANCE`: each ticker item shows only when its flag is `true`.
+- The build check (not built yet; I build it in the stage that adds these flags): a production build with `MARKETING_PUBLISHED=true` fails if any `[[...]]` placeholder is rendered, the privacy page still carries its DRAFT marker, `MARKETING_LEAD_SECRET` is missing, or any of the three flags above is unset (it must be `true` or `false`, so nothing is left to chance).
+
+## 6. Quality bar
+
+No layout shift (CLS < 0.01), Lighthouse performance ≥ 90 and accessibility, best practices and SEO ≥ 95 on mobile, axe clean, keyboard order matches the visual order, 4.5:1 contrast for all text, visible focus. Each stage ships with tests and screenshots at 1280, 768 and 390 px.
+
+## 7. Build stages
+
+1. Foundations, header, hero with its visual, the fragment wrapper and the component extractions. 2. Benefit tiles and ticker. 3. Bento grid and the list. 4. How it works, security, form, footer, removals. 5. Flags and the build check, spec update, full test, Lighthouse and axe pass.
+
+## 8. Decisions (Sam, 2026-12-07)
+
+1. **Extraction**: approved, as its own revertable commit. The components are presentational; permission checks, data reads and decisions stay in the pages. Proved by the before-and-after HTML comparison (`screens/html-snapshot.spec.ts`) and the end-to-end suite.
+2. **Weight 600** for marketing headlines only.
+3. **Claims register**: each ticker and security claim has its database rule and test (`docs/landing-claims.md`, "Ticker and security claims"). "Stored in the UK" stays off until the hosted region is confirmed.
+4. **Removals** (screenshot script and PNGs, See it, feature cards, leftover hero or animation code) happen in the last stage.
+5. **Copy**: the draft subline; features heading "Everything between the inbox and Xero."
+6. **Benefit tile 3** reads "From upload to Xero, end to end" until `MARKETING_LIVE_INTAKE` is on, then the email wording. The bento grid reflows when tile 5 is off.

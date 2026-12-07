@@ -7,6 +7,8 @@ import { CHECKS, checkFromHash, hashForCheck } from "@/lib/marketing/checks";
 
 const FILES = [
   ...readdirSync("components/marketing").filter((f) => f.endsWith(".tsx")).map((f) => join("components/marketing", f)),
+  ...readdirSync("components/marketing/fragments").filter((f) => f.endsWith(".tsx")).map((f) => join("components/marketing/fragments", f)),
+  "lib/marketing/fixtures.ts",
   "lib/marketing/checks.ts",
 ];
 const BANNED = [

@@ -59,7 +59,7 @@ Nothing here changes copy; gaps are reported, not hidden.
 | 7 | Doesn't replace Xero | Drafts only | built |
 | 8 | Approval enforced in the database as well as on screen | Triggers in migration 0025 (statuses, approval records immutable) | built |
 | 8 | Append-only log, to the second | `invoice_events_immutable`, `ai_calls` append-only | built |
-| 8 | Two-step verification required for approvers and admins | App redirect to `/mfa` (`lib/tenancy/context.ts`); database `is_aal2()` on writes (migration 0009) | built |
+| 8 | Two-step verification for every user (admins, approvers, viewers and budget holders) | Database: see "Ticker and security claims" below; app: `requiresSecondFactor()` is true for every role (`lib/auth/roles.ts`) | built |
 | 8 | Each client's data kept separate | Tenant RLS | built |
 | 8 | Stored in the UK | Supabase London | partly (#9) |
 | 8 | Invoices read by a sub-processor | Anthropic API | built |
@@ -67,6 +67,31 @@ Nothing here changes copy; gaps are reported, not hidden.
 | 11 | Not affiliated with Xero | Statement of fact | built |
 | 9 | Form: reply within one working day; email and comment used only to respond; no cookies or analytics on the page | Sam's commitment; `docs/leads.md` (storage, access and retention); browser test checks the page sets no cookie | Sam to confirm he can honour it |
 | 12 | Privacy policy sub-processors: Supabase, Vercel, Anthropic, Postmark | `docs/compliance.md` section 2 | built (Postmark only once live; Sentry, EU DSN, also processes scrubbed errors and should be listed) |
+
+## Ticker and security claims (redesign, 2026-12-07)
+
+Each fact the redesigned page states in its ticker or security section, with the rule that makes it true in the
+database (not only in the app's TypeScript) and the test that proves it. A fact without a database rule and a test
+does not go on the page.
+
+| Claim | Database rule | Test | Status |
+| --- | --- | --- | --- |
+| Two-step verification for every user | Restrictive `select` policies `*_select_requires_mfa` using `is_aal2()` on every tenant-data table, for every role (migration 0025); every write policy has a restrictive `is_aal2()` partner (migration 0009 and later); budget holders: `portal_requests()` and `portal_invoice()` refuse without aal2 (migration 0030) | `070_mfa.test.sql` (the gate that every write policy has an aal2 partner; aal1 admin, approver and viewer read no invoices and cannot write); `180_department_approval.test.sql` ("budget holder without two-step verification: requests -> none", "open a request -> REFUSED") | built |
+| Append-only audit log, to the second | `invoice_events_immutable` trigger refuses update and delete; `created_at` is `timestamptz` (migration 0006) | `040_invoice_events.test.sql` (update and delete refused) | built |
+| Nothing posts without a named approver | Status changes are made only by the database's own functions; `approve_invoice()` records the approver; posting starts only from `approved` (migrations 0024, 0025, 0026) | `130_status_bypass.test.sql` (direct inserts and updates to approved or posting refused); `140_approval.test.sql`; `150_posting.test.sql` | built |
+| Approval enforced in the database as well as on screen | `approval_blocker()` and `approve_invoice()` (migrations 0025, 0030) | `140_approval.test.sql` | built |
+| Uploaders can't approve their own invoices (nor whoever coded it or verified its bank details) | `approval_blocker()`: uploaded_by, coded_by, bank_verified_by (migration 0025) | `140_approval.test.sql` ("You uploaded this invoice, so someone else must approve it.", and the coding and bank-verification cases) | built |
+| Each client's data kept separate | Row-level security on every table, by tenant membership (migrations 0001 to 0003 and later) | `010_rls_enabled.test.sql` (RLS on every table); `020_tenant_isolation.test.sql` (tenant A cannot read or write tenant B) | built |
+| Bank details stored encrypted | Only ciphertext columns (`*_encrypted`, with a key version check constraint, migrations 0011 and 0016); AES-256-GCM in `lib/crypto/bank.ts` | `170_xero_bank_details.test.sql`; `tests/unit/xeroBankDetails.test.ts` | built |
+| Changed bank details are flagged and held until someone confirms | A flagged invoice cannot be approved (`approval_blocker()`); `verify_bank_details()` (admin, aal2) records who confirmed (migration 0027) | `160_bank_verification.test.sql`; `tests/unit/bankHoldApproveButton.test.ts` | built |
+| Five checks on every invoice | Checks engine writes all five results (`lib/checks/engine.ts`); the database refuses an invoice leaving the checks without them (status guard, migration 0024) | `tests/unit/checks.test.ts`; `130_status_bypass.test.sql` | built |
+| Duplicate detection | File hash at intake and `findDuplicate` (`lib/intake/hash.ts`, `lib/checks/`) | `tests/unit/checks.test.ts` | built |
+| A complete record in one click (print or export the audit trail) | Export and print read `invoice_events` through the user's session; opening either is itself recorded (migration 0036) | `230_audit_export_event.test.sql` | built |
+| Search every invoice by supplier or number, any status, any date | `modules/ap/search.ts` through the user's session (RLS applies) | `tests/integration/search.int.test.ts` | built |
+| Stored in the UK | Supabase London | none possible in code | **off the page** until the hosted region is confirmed (#9) |
+| ICO registered | none: a fact about the company | none | behind `MARKETING_ICO_REGISTERED` |
+| Professional indemnity insurance | none: a fact about the company | none | behind `MARKETING_PI_INSURANCE` |
+| Forward supplier emails (email in) | Inbound pipeline (`lib/inbound/*`) | `tests/unit/inbound.test.ts` | behind `MARKETING_LIVE_INTAKE` until Week 4 stage C |
 
 ## Consequences for the publish flag
 
