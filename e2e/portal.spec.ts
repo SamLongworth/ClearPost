@@ -111,6 +111,9 @@ test("department approval: from invitation to decision, and nothing else visible
   await bh.waitForURL(new RegExp(`/portal/${req1}$`));
   await expect(bh.getByRole("heading", { name: "Larkfield Test Services Ltd" })).toBeVisible();
   await expect(bh.getByText("Waiting for you")).toBeVisible();
+  // The portal's black header carries the white Clearpost wordmark.
+  await expect(bh.locator("header").getByRole("img", { name: "Clearpost" })).toHaveAttribute("src", "/brand/clearpost-wordmark-white.svg");
+  if (process.env.BRAND_SHOTS) await bh.screenshot({ path: `${process.env.BRAND_SHOTS}/portal.png`, clip: { x: 0, y: 0, width: 1280, height: 200 } });
   expect(await designOffenders(bh), "portal invoice: no shadows, gradients or rounded pills").toEqual([]);
   await expect(bh.getByRole("region", { name: "Note from the accounts team" })).toContainText("Over the usual event budget");
   const details = bh.getByRole("region", { name: "Details" });

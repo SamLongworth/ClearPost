@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PLACEHOLDERS as P } from "@/lib/marketing/site";
-import { Wordmark } from "./Wordmark";
+import { Wordmark } from "@/components/brand/Wordmark";
 
 export function SiteFooter() {
   return (

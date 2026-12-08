@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 import { COLUMNS } from "@/modules/ap/auditExport";
 import { loadAuditExport, recordExport } from "@/modules/ap/auditExportData";
+import { Wordmark } from "@/components/brand/Wordmark";
 import { PrintButton } from "./PrintButton";
 
 export const metadata: Metadata = { title: "Audit trail" };
@@ -31,7 +32,8 @@ export default async function AuditPrintPage({ params }: { params: Promise<{ id:
       <style>{`@page { size: A4 landscape; margin: 12mm; } @media print { html, body { background: #fff !important; } }`}</style>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Clearpost audit trail</p>
+          <Wordmark height={20} />
+          <p className="m-0 mt-3 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Audit trail</p>
           <h1 className="m-0 mt-1 text-[22px] font-semibold tracking-[-0.015em]">
             {h.supplier}, invoice {h.invoiceNumber}
           </h1>

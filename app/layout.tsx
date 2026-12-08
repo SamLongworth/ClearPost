@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import { connection } from "next/server";
 import { appEnv } from "@/lib/env/appEnv";
 import { PRODUCT_NAME } from "@/lib/config";
+import { ICONS } from "@/lib/marketing/metadata";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-inter", display: "swap" });
@@ -17,6 +18,8 @@ export const metadata: Metadata = {
   title: { default: PRODUCT_NAME, template: `%s | ${PRODUCT_NAME}` },
   description: "Accounts payable automation for Xero.",
   robots: { index: false, follow: false },
+  // The Clearpost icon in the browser tab on every page (the marketing pages set the same).
+  icons: ICONS,
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

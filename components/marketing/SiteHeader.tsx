@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Wordmark } from "./Wordmark";
+import { Wordmark } from "@/components/brand/Wordmark";
 
 const LINKS = [
   { href: "#how-it-works", label: "How it works" },

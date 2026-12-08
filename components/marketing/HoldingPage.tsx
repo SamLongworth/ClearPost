@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Wordmark } from "./Wordmark";
+import { Wordmark } from "@/components/brand/Wordmark";
 
 // Served at / (for signed-out visitors) while MARKETING_PUBLISHED is not "true". Existing users keep a way in.
 export function HoldingPage() {
