@@ -351,6 +351,7 @@ Everything in Parts 1 to 4, with these differences.
      | `MARKETING_PUBLISHED` | `true` to publish the marketing site, `false` for the holding page: **required** either way |
      | `MARKETING_LEAD_SECRET` 🔒 | **new**, 32+ random characters (generate as in Part 3) |
      | `NEXT_PUBLIC_SITE_URL` | the marketing site's https address, e.g. `https://www.<your-domain>` |
+     | `POSTMARK_INBOUND_USER`, `POSTMARK_INBOUND_PASSWORD` 🔒, `INBOUND_EMAIL_DOMAIN` | **required** in production: a **new** webhook password (never staging's), and `in.<your-domain>` (Part 7) |
      | `MARKETING_LIVE_INTAKE`, `MARKETING_ICO_REGISTERED`, `MARKETING_PI_INSURANCE` | **each required**, `true` or `false`: `true` only once it is true (email intake live, ICO registered, insurance held) |
      | (not variables) the marketing content | Fill every double-bracket placeholder (company details in `lib/marketing/site.ts`, the privacy policy's in `components/marketing/PrivacyPolicy.tsx`) and set `PRIVACY_DRAFT` to `false` in `lib/marketing/privacy.ts` after the policy is reviewed. The guard lists any left. |
      | (not a variable) the worker schedule | 🔴 In `vercel.ts` it must be `*/10 * * * *` (needs Vercel Pro). The production project deploys a `production` branch where that one line is changed; the guard refuses production without it. |
@@ -366,5 +367,90 @@ Everything in Parts 1 to 4, with these differences.
 - `CLEARPOST_PLAN=paid`;
 - the worker schedule in `vercel.ts` is `*/10 * * * *`;
 - `SENTRY_DSN` and `RETENTION_MODE` are set;
+- email intake is set up (`POSTMARK_INBOUND_USER`, `POSTMARK_INBOUND_PASSWORD`, `INBOUND_EMAIL_DOMAIN`, with a
+  domain that is not the staging one);
 - the Supabase project is the one named in `CLEARPOST_PRODUCTION_SUPABASE_REF`;
 - it is the production deployment, never a preview.
+
+---
+
+## Part 7. Email intake (stage C) 🟢
+
+Invoices forwarded to a client's own address (`invoices-<token>@in-staging.getclearpost.co.uk` on staging)
+become pending invoices. Design and rules: `docs/inbound-email.md`. Postmark's free plan is enough for staging.
+**Nothing here sends email**: no outreach or bulk sending from this domain or Postmark.
+
+### 7.1 Before you start
+- Migration **0039** (`20261213000039_inbound_email_intake.sql`) is pushed: `npm run db:push` shows the list,
+  then the dry run (check it lists only 0039), then asks before the real push.
+- The code with stage C is deployed to staging.
+
+### 7.2 DNS (Cloudflare, your domain `getclearpost.co.uk`)
+
+| Type | Name | Content | Priority | Proxy | When |
+| --- | --- | --- | --- | --- | --- |
+| MX | `in-staging` | `inbound.postmarkapp.com` | 10 | (MX is never proxied) | now, for staging |
+| MX | `in` | `inbound.postmarkapp.com` | 10 | | later, for production |
+| TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:<reporting address>` | | DNS only | now |
+
+- **DMARC reporting address:** easiest is Cloudflare's own: **Email > DMARC Management** in your Cloudflare
+  dashboard turns it on and gives you an address to use as `rua` (or use Postmark's free DMARC monitoring, which
+  also gives you one). `p=none` only collects reports; it changes nothing about delivery. Tighten it later, once
+  stage D sends mail and the reports look clean.
+- Do **not** add an MX record for the root domain for this; the root stays free for a normal mailbox.
+- Postmark's sender records (DKIM and Return-Path) are for stage D (sending), not for intake.
+- Check after a few minutes: `nslookup -type=MX in-staging.getclearpost.co.uk` shows `inbound.postmarkapp.com`.
+
+### 7.3 Postmark (you; I never touch your account)
+1. Create a server **Clearpost Staging**. (Production gets its own server later, **Clearpost Production**.)
+2. Open its **Default Inbound Stream > Settings**:
+   - **Inbound domain:** `in-staging.getclearpost.co.uk` (this is what makes every address at that subdomain
+     arrive at this server).
+   - **Webhook URL:** `https://postmark:<your webhook password>@clearpost-ten.vercel.app/api/intake/postmark`
+     (the setup script below prints it with your user name, and the password as a placeholder).
+   - **Include raw email content:** leave **off** (it is not used, and it doubles the size).
+3. **Retention:** under the server's settings, set how long Postmark keeps message content as low as your plan
+   allows, and write the figure into `docs/compliance.md` (Postmark is in the US; it must be named in the privacy
+   policy and sub-processor list).
+4. Do **not** paste any Postmark token or password into chat.
+
+### 7.4 Vercel
+1. Choose a webhook password: 32 or more random letters and digits, used only here. To make one in
+   PowerShell: `$b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | % { $_.ToString('x2') })`
+   (it prints 48 characters; copy it into Postmark's webhook URL and into the script, and nowhere else).
+2. Run `npm run vercel:env:inbound`. It asks for the staging address, the inbound domain
+   (`in-staging.getclearpost.co.uk`), the user name (`postmark`) and the password (hidden, twice), checks them
+   against the deployment guard, and sets only `INBOUND_EMAIL_DOMAIN`, `POSTMARK_INBOUND_USER` and
+   `POSTMARK_INBOUND_PASSWORD`. **Do not** run `vercel:env:staging` again: it makes new encryption keys.
+3. **Redeploy**, then check `/api/health` is `{"status":"ok"}`.
+
+### 7.5 The final end-to-end test (fake data only, synthetic PDFs only)
+1. In Postmark's inbound stream, use **Check** on the webhook: it should report **200** (Postmark's test
+   message is for no client, so nothing is stored). Temporarily change one character of the password in the
+   URL and check again: **403**. Put it back.
+2. Sign in to staging as the admin. **Settings > Email intake** shows the address with **Copy address**.
+   Sign in as the approver: the Email intake page is not available.
+3. From your own mailbox, send **one synthetic invoice PDF** from `evals/fixtures/` to the address.
+   - Within about a minute it is in the review queue (Processing, then read and checked).
+   - **Settings > Email intake > Recent emails** shows it as Accepted (1).
+   - Its audit trail starts with Received; Postmark's activity shows the webhook answered 200.
+4. **Duplicates:** send the same PDF again in a new email: Recent emails shows "Duplicate: nothing new" and
+   the queue does not change.
+5. **Not an invoice:** send a synthetic statement or letter PDF: Accepted, then after reading it does not appear
+   in the queue (it is dropped as not an invoice; nothing to approve).
+6. **Limits:** send an email with 11 small synthetic PDFs: "Dropped: too many files", and an alert on the review
+   queue. (Optional: a PDF over about 3.3 MB is refused by Vercel before our code; Postmark shows an Inbound
+   Error. Note what Postmark does next.)
+7. **Gmail forwarding:** in a Gmail account you control, add the address as a forwarding address. The code
+   appears under **Settings > Email intake** within a minute; enter it in Gmail. Create a filter that forwards
+   emails with attachments, send that Gmail account a synthetic invoice, and check it arrives in Clearpost.
+   This also confirms the envelope recipient works for forwarded mail.
+8. **Microsoft 365** (if you have a test tenant): follow the note on the Email intake page to allow forwarding
+   for one mailbox, forward a synthetic invoice, check it arrives. Without the policy change it should be blocked
+   by Microsoft (expected).
+9. **Approve** one emailed invoice as the second user and check the draft bill appears in the Demo Company.
+10. Tell me the results, and send me (as text, not a screenshot of the full message) the header names Postmark
+    shows for SPF/DKIM results on one message, so the design note can be confirmed.
+
+Only after this passes do you switch `MARKETING_LIVE_INTAKE` to `true` (the marketing claim), and that is
+your decision.

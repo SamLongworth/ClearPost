@@ -70,3 +70,28 @@ become invalid refuses to start: its log lists the same names, prefixed `[config
     in the repository.
   - It only has effect in production.
 - **File retention:** `RETENTION_MODE` (`dry-run`, then `delete`), in the production project's variables.
+
+## Email intake (stage C)
+
+Design and rules: `docs/inbound-email.md`. Setup: `docs/deployment-checklist.md`, Part 7.
+
+- **Where to look.** Each client's admins see the last 25 emails and their outcomes under **Settings > Email
+  intake**; every email is in the audit trail (`email.*` events, no invoice). Dropped emails (too large, too many
+  files, hourly limit) also raise an alert on the review queue until acknowledged. Emails for no client are only
+  a server log line: `[inbound] email not delivered to any organisation: <reason>` (never an address).
+- **Postmark shows failed deliveries.** 403: the webhook password in Postmark and in Vercel differ. 503: email
+  intake is not configured on that deployment. 413 or "payload too large": the message was over Vercel's 4.5 MB
+  body limit; ask the sender to upload the file in Clearpost. 500: our error; Postmark retries (1 minute to 6
+  hours) and the retry resumes safely; look at the logs.
+- **Changing the webhook password** (for example if it leaked): make a new one (Part 7.4), run
+  `npm run vercel:env:inbound`, redeploy, then update the URL in Postmark. Deliveries in between get 403 and are
+  not retried, so do it quickly and check Postmark's activity for anything to resend.
+- **A client's address leaked or is attracting spam.** The hourly limit (`INBOUND_LIMIT_PER_ADDRESS_PER_HOUR`,
+  default 30) caps the damage. Giving a client a new address is an operator database change for now
+  (`update public.tenants set inbound_token = replace(gen_random_uuid()::text, '-', '') where slug = '<slug>'`, with
+  the service role, outside the app); the client then updates their forwarding. A button for this is not built.
+- **Stopping intake for a client** (offboarding, stage G): the same token change stops their old address.
+- **Retention:** sender addresses on the inbound log are cleared after 30 days and Gmail confirmation codes
+  deleted after 7, by the daily retention job (whatever `RETENTION_MODE` says; it removes no invoice and no audit
+  line).
+

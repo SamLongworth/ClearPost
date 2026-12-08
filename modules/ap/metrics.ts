@@ -100,7 +100,7 @@ export async function loadMetrics(service: SupabaseClient, tenantId: string, sta
   const from = start.toISOString();
   const to = end.toISOString();
   const [received, checkedInPeriod, events, dead, ai] = await Promise.all([
-    service.from("invoices").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).gte("received_at", from).lt("received_at", to),
+    service.from("invoices").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).is("discarded_at", null).gte("received_at", from).lt("received_at", to),
     service.from("invoice_events").select("invoice_id").eq("tenant_id", tenantId).eq("event_type", "invoice.checked").gte("created_at", from).lt("created_at", to).limit(LIMIT),
     service
       .from("invoice_events")

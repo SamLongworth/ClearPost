@@ -1,6 +1,7 @@
 // Sets the staging environment variables on your Vercel project, from your own terminal:
 //
-//   npm run vercel:env:staging
+//   npm run vercel:env:staging     everything (first setup only: it makes NEW encryption keys)
+//   npm run vercel:env:inbound     only the three email intake settings (stage C), nothing else changes
 //
 // You must already be signed in and the folder linked to the staging project:
 //   npx vercel@68.6.0 login
@@ -12,9 +13,9 @@
 // sets each variable for Production and Preview. It does NOT deploy, and it never prints a value.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { checkDeployConfig } from "../lib/env/deployConfig.ts";
+import { checkDeployConfig, inboundEnvProblems } from "../lib/env/deployConfig.ts";
 import { supabaseKeyProblem } from "../lib/env/supabaseKeys.ts";
-import { fixedValues, generatedSecrets, normaliseBaseUrl, PROMPTED, sendAll, specsFor } from "../lib/env/vercelEnvSetup.ts";
+import { fixedValues, generatedSecrets, INBOUND_PROMPTED, inboundWebhookUrl, normaliseBaseUrl, PROMPTED, sendAll, specsFor } from "../lib/env/vercelEnvSetup.ts";
 
 const CLI = process.env.VERCEL_CLI?.trim() || "npx vercel@68.6.0";
 
@@ -88,6 +89,39 @@ function linkedProject(): string | null {
   return null;
 }
 
+/** `--inbound`: only the three email intake settings, for a staging project that is already set up. */
+async function inboundOnly(base: string) {
+  const values: Record<string, string> = {};
+  for (const p of INBOUND_PROMPTED) {
+    const v = await ask(`${p.label}${p.hidden ? " (hidden)" : ""}`, p.hidden);
+    if (!v) throw new Error(`${p.name} is needed. Run the script again when you have it.`);
+    values[p.name] = v;
+  }
+  const again = await ask("Type or paste the webhook password again, to check it (hidden)", true);
+  if (again !== values.POSTMARK_INBOUND_PASSWORD) throw new Error("The two passwords are different. Nothing was sent.");
+  values.INBOUND_EMAIL_DOMAIN = values.INBOUND_EMAIL_DOMAIN.toLowerCase();
+  const problems = inboundEnvProblems(values, "staging");
+  if (problems.length) {
+    console.error("\nThe deployment guard would refuse these settings. Nothing was sent:\n");
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log("\nThe deployment guard accepts these settings. Names to be set, for Production and Preview:\n");
+  for (const s of specsFor(values)) console.log(`  ${s.name}${s.sensitive ? "  (secret)" : ""}`);
+  const answer = await ask('\nType "yes" to set these on the linked project (nothing is deployed)', false);
+  if (answer.toLowerCase() !== "yes") throw new Error("Stopped. Nothing was sent.");
+  const result = sendAll(values, (args, stdin) => cli(args, stdin));
+  if (result.failed) {
+    console.error(`\nStopped at ${result.failed.name}: ${result.failed.why}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`\nSet ${result.set.length} variables. Redeploy, then in Postmark set the inbound webhook URL to:\n`);
+  console.log(`  ${inboundWebhookUrl(base, values.POSTMARK_INBOUND_USER)}`);
+  console.log("\n(replace <your webhook password> with the password you just entered; it is not shown here).");
+}
+
 async function main() {
   // 1. Signed in, and linked to a project.
   console.log("Checking your Vercel sign-in (the first run downloads the Vercel tool and can take up to a minute)...");
@@ -102,6 +136,8 @@ async function main() {
   // 2. The staging address.
   const base = normaliseBaseUrl(await ask("Staging address (https://..., no path, e.g. https://clearpost-abc.vercel.app)", false));
   if (!base) throw new Error("The address must start with https:// and have nothing after the host name.");
+
+  if (process.argv.includes("--inbound")) return inboundOnly(base);
 
   // 3. The values only you have.
   const values: Record<string, string> = { ...fixedValues(base) };

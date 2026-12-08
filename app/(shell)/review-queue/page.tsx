@@ -90,7 +90,7 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
       .from("inbound_messages")
       .select("id, received_at, from_address, status, reason")
       .eq("tenant_id", ctx.tenant.id)
-      .in("status", ["too_large", "error"])
+      .in("status", ["too_large", "too_many_attachments", "rate_limited", "error"])
       .is("alert_acknowledged_at", null)
       .order("received_at", { ascending: false })
       .limit(20),

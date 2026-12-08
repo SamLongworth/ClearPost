@@ -112,8 +112,18 @@ export const EVENT_TEXT: Record<string, string> = {
   "invoice.posting_failed": "Posting to Xero failed",
   "invoice.posting_waiting": "Posting waiting for Xero",
   "invoice.posting_retried": "Posting retried",
-  "invoice.file_deleted": "Stored document deleted (retention)",
+  "invoice.file_deleted": "Stored document deleted",
   "invoice.audit_exported": "Audit trail exported",
+  "invoice.discarded": "Dropped: not an invoice",
+};
+
+/** Organisation-level email intake events (no invoice): Settings > Email intake shows these. */
+export const EMAIL_EVENT_TEXT: Record<string, string> = {
+  "email.received": "Email received",
+  "email.accepted": "Email accepted",
+  "email.dropped": "Email dropped",
+  "email.duplicate": "Duplicate email",
+  "email.forwarding_confirmation": "Gmail forwarding confirmation received",
 };
 
 /** One audit-trail line: our own summary text, which never contains invoice contents. */

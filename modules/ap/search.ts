@@ -5,6 +5,7 @@ import { PersistenceError } from "@/lib/jobs/errors";
 /*
   Finding invoices in the review queue by supplier name or invoice number, across ALL of the tenant's
   invoices: any status (posted and rejected included) and any date, not just the open queue and the period.
+  Emailed documents dropped as not invoices (discarded_at) are never results: they were never invoices.
   Read through the signed-in user's session, so row-level security decides what they can see.
 */
 
@@ -35,8 +36,8 @@ export async function searchInvoices<T extends { id: string; received_at: string
 ): Promise<{ rows: T[]; truncated: boolean }> {
   const pattern = containsPattern(q);
   const [bySupplier, byNumber] = await Promise.all([
-    supabase.from("invoices").select(columns).eq("tenant_id", tenantId).ilike("supplier_name_raw", pattern).order("received_at", { ascending: false }).limit(SEARCH_LIMIT),
-    supabase.from("invoices").select(columns).eq("tenant_id", tenantId).ilike("invoice_number", pattern).order("received_at", { ascending: false }).limit(SEARCH_LIMIT),
+    supabase.from("invoices").select(columns).eq("tenant_id", tenantId).is("discarded_at", null).ilike("supplier_name_raw", pattern).order("received_at", { ascending: false }).limit(SEARCH_LIMIT),
+    supabase.from("invoices").select(columns).eq("tenant_id", tenantId).is("discarded_at", null).ilike("invoice_number", pattern).order("received_at", { ascending: false }).limit(SEARCH_LIMIT),
   ]);
   if (bySupplier.error) throw new PersistenceError("invoices", bySupplier.error.code, "load");
   if (byNumber.error) throw new PersistenceError("invoices", byNumber.error.code, "load");

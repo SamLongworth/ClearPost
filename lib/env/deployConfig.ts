@@ -10,6 +10,7 @@ import { sentryDsnFrom } from "../observability/sentry.ts";
 import { supabaseKeyProblem } from "./supabaseKeys.ts";
 import { appEnv, AppEnvError, type AppEnv } from "./appEnv.ts";
 import { marketingEnvProblems } from "../marketing/publish.ts";
+import { inboundDomain } from "../inbound/address.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -152,10 +153,7 @@ export function checkDeployConfig(env: Env = process.env, phase: "build" | "runt
 
   // ---------------------------------------------------------------- email, retention, monitoring
   if ((env.EMAIL_TRANSPORT ?? "outbox").trim() !== "outbox") err('EMAIL_TRANSPORT must be "outbox" until real sending is built (stage D).');
-  const inboundUser = !!env.POSTMARK_INBOUND_USER?.trim();
-  const inboundPass = !!env.POSTMARK_INBOUND_PASSWORD?.trim();
-  if (inboundUser !== inboundPass) err("POSTMARK_INBOUND_USER and POSTMARK_INBOUND_PASSWORD must be set together (or neither, until stage C).");
-  if (inboundPass && (env.POSTMARK_INBOUND_PASSWORD?.trim().length ?? 0) < 24) err("POSTMARK_INBOUND_PASSWORD must be at least 24 random characters.");
+  for (const p of inboundEnvProblems(env, target)) err(p);
   const retention = env.RETENTION_MODE?.trim();
   if (retention && retention !== "dry-run" && retention !== "delete") err('RETENTION_MODE must be "dry-run" or "delete".');
   if (target === "production" && !retention) err('RETENTION_MODE must be set explicitly in production ("dry-run" or "delete").');
@@ -183,4 +181,33 @@ export function checkDeployConfig(env: Env = process.env, phase: "build" | "runt
   }
 
   return { env: target, errors };
+}
+
+/**
+ * Email intake (stage C; docs/inbound-email.md). The three settings come together or not at all; production
+ * needs them (email intake is required for launch). The user and password go into Postmark's webhook URL, so
+ * they are limited to characters that need no escaping there. Staging and production use different inbound
+ * subdomains: staging's must contain "staging", production's must not. Also used by the setup script.
+ */
+export function inboundEnvProblems(env: Env, target: "staging" | "production" | null): string[] {
+  const out: string[] = [];
+  const inboundUser = env.POSTMARK_INBOUND_USER?.trim() ?? "";
+  const inboundPass = env.POSTMARK_INBOUND_PASSWORD?.trim() ?? "";
+  const inboundDomainRaw = env.INBOUND_EMAIL_DOMAIN?.trim() ?? "";
+  const inboundSet = [inboundUser, inboundPass, inboundDomainRaw].filter(Boolean).length;
+  if (inboundSet > 0 && inboundSet < 3) out.push("POSTMARK_INBOUND_USER, POSTMARK_INBOUND_PASSWORD and INBOUND_EMAIL_DOMAIN must be set together (or none of them, until email intake is set up).");
+  if (target === "production" && inboundSet === 0) out.push("Email intake must be set up in production: POSTMARK_INBOUND_USER, POSTMARK_INBOUND_PASSWORD and INBOUND_EMAIL_DOMAIN.");
+  if (inboundUser && !/^[A-Za-z0-9_-]{3,64}$/.test(inboundUser)) out.push("POSTMARK_INBOUND_USER must be 3 to 64 letters, digits, - or _ (it goes into the webhook URL).");
+  if (inboundPass && !/^[A-Za-z0-9_-]{32,128}$/.test(inboundPass)) out.push("POSTMARK_INBOUND_PASSWORD must be at least 32 random letters and digits (- and _ allowed; it goes into the webhook URL).");
+  if (inboundDomainRaw) {
+    const d = inboundDomain(inboundDomainRaw);
+    if (!d) out.push("INBOUND_EMAIL_DOMAIN must be a plain host name, for example in.example.com (no @, https:// or path).");
+    else if (target === "staging" && !d.includes("staging")) out.push('INBOUND_EMAIL_DOMAIN on staging must be the staging inbound subdomain (its name must contain "staging"), never the production one.');
+    else if (target === "production" && d.includes("staging")) out.push("INBOUND_EMAIL_DOMAIN in production must not be the staging inbound subdomain.");
+  }
+  if (env.INBOUND_LIMIT_PER_ADDRESS_PER_HOUR !== undefined && env.INBOUND_LIMIT_PER_ADDRESS_PER_HOUR.trim() !== "") {
+    const n = Number(env.INBOUND_LIMIT_PER_ADDRESS_PER_HOUR);
+    if (!Number.isInteger(n) || n < 1 || n > 1000) out.push("INBOUND_LIMIT_PER_ADDRESS_PER_HOUR must be a whole number from 1 to 1000.");
+  }
+  return out;
 }

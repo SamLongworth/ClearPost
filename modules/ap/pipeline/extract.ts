@@ -24,7 +24,7 @@ import { keyringFromEnv, seal } from "@/lib/crypto/secretBox";
 import type { Keyring } from "@/lib/crypto/secretBox";
 import { sniffFile } from "@/lib/intake/sniff";
 import { PersistenceError } from "@/lib/jobs/errors";
-import { downloadFile } from "@/lib/storage/invoices";
+import { INVOICE_BUCKET, downloadFile } from "@/lib/storage/invoices";
 import { enqueueJob } from "@/lib/jobs/enqueue";
 import { createLedgerGuard } from "./spendLedger";
 
@@ -238,6 +238,40 @@ export async function runExtract(service: SupabaseClient, invoiceId: string, job
   await apply(service, inv.id, tenantId, stored, stopAtReview, event);
 }
 
+export const NOT_AN_INVOICE_REASON = "Not an invoice: the emailed document looks like a statement or other document, so it was dropped.";
+
+/**
+ * Drops an emailed document the reading flow says is not an invoice. The model's reading is only an input:
+ * this code decides. The invoice row is closed (rejected, marked discarded, hidden from the queue, search and
+ * metrics) and kept only because the audit trail and AI cost records refer to it; its file and any bank
+ * details read from it are deleted now. Safe to repeat: each step is skipped once done.
+ */
+async function discardNotInvoice(
+  service: SupabaseClient,
+  invoiceId: string,
+  tenantId: string,
+  docType: string,
+  event: (type: string, summary: string, extra?: Record<string, string | number | boolean | null>) => Promise<void>,
+): Promise<void> {
+  const { error: bankError } = await service.from("invoice_bank_details").delete().eq("invoice_id", invoiceId).eq("tenant_id", tenantId);
+  if (bankError) throw new PersistenceError("the bank details", bankError.code);
+  const path = `${tenantId}/${invoiceId}`;
+  const { error: rmError } = await service.storage.from(INVOICE_BUCKET).remove([path]);
+  if (rmError) throw new Error("Could not delete the dropped document's file.");
+  const now = new Date().toISOString();
+  const { data: closed, error } = await service
+    .from("invoices")
+    .update({ status: "rejected", discarded_at: now, discard_reason: NOT_AN_INVOICE_REASON, error: NOT_AN_INVOICE_REASON, doc_type: docType, file_path: null, file_deleted_at: now })
+    .eq("id", invoiceId)
+    .eq("tenant_id", tenantId)
+    .eq("status", "extracting")
+    .select("id");
+  if (error) throw new PersistenceError("the invoice status", error.code);
+  if (!closed?.length) return;
+  await event("invoice.discarded", "Dropped: the emailed document is not an invoice (it looks like a statement or other document). Nothing was created for approval.", { doc_type: docType });
+  await event("invoice.file_deleted", "Document deleted: it was not an invoice.", { reason: "not_an_invoice" });
+}
+
 /** Phase B: write lines and fields from the stored reading. Free, and safe to repeat. */
 async function apply(
   service: SupabaseClient,
@@ -250,6 +284,14 @@ async function apply(
   const permanent = async (code: string | null) => {
     await stopAtReview("Some values on this document could not be stored. Check the document and enter the figures manually.", "invoice.extraction_failed", { database_code: code });
   };
+
+  // An EMAILED document that is not an invoice (a statement, remittance, letter...) is dropped: nothing is left
+  // for approval. An uploaded one still goes to review, because a person chose to upload it.
+  if (s.doc_type === "statement" || s.doc_type === "other") {
+    const { data: src, error: srcError } = await service.from("invoices").select("source").eq("id", invoiceId).eq("tenant_id", tenantId).single();
+    if (srcError) throw new PersistenceError("the invoice", srcError.code, "load");
+    if (src.source === "email") return discardNotInvoice(service, invoiceId, tenantId, s.doc_type, event);
+  }
 
   const { error: delError } = await service.from("invoice_lines").delete().eq("invoice_id", invoiceId).eq("tenant_id", tenantId);
   if (delError) throw new PersistenceError("the invoice lines", delError.code);

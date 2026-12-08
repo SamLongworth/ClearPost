@@ -20,6 +20,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = DetailInvoice & {
   id: string;
+  /** Set when an emailed document was dropped as not an invoice (it is then closed as rejected). */
+  discarded_at: string | null;
   error: string | null;
   checks: unknown;
   file_path: string | null;
@@ -59,7 +61,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage, verification, deptRequest, departments, holders, commentSources] = await Promise.all([
     supabase
       .from("invoices")
-      .select("id, status, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at, supplier_id, checked_at, uploaded_by, coded_by, bank_verified_by")
+      .select("id, status, discarded_at, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at, supplier_id, checked_at, uploaded_by, coded_by, bank_verified_by")
       .eq("id", id)
       .eq("tenant_id", ctx.tenant.id)
       .maybeSingle(),
@@ -173,7 +175,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           supplier={inv.supplier_name_raw}
           amount={amount}
           dueDate={inv.due_date}
-          chips={[{ tone: STATUS_DISPLAY[status].tone, label: STATUS_DISPLAY[status].label }, ...(reqLabel ? [{ tone: reqLabel.tone, label: reqLabel.text }] : [])]}
+          chips={[inv.discarded_at ? { tone: "neutral", label: "Dropped: not an invoice" } : { tone: STATUS_DISPLAY[status].tone, label: STATUS_DISPLAY[status].label }, ...(reqLabel ? [{ tone: reqLabel.tone, label: reqLabel.text }] : [])]}
         />
       }
       document={<DocumentPane fileUrl={inv.file_path ? `/api/invoices/${inv.id}/file` : null} title={`Invoice document ${ref}`} />}

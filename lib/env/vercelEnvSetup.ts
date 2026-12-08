@@ -48,6 +48,23 @@ export const PROMPTED: { name: string; label: string; hidden: boolean; sensitive
   { name: "XERO_CLIENT_SECRET", label: "Xero client secret", hidden: true, sensitive: true },
 ];
 
+/**
+ * Email intake (stage C), set on their own with `npm run vercel:env:inbound` so the full script (which makes new
+ * encryption keys) never has to run again. The password is yours: the same value goes into Postmark's webhook
+ * URL, so it is typed or pasted here (hidden, twice), never generated or shown.
+ */
+export const INBOUND_PROMPTED: { name: string; label: string; hidden: boolean; sensitive: boolean }[] = [
+  { name: "INBOUND_EMAIL_DOMAIN", label: "Inbound email domain for STAGING (for example in-staging.getclearpost.co.uk)", hidden: false, sensitive: false },
+  { name: "POSTMARK_INBOUND_USER", label: "Webhook user name (letters, digits, - or _; for example postmark)", hidden: false, sensitive: false },
+  { name: "POSTMARK_INBOUND_PASSWORD", label: "Webhook password (32+ random letters and digits; the same one you will put in Postmark)", hidden: true, sensitive: true },
+];
+
+/** The webhook URL to give Postmark, with the password left as a placeholder (it is never printed). */
+export function inboundWebhookUrl(baseUrl: string, user: string): string {
+  const u = new URL("/api/intake/postmark", baseUrl);
+  return `${u.protocol}//${user}:<your webhook password>@${u.host}${u.pathname}`;
+}
+
 /** Fresh random secrets, made here and sent straight to Vercel: never printed, never saved. */
 export function generatedSecrets(random: (n: number) => Buffer = randomBytes): Record<string, string> {
   const key = () => random(32).toString("base64");
@@ -56,7 +73,7 @@ export function generatedSecrets(random: (n: number) => Buffer = randomBytes): R
 
 /** What each name is sent as: secrets are Sensitive (unreadable afterwards), plain settings are not. */
 export function specsFor(values: Record<string, string>): Spec[] {
-  const secretNames = new Set(["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "XERO_CLIENT_SECRET", "ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET", "MARKETING_LEAD_SECRET"]);
+  const secretNames = new Set(["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "XERO_CLIENT_SECRET", "ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET", "MARKETING_LEAD_SECRET", "POSTMARK_INBOUND_PASSWORD"]);
   return Object.keys(values).map((name) => ({ name, sensitive: secretNames.has(name) }));
 }
 

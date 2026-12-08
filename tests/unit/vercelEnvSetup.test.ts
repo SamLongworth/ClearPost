@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkDeployConfig } from "@/lib/env/deployConfig";
-import { addArgs, fixedValues, generatedSecrets, normaliseBaseUrl, PROMPTED, sendAll, specsFor, type Runner } from "@/lib/env/vercelEnvSetup";
+import { addArgs, fixedValues, generatedSecrets, INBOUND_PROMPTED, inboundWebhookUrl, normaliseBaseUrl, PROMPTED, sendAll, specsFor, type Runner } from "@/lib/env/vercelEnvSetup";
 
 const BASE = "https://clearpost-abc.vercel.app";
 // Throwaway values made up in this test, never real settings.
@@ -121,5 +121,19 @@ describe("the script itself", () => {
     const r = spawnSync(process.execPath, ["scripts/vercel-env-setup.mts"], { encoding: "utf8", input: "", env: { ...process.env, VERCEL_CLI: "node -e process.exit(7)" } });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("needs an interactive terminal");
+  });
+});
+
+describe("email intake settings (npm run vercel:env:inbound)", () => {
+  it("asks for the domain, the user and the password; only the password is hidden and secret", () => {
+    expect(INBOUND_PROMPTED.map((p) => [p.name, p.hidden])).toEqual([["INBOUND_EMAIL_DOMAIN", false], ["POSTMARK_INBOUND_USER", false], ["POSTMARK_INBOUND_PASSWORD", true]]);
+    expect(specsFor({ POSTMARK_INBOUND_PASSWORD: "x", POSTMARK_INBOUND_USER: "y", INBOUND_EMAIL_DOMAIN: "z" })).toEqual([
+      { name: "POSTMARK_INBOUND_PASSWORD", sensitive: true },
+      { name: "POSTMARK_INBOUND_USER", sensitive: false },
+      { name: "INBOUND_EMAIL_DOMAIN", sensitive: false },
+    ]);
+  });
+  it("shows the webhook URL with the password as a placeholder, never the value", () => {
+    expect(inboundWebhookUrl("https://clearpost-abc.vercel.app", "postmark")).toBe("https://postmark:<your webhook password>@clearpost-abc.vercel.app/api/intake/postmark");
   });
 });

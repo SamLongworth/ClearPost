@@ -54,7 +54,9 @@ select set_eq(
         -- department approval (phase 2)
         'is_staff', 'request_department_approval', 'cancel_department_request', 'department_approve', 'department_reject',
         'portal_requests', 'portal_invoice', 'portal_document_path', 'tenant_budget_holders', 'authorize_budget_holder_invite', 'remove_budget_holder',
-        'rename_department', 'set_budget_holder_department'],
+        'rename_department', 'set_budget_holder_department',
+        -- email intake (stage C): the address, admins with two-step verification only (240-series test 250)
+        'inbound_token_for_admin'],
   'users can call only the reviewed functions (role checks, member names, log_event, the decision functions)');
 select is((select count(*) from information_schema.views where table_schema = 'public'), 0::bigint, 'the app exposes no views');
 

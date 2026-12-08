@@ -55,6 +55,10 @@ const prodEnv = (over: Record<string, string | undefined> = {}) =>
     MARKETING_PI_INSURANCE: "false",
     MARKETING_LEAD_SECRET: "m".repeat(40),
     NEXT_PUBLIC_SITE_URL: "https://www.example.test",
+    // Email intake (required in production).
+    POSTMARK_INBOUND_USER: "postmark",
+    POSTMARK_INBOUND_PASSWORD: randomBytes(24).toString("hex"),
+    INBOUND_EMAIL_DOMAIN: "in.example.test",
     ...over,
   });
 const errorsFor = (env: Record<string, string | undefined>, phase: "build" | "runtime" = "build") => checkDeployConfig(env, phase).errors;
@@ -190,6 +194,7 @@ describe("deployment guard", () => {
     one({ USD_GBP_RATE: "" }, "USD_GBP_RATE");
     one({ EMAIL_TRANSPORT: "postmark" }, "EMAIL_TRANSPORT");
     one({ POSTMARK_INBOUND_USER: "postmark" }, "set together");
+    one({ POSTMARK_INBOUND_USER: "postmark", POSTMARK_INBOUND_PASSWORD: randomBytes(24).toString("hex") }, "set together");
     one({ RETENTION_MODE: "yes" }, "RETENTION_MODE");
     one({ SENTRY_DSN: "https://abc@o1.ingest.us.sentry.io/1" }, "SENTRY_DSN");
     one({ AI_FIXTURE_INDEX: "x.json" }, "AI_FIXTURE_INDEX");
@@ -255,5 +260,42 @@ describe("Xero: demo companies only outside production", () => {
     expect(await mustRefuseNonDemo(api(false), { NODE_ENV: "development" })).toBe(true);
     expect(await mustRefuseNonDemo(api(true), { CLEARPOST_ENV: "staging" })).toBe(false);
     expect(await mustRefuseNonDemo(api(false), { CLEARPOST_ENV: "production" })).toBe(false);
+  });
+});
+
+describe("email intake settings (stage C)", () => {
+  const inbound = (over: Record<string, string | undefined> = {}) => ({
+    POSTMARK_INBOUND_USER: "postmark",
+    POSTMARK_INBOUND_PASSWORD: randomBytes(24).toString("hex"),
+    INBOUND_EMAIL_DOMAIN: "in-staging.example.test",
+    ...over,
+  });
+  it("staging may leave all three unset, or set all three", () => {
+    expect(errorsFor(stagingEnv())).toEqual([]);
+    expect(errorsFor(stagingEnv(inbound()))).toEqual([]);
+  });
+  it("production refuses to deploy without email intake", () => {
+    expect(errorsFor(prodEnv())).toEqual([]);
+    const missing = errorsFor(prodEnv({ POSTMARK_INBOUND_USER: undefined, POSTMARK_INBOUND_PASSWORD: undefined, INBOUND_EMAIL_DOMAIN: undefined }));
+    expect(missing.join()).toContain("Email intake must be set up in production");
+  });
+  it("keeps staging and production on different inbound subdomains", () => {
+    expect(errorsFor(stagingEnv(inbound({ INBOUND_EMAIL_DOMAIN: "in.example.test" }))).join()).toContain('must contain "staging"');
+    expect(errorsFor(prodEnv({ INBOUND_EMAIL_DOMAIN: "in-staging.example.test" })).join()).toContain("must not be the staging inbound subdomain");
+  });
+  it("needs a long, URL-safe password and a plain host name, and never shows a value", () => {
+    const short = errorsFor(stagingEnv(inbound({ POSTMARK_INBOUND_PASSWORD: "abc123" })));
+    expect(short.join()).toContain("at least 32 random letters and digits");
+    const unsafe = "p@ss:word/with+symbols=".repeat(3);
+    const bad = errorsFor(stagingEnv(inbound({ POSTMARK_INBOUND_PASSWORD: unsafe })));
+    expect(bad.join()).toContain("POSTMARK_INBOUND_PASSWORD");
+    expect(bad.join()).not.toContain(unsafe);
+    expect(errorsFor(stagingEnv(inbound({ POSTMARK_INBOUND_USER: "user name" }))).join()).toContain("POSTMARK_INBOUND_USER must be");
+    expect(errorsFor(stagingEnv(inbound({ INBOUND_EMAIL_DOMAIN: "https://in-staging.example.test/" }))).join()).toContain("plain host name");
+    expect(errorsFor(stagingEnv(inbound({ INBOUND_LIMIT_PER_ADDRESS_PER_HOUR: "0" }))).join()).toContain("INBOUND_LIMIT_PER_ADDRESS_PER_HOUR");
+  });
+  it("the inbound password must differ from every other secret", () => {
+    const shared = randomBytes(24).toString("hex");
+    expect(errorsFor(stagingEnv(inbound({ CRON_SECRET: shared, POSTMARK_INBOUND_PASSWORD: shared }))).join()).toContain("Each secret must be different");
   });
 });

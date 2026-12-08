@@ -81,6 +81,7 @@ export function statusAfterEvent(e: ExportEvent): InvoiceStatus | null {
     case "invoice.posting_retried":
       return "approved";
     case "invoice.rejected":
+    case "invoice.discarded":
       return "rejected";
     case "invoice.sent_back":
       return "needs_review";

@@ -27,6 +27,7 @@
     "marketing:brand": "node scripts/marketing-brand-assets.mjs",
     "test:marketing": "playwright test -c playwright.marketing.config.ts && playwright test -c playwright.marketing-flags.config.ts && playwright test -c playwright.marketing-staging.config.ts",
     "vercel:env:staging": "node --no-warnings scripts/vercel-env-setup.mts",
+    "vercel:env:inbound": "node --no-warnings scripts/vercel-env-setup.mts --inbound",
     "lighthouse:marketing": "node scripts/lighthouse-marketing.mjs"
   },
   "dependencies": {

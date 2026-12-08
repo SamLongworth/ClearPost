@@ -22,6 +22,12 @@ export default async function Page() {
       )}
       {ctx.role === "admin" && (
         <p className="m-0 mt-1">
+          <Link href="/settings/email-intake">Email intake</Link>: your organisation&apos;s address for forwarding supplier invoices, Gmail confirmation codes, and
+          the last emails received.
+        </p>
+      )}
+      {ctx.role === "admin" && (
+        <p className="m-0 mt-1">
           <Link href="/settings/budget-holders">Budget holders</Link>: invite people outside the accounts team to approve invoices for their department.
         </p>
       )}

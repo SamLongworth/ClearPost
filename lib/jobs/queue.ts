@@ -9,6 +9,7 @@ import { defaultBankVerifyDeps, failBankVerification, runBankVerify } from "@/mo
 import { recheckSupplierInvoices } from "@/modules/ap/pipeline/recheck";
 import { defaultEmailJobDeps, runEmailSend } from "@/modules/ap/pipeline/emailSend";
 import { retentionModeFromEnv, runRetention } from "@/modules/ap/pipeline/retention";
+import { runInboundRetention } from "@/lib/inbound/retention";
 import { recordSystemEvent } from "@/lib/audit";
 import { enqueueJob } from "./enqueue";
 import { describeUnexpected } from "./errors";
@@ -39,6 +40,8 @@ const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<vo
     const result = await runRetention(service, job.tenant_id, { mode: retentionModeFromEnv() });
     // Counts only: never invoice contents.
     console.info(`retention ${result.mode} for tenant ${job.tenant_id}: ${result.due.length} due, ${result.deleted} deleted, ${result.kept.length} kept`);
+    const inbound = await runInboundRetention(service, job.tenant_id);
+    console.info(`inbound retention for tenant ${job.tenant_id}: ${inbound.sendersCleared} sender addresses cleared, ${inbound.codesDeleted} forwarding codes deleted`);
   },
   "email.send": (service, job) => runEmailSend(service, job.payload, job.tenant_id, defaultEmailJobDeps(service)).then(() => undefined),
   "supplier.bank_recheck": (service, job) =>

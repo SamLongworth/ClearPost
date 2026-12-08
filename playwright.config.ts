@@ -41,6 +41,8 @@ export default defineConfig({
       AI_FIXTURE_INDEX: join(OUT, "index.json"),
       // Its own throwaway key, so the run does not depend on (or touch) the bank hashes made with yours.
       BANK_HASH_KEY: randomBytes(32).toString("base64"),
+      // Email intake: the address shown under Settings > Email intake (no mail is ever received in tests).
+      INBOUND_EMAIL_DOMAIN: "in-e2e.clearpost.example.test",
     },
   },
 });
