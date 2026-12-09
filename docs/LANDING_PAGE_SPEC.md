@@ -113,8 +113,8 @@ cookies or analytics on this page. See our privacy policy." After sending, a pla
 ("We'll reply to <address> within 24 hours."), no redirect. Without JavaScript the form posts normally and the
 endpoint answers with a small HTML page.
 
-The phone number has no column of its own (migrations are not touched here): it is stored on the first line of the
-comment as `Phone: <number>`, so the two share the 500 characters (`docs/leads.md`).
+The phone number is stored in its own `phone` column (migration `20261214000040_marketing_leads_phone.sql`, which also gives
+`marketing_submit_lead` an optional sixth argument; apply it before deploying this version of the site).
 
 Protections (`app/api/marketing/lead/route.ts`, `lib/marketing/lead.ts`, `lib/marketing/leadServer.ts`), unchanged: the
 same validation in the browser and on the server; a honeypot field (filled: success, nothing stored); a signed
@@ -129,7 +129,7 @@ only outbound email path (`lib/email/send.ts`) records messages for signed-in us
 sending is built (Week 4, stage D), so there is no transport: only the hook is built, tested with a fixture sender
 (`tests/unit/marketingLeadAlert.test.ts`), and turning the flag on is refused by the production check until a
 transport exists (`LEAD_ALERT_TRANSPORT_BUILT`). The link cannot point at the single new lead: the save function
-(`marketing_submit_lead`, migration 0035) does not return the row's id, and migrations are not touched here. It points
+(`marketing_submit_lead`, migration 0035) does not return the row's id. It points
 at the leads as a whole.
 
 ## 8. Flags

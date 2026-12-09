@@ -2,7 +2,7 @@
 // timestamp, the IP hash, and the endpoint's protections.
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { ERP_OPTIONS, LIMITS, validateLead , storedComment, commentRoom } from "@/lib/marketing/lead";
+import { ERP_OPTIONS, LIMITS, validateLead  } from "@/lib/marketing/lead";
 import { MAX_AGE_MS, MIN_FILL_MS, checkFormToken, clientIp, hashIp, issueFormToken } from "@/lib/marketing/leadServer";
 
 const SECRET = "test-secret-test-secret-test-secret-12";
@@ -27,16 +27,6 @@ describe("validateLead", () => {
     }
   });
 
-  it("keeps the phone number and comment inside the 500 characters they share in the comment column", () => {
-    expect(storedComment(null, "Hello")).toBe("Hello");
-    expect(storedComment("07700 900123", null)).toBe("Phone: 07700 900123");
-    expect(storedComment("07700 900123", "Hello")).toBe("Phone: 07700 900123\nHello");
-    const phone = "07700 900123";
-    const room = commentRoom(phone);
-    expect(storedComment(phone, "x".repeat(room))!.length).toBe(500);
-    expect(validateLead({ ...good, phone, comment: "x".repeat(room) }).ok).toBe(true);
-    expect(validateLead({ ...good, phone, comment: "x".repeat(room + 1) }).ok).toBe(false);
-  });
 
   it.each(ERP_OPTIONS)("accepts %s", (erp) => {
     const r = validateLead({ ...good, erp, erpOther: erp === "Other" ? "Pastel" : "" });
@@ -165,13 +155,19 @@ describe("POST /api/marketing/lead", () => {
     expect(args).toMatchObject({ p_email: "sam@example.co.uk", p_erp: "Xero", p_erp_other: null, p_comment: null });
     expect(args.p_ip_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(args)).not.toContain("203.0.113.9");
-    expect(Object.keys(args).sort()).toEqual(["p_comment", "p_email", "p_erp", "p_erp_other", "p_ip_hash"]);
+    expect(Object.keys(args).sort()).toEqual(["p_comment", "p_email", "p_erp", "p_erp_other", "p_ip_hash", "p_phone"]);
   });
 
   it("stores Other with its system name and a comment", async () => {
     const res = await post({ ...valid(), erp: "Other", erpOther: " Pastel ", comment: "Hello" });
     expect(res.status).toBe(200);
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_erp: "Other", p_erp_other: "Pastel", p_comment: "Hello" });
+  });
+
+  it("sends the optional phone number to its own argument", async () => {
+    const res = await post({ ...valid(), phone: " 07700 900123 " });
+    expect(res.status).toBe(200);
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_phone: "07700 900123", p_comment: null });
   });
 
   it("answers a filled honeypot with a normal success and stores nothing", async () => {

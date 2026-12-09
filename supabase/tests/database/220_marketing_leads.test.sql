@@ -16,9 +16,9 @@ select ok(not has_table_privilege('authenticated', 'marketing.leads', 'delete'),
 select ok(has_table_privilege('service_role', 'marketing.leads', 'insert'), 'the service role can insert into leads');
 select ok((select relrowsecurity from pg_class where oid = 'marketing.leads'::regclass), 'row level security is on');
 select is((select count(*)::int from pg_policies where schemaname = 'marketing'), 0, 'there are no policies: nothing is reachable through RLS');
-select ok(not has_function_privilege('anon', 'public.marketing_submit_lead(text, text, text, text, text)', 'execute'), 'anon cannot run marketing_submit_lead');
-select ok(not has_function_privilege('authenticated', 'public.marketing_submit_lead(text, text, text, text, text)', 'execute'), 'authenticated cannot run marketing_submit_lead');
-select ok(has_function_privilege('service_role', 'public.marketing_submit_lead(text, text, text, text, text)', 'execute'), 'the service role can run marketing_submit_lead');
+select ok(not has_function_privilege('anon', 'public.marketing_submit_lead(text, text, text, text, text, text)', 'execute'), 'anon cannot run marketing_submit_lead');
+select ok(not has_function_privilege('authenticated', 'public.marketing_submit_lead(text, text, text, text, text, text)', 'execute'), 'authenticated cannot run marketing_submit_lead');
+select ok(has_function_privilege('service_role', 'public.marketing_submit_lead(text, text, text, text, text, text)', 'execute'), 'the service role can run marketing_submit_lead');
 select ok(not has_table_privilege('anon', 'marketing.leads', 'update'), 'anon cannot update leads');
 select ok(not has_table_privilege('anon', 'marketing.leads', 'delete'), 'anon cannot delete from leads');
 select ok(not has_table_privilege('public', 'marketing.leads', 'select'), 'public (every role) cannot select from leads');
@@ -33,6 +33,13 @@ select is(public.marketing_leads_ready(), true, 'marketing_leads_ready: the tabl
 select is(public.marketing_submit_lead('a@example.test', 'Xero', null, null, repeat('a', 64)), 'ok', 'a valid lead is stored');
 select is((select count(*)::int from marketing.leads where email = 'a@example.test'), 1, 'exactly one row was written');
 select is(public.marketing_submit_lead('b@example.test', 'Other', 'Pastel', 'Hello', repeat('b', 64)), 'ok', 'a lead with Other, a system name and a comment is stored');
+
+-- The optional phone number (migration 0040): stored in its own column; the five-argument call still works.
+select is(public.marketing_submit_lead('p@example.test', 'Xero', null, null, repeat('f', 64), '07700 900123'), 'ok', 'a lead with a phone number is stored');
+select is((select phone from marketing.leads where email = 'p@example.test'), '07700 900123', 'the phone number is in its own column');
+select is((select phone from marketing.leads where email = 'a@example.test'), null, 'a lead without one has a null phone');
+select throws_ok($select public.marketing_submit_lead('c@example.test', 'Xero', null, null, repeat('c', 64), '123')$, '23514', null, 'a phone number under 7 characters is rejected');
+select throws_ok($select public.marketing_submit_lead('c@example.test', 'Xero', null, null, repeat('c', 64), repeat('1', 31))$, '23514', null, 'a phone number over 30 characters is rejected');
 
 -- Constraints reject bad values.
 select throws_ok($$select public.marketing_submit_lead('c@example.test', 'Pastel', null, null, repeat('c', 64))$$, '23514', null, 'an accounting system outside the six is rejected');

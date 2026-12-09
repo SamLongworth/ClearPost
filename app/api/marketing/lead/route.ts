@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { storedComment, validateLead } from "@/lib/marketing/lead";
+import { validateLead } from "@/lib/marketing/lead";
 import { sendLeadAlert } from "@/lib/marketing/leadAlert";
 import { leadLog, writeLeadLog, type LeadStage } from "@/lib/marketing/leadLog";
 import { checkFormToken, clientIp, hashIp, leadSecret } from "@/lib/marketing/leadServer";
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
     return stop(req, "client", 500, notSent, { error: e });
   }
   try {
-    const { data, error } = await client.rpc("marketing_submit_lead", { p_email: email, p_erp: erp, p_erp_other: erpOther, p_comment: storedComment(phone, comment), p_ip_hash: ipHash });
+    const { data, error } = await client.rpc("marketing_submit_lead", { p_email: email, p_erp: erp, p_erp_other: erpOther, p_comment: comment, p_ip_hash: ipHash, p_phone: phone });
     if (error) {
       reportServerError(new Error(`marketing lead: insert failed (${error.code || "no code"})`));
       return stop(req, "database_insert", 500, notSent, { db: error });

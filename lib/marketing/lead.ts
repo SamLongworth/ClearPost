@@ -6,17 +6,6 @@ export type Erp = (typeof ERP_OPTIONS)[number];
 
 export const LIMITS = { email: 254, phone: 30, erpOther: 100, comment: 500 } as const;
 
-/** The phone number is stored at the top of the comment (the table has no phone column), so the two share the 500. */
-export const PHONE_PREFIX = "Phone: ";
-export function commentRoom(phone: string | null): number {
-  return phone ? LIMITS.comment - PHONE_PREFIX.length - phone.length - 1 : LIMITS.comment;
-}
-/** What is stored in the comment column: the phone number on the first line, then the visitor's comment. */
-export function storedComment(phone: string | null, comment: string | null): string | null {
-  if (!phone) return comment;
-  return PHONE_PREFIX + phone + (comment ? "\n" + comment : "");
-}
-
 export type LeadField = "email" | "phone" | "erp" | "erpOther" | "comment";
 export type LeadErrors = Partial<Record<LeadField, string>>;
 export type Lead = { email: string; phone: string | null; erp: Erp; erpOther: string | null; comment: string | null };
@@ -62,7 +51,7 @@ export function validateLead(raw: Record<string, unknown>): LeadResult {
   const c = text(raw.comment).replace(/\r\n?/g, "\n").trim();
   let comment: string | null = null;
   if (c) {
-    if (c.length > commentRoom(phone)) errors.comment = `Use ${commentRoom(phone)} characters or fewer.`;
+    if (c.length > LIMITS.comment) errors.comment = `Use ${LIMITS.comment} characters or fewer.`;
     else if (CONTROL.test(c)) errors.comment = "Use plain text only.";
     else comment = c;
   }

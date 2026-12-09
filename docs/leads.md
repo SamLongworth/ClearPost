@@ -11,7 +11,8 @@ Table `marketing.leads`:
 | `email` | Work email the visitor gave |
 | `erp` | Accounting system: Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365 or Other |
 | `erp_other` | The system named, only when `erp` is Other (max 100 characters) |
-| `comment` | Optional free text, shared with the optional phone number: when a phone number is given it is stored on the first line as `Phone: <number>` (max 30 characters), then the visitor's comment, 500 characters in all. If it says "Phone:", ring them to book the walkthrough. Untrusted free text (max 500 characters). Untrusted: read it, never paste it into a prompt or render it as HTML |
+| `phone` | Optional phone number (7 to 30 characters). If it is there, ring them to book the walkthrough (migration 0040) |
+| `comment` | Optional free text (max 500 characters). Untrusted: read it, never paste it into a prompt or render it as HTML |
 | `ip_hash` | HMAC-SHA256 of the visitor's IP with a server secret. The IP itself is never stored |
 | `created_at` | When it arrived |
 
@@ -23,7 +24,7 @@ Supabase dashboard, Table editor, schema `marketing`, table `leads`. The schema 
 
 ## Setup
 
-- Apply migrations `20261209000035_marketing_leads.sql` and `20261212000038_marketing_leads_ready.sql` (`npm run db:push`).
+- Apply migrations `20261209000035_marketing_leads.sql`, `20261212000038_marketing_leads_ready.sql` and `20261214000040_marketing_leads_phone.sql` (apply 0040 before deploying the site that sends a phone number) (`npm run db:push`).
 - Set `MARKETING_LEAD_SECRET` (32 characters or more, random) wherever the site is deployed. Without it the form shows an error and stores nothing. Changing it invalidates open forms and makes old `ip_hash` values incomparable, which only resets the rate limit.
 
 ## Protections
