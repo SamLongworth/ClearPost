@@ -133,6 +133,19 @@ npm run demo:seed
 Optional: `DEMO_SLUG` (default `demo-sample`; it refuses a slug that exists) and `DEMO_NAME`. Whether the demo
 lives in production or only on staging is still your decision (week 4 plan, question 11).
 
+## Review test organisation (end-to-end review)
+
+`npm run staging:review-org` (`tasks/stagingReviewOrg.task.ts`) creates **Review Test Ltd (fake)** (slug
+`review-test-org`) on staging: the sample invoices of the demo organisation and four test accounts, one per role
+(admin, approver, viewer, budget holder, all `clearpost.review.*@example.com`), each with a random password and
+two-step verification already set up. Set `REVIEW_SUPABASE_URL`, `REVIEW_SUPABASE_SERVICE_ROLE_KEY`,
+`REVIEW_SUPABASE_ANON_KEY` and `REVIEW_CONFIRM_REF` (the staging ref again) in your own terminal. Only the
+staging project or the local stack is accepted; it refuses if any of it already exists. Passwords and two-step
+keys go to `test-accounts/staging-review.local.json` (git-ignored, never printed). No Xero, email or AI.
+
+To remove it: `npm run ops:offboard` with `OFFBOARD_SLUG=review-test-org`, first `OFFBOARD_STEP=stop`, then
+`OFFBOARD_STEP=purge` with `OFFBOARD_MIN_DAYS=0` and `OFFBOARD_DELETE_USERS=yes`.
+
 ## Volume test (stage E)
 
 `npm run test:volume` (local stack only): 500 synthetic invoices at once through intake, reading (fixture mode) and

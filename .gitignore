@@ -21,3 +21,6 @@ evals/reports/
 
 # Client data exports made by npm run ops:offboard (never committed)
 /exports/
+
+# Test-account passwords and two-step keys made by npm run staging:review-org (never committed)
+/test-accounts/
