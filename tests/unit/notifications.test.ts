@@ -118,7 +118,7 @@ describe("the Postmark transport", () => {
     for (const a of ["sam@getclearpost.com", "anna@clearpost.co.uk", "b@examples.com", "c@testing.co.uk"]) expect(isReservedAddress(a)).toBe(false);
   });
   it("the setup script asks for the sender and the token; only the token is hidden and secret", () => {
-    expect(EMAIL_PROMPTED.map((p) => [p.name, p.hidden])).toEqual([["POSTMARK_FROM_ADDRESS", false], ["POSTMARK_SERVER_TOKEN", true]]);
+    expect(EMAIL_PROMPTED.map((p) => [p.name, p.hidden])).toEqual([["POSTMARK_FROM_ADDRESS", false], ["POSTMARK_SERVER_TOKEN", true], ["OPERATOR_ALERT_EMAIL", false]]);
     expect(specsFor({ EMAIL_TRANSPORT: "postmark", POSTMARK_FROM_ADDRESS: "a", POSTMARK_SERVER_TOKEN: "b" })).toEqual([
       { name: "EMAIL_TRANSPORT", sensitive: false },
       { name: "POSTMARK_FROM_ADDRESS", sensitive: false },

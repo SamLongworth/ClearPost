@@ -222,6 +222,10 @@ export function emailEnvProblems(env: Env, target: "staging" | "production" | nu
   const transport = (env.EMAIL_TRANSPORT ?? "outbox").trim() || "outbox";
   if (transport !== "outbox" && transport !== "postmark") out.push('EMAIL_TRANSPORT must be "outbox" or "postmark".');
   if (target === "production" && transport !== "postmark") out.push('EMAIL_TRANSPORT must be "postmark" in production (notification emails are required).');
+  // Operator alerts and the daily summary (stage F) go to this address. Required in production.
+  const operator = env.OPERATOR_ALERT_EMAIL?.trim() ?? "";
+  if (operator && (!/^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(operator) || operator.length > 320)) out.push("OPERATOR_ALERT_EMAIL must be a plain email address (yours, for operator alerts).");
+  if (target === "production" && !operator) out.push("OPERATOR_ALERT_EMAIL must be set in production, so you hear about stopped jobs, Xero problems and AI spend.");
   const token = env.POSTMARK_SERVER_TOKEN?.trim() ?? "";
   const from = env.POSTMARK_FROM_ADDRESS?.trim() ?? "";
   if (transport === "postmark") {

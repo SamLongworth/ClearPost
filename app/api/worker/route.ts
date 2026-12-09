@@ -2,6 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { runWorker, scheduleDueWork } from "@/lib/jobs/queue";
 import { createServiceClient } from "@/lib/supabase/service";
+import { recordHeartbeat } from "@/lib/ops/heartbeat";
+import { defaultOpsDeps, runOpsChecks } from "@/modules/ops/alerts";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -19,7 +21,14 @@ function authorised(req: NextRequest): boolean {
 export async function GET(req: NextRequest) {
   if (!authorised(req)) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const service = createServiceClient();
+  await recordHeartbeat(service);
   await scheduleDueWork(service);
-  const { processed } = await runWorker(service, { workerId: `cron-${Date.now()}`, budgetMs: 50_000 });
+  // Operator alerts and the daily summary (stage F). Never allowed to stop the worker itself.
+  try {
+    await runOpsChecks(service, defaultOpsDeps());
+  } catch {
+    console.error("[ops] the operator checks failed this run");
+  }
+  const { processed } = await runWorker(service, { workerId: `cron-${Date.now()}`, budgetMs: 45_000 });
   return NextResponse.json({ processed });
 }

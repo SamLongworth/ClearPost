@@ -90,7 +90,7 @@ Design and rules: `docs/inbound-email.md`. Setup: `docs/deployment-checklist.md`
   default 30) caps the damage. Giving a client a new address is an operator database change for now
   (`update public.tenants set inbound_token = replace(gen_random_uuid()::text, '-', '') where slug = '<slug>'`, with
   the service role, outside the app); the client then updates their forwarding. A button for this is not built.
-- **Stopping intake for a client** (offboarding, stage G): the same token change stops their old address.
+- **Stopping intake for a client** (offboarding): `npm run ops:offboard` with `OFFBOARD_STEP=stop`; see `docs/offboarding.md`.
 - **Retention:** sender addresses on the inbound log are cleared after 30 days and Gmail confirmation codes
   deleted after 7, by the daily retention job (whatever `RETENTION_MODE` says; it removes no invoice and no audit
   line).
@@ -132,3 +132,13 @@ lives in production or only on staging is still your decision (week 4 plan, ques
 
 `npm run test:volume` (local stack only): 500 synthetic invoices at once through intake, reading (fixture mode) and
 the checks, timed. It writes `docs/volume-test.md`. `VOLUME_COUNT` changes the size.
+
+## Monitoring, alerts and backups (stage F)
+
+`docs/monitoring.md`: what is watched (health check with the worker heartbeat, Sentry, operator alert emails and
+the daily summary), the uptime monitor to set up, backups, and the restore drill (`npm run ops:check-database`).
+
+## Offboarding a client (stage G)
+
+`docs/offboarding.md`: stop, export, purge, with `npm run ops:offboard`.
+

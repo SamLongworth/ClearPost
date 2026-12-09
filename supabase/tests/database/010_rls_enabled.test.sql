@@ -12,7 +12,9 @@ select is(
 
 select is(
   (select count(*) from information_schema.tables t
-    where t.table_schema = 'public' and t.table_type = 'BASE TABLE' and t.table_name <> 'tenants'
+    where t.table_schema = 'public' and t.table_type = 'BASE TABLE'
+      -- tenants itself, and the operator's server-wide tables (migration 0043: no client data, no user grants)
+      and t.table_name not in ('tenants', 'ops_heartbeats', 'ops_alerts')
       and not exists (
         select 1 from information_schema.columns c
          where c.table_schema = 'public' and c.table_name = t.table_name and c.column_name = 'tenant_id')),

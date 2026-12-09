@@ -60,6 +60,7 @@ const prodEnv = (over: Record<string, string | undefined> = {}) =>
     EMAIL_TRANSPORT: "postmark",
     POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-0000000000aa",
     POSTMARK_FROM_ADDRESS: "notifications@clearpost.co.uk",
+    OPERATOR_ALERT_EMAIL: "operator@clearpost.co.uk",
     // Email intake (required in production).
     POSTMARK_INBOUND_USER: "postmark",
     POSTMARK_INBOUND_PASSWORD: randomBytes(24).toString("hex"),

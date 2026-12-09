@@ -66,6 +66,7 @@ export const INBOUND_PROMPTED: { name: string; label: string; hidden: boolean; s
 export const EMAIL_PROMPTED: { name: string; label: string; hidden: boolean; sensitive: boolean }[] = [
   { name: "POSTMARK_FROM_ADDRESS", label: "Sender address (on your confirmed Postmark domain, for example notifications@getclearpost.co.uk)", hidden: false, sensitive: false },
   { name: "POSTMARK_SERVER_TOKEN", label: "Postmark server API token (Clearpost Staging > API Tokens)", hidden: true, sensitive: true },
+  { name: "OPERATOR_ALERT_EMAIL", label: "Your address for operator alerts and the daily summary (on your own domain until Postmark approves you)", hidden: false, sensitive: false },
 ];
 
 /** The webhook URL to give Postmark, with the password left as a placeholder (it is never printed). */

@@ -29,10 +29,11 @@ export function supabaseInboundDeps(service: SupabaseClient, env: Record<string,
     limits: inboundLimitsFromEnv(env),
 
     async tenantByToken(token) {
-      const { data, error } = await service.from("tenants").select("id").eq("inbound_token", token).limit(2);
+      const { data, error } = await service.from("tenants").select("id, intake_enabled").eq("inbound_token", token).limit(2);
       if (error) throw new PersistenceError("the tenant", error.code, "load");
-      // inbound_token is unique, so this is one row or none; anything else is treated as no match.
-      return data?.length === 1 ? { id: data[0].id as string } : null;
+      // inbound_token is unique, so this is one row or none; anything else is treated as no match. An
+      // organisation whose intake was stopped (offboarding) answers exactly like an unknown address.
+      return data?.length === 1 && data[0].intake_enabled !== false ? { id: data[0].id as string } : null;
     },
 
     async claimMessage({ tenantId, providerMessageId, fromAddress, emailMessageHash }) {
