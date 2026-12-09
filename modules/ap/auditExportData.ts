@@ -1,4 +1,5 @@
 import "server-only";
+import { arrivalText } from "./detail";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordUserEvent } from "@/lib/audit";
 import { isStaffRole } from "@/lib/auth/roles";
@@ -25,7 +26,7 @@ export async function loadAuditExport(supabase: SupabaseClient, invoiceId: strin
 
   const { data: inv } = await supabase
     .from("invoices")
-    .select("id, tenant_id, supplier_name_raw, invoice_number, gross, currency, status")
+    .select("id, tenant_id, supplier_name_raw, invoice_number, gross, currency, status, source, received_at, uploaded_by, inbound_message_id")
     .eq("id", invoiceId)
     .maybeSingle();
   if (!inv) return null;
@@ -56,6 +57,10 @@ export async function loadAuditExport(supabase: SupabaseClient, invoiceId: strin
   people.set(uid, { name: me.name, role: ROLE_WORDS[mine.role as string] ?? me.role });
 
   const evs = (events.data ?? []) as ExportEvent[];
+  const sender = inv.inbound_message_id
+    ? (((await supabase.from("inbound_messages").select("from_address").eq("id", inv.inbound_message_id as string).eq("tenant_id", tenantId).maybeSingle()).data?.from_address as string | null) ?? null)
+    : null;
+  const uploader = inv.uploaded_by ? (people.get(inv.uploaded_by as string)?.name ?? null) : null;
 
   const status = inv.status as InvoiceStatus;
   const gross = inv.gross as number | string | null;
@@ -66,6 +71,7 @@ export async function loadAuditExport(supabase: SupabaseClient, invoiceId: strin
     invoiceNumber: (inv.invoice_number as string | null) ?? "No number",
     amount,
     status: STATUS_DISPLAY[status]?.label ?? status,
+    arrived: arrivalText({ source: inv.source as string | null, receivedAt: inv.received_at as string, uploader, from: sender }, formatDateTime),
     exportedBy: `${me.name} (${people.get(uid)?.role ?? me.role})`,
     exportedAtUtc: now.toISOString(),
     exportedAtLondon: formatDateTime(now),

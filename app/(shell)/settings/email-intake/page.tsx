@@ -138,7 +138,7 @@ export default async function EmailIntakePage() {
               {((messages ?? []) as Message[]).map((m) => (
                 <tr key={m.id} className="border-t border-divider align-top">
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums">{formatDateTime(m.received_at)}</td>
-                  <td className="px-4 py-2 [overflow-wrap:anywhere]">{m.from_address ?? <span className="text-muted">removed</span>}</td>
+                  <td className="break-words px-4 py-2">{m.from_address ?? <span className="text-muted">removed</span>}</td>
                   <td className="whitespace-nowrap px-4 py-2">
                     {STATUS_TEXT[m.status] ?? m.status}
                     {m.accepted_count > 0 ? ` (${m.accepted_count})` : ""}

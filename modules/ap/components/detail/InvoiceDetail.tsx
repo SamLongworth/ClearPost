@@ -62,6 +62,7 @@ export function InvoiceHeaderBand({
   amount,
   dueDate,
   chips,
+  arrival,
   plainLinks,
 }: {
   reference: string;
@@ -70,6 +71,8 @@ export function InvoiceHeaderBand({
   amount: string;
   dueDate: string | null;
   chips: { tone: ChipTone; label: string }[];
+  /** How the invoice arrived: by email (and from whom) or uploaded (and by whom), and when. */
+  arrival?: string;
   /** Plain anchors instead of Next's Link: for the marketing site only. */
   plainLinks?: boolean;
 }) {
@@ -135,6 +138,14 @@ export function InvoiceHeaderBand({
             ))}
           </dd>
         </div>
+        {arrival && (
+          <div className="flex min-w-0 flex-col gap-1">
+            <dt className="text-[12px] text-on-frame-muted">Arrived</dt>
+            <dd className="m-0 break-words text-[13px] leading-tight tabular-nums" data-testid="invoice-arrival">
+              {arrival}
+            </dd>
+          </div>
+        )}
       </dl>
     </nav>
   );

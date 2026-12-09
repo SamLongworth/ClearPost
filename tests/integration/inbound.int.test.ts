@@ -246,6 +246,8 @@ describe("not an invoice", () => {
     expect((await service.storage.from(INVOICE_BUCKET).download(`${t.id}/${id}`)).error).not.toBeNull();
     expect((await service.from("invoice_bank_details").select("invoice_id", { count: "exact", head: true }).eq("invoice_id", id)).count).toBe(0);
     expect((await events(t.id, id)).map((e) => e.event_type)).toEqual(expect.arrayContaining(["invoice.discarded", "invoice.file_deleted"]));
+    const received = (await events(t.id, id)).find((e) => e.event_type === "invoice.received");
+    expect((received!.detail as { summary: string }).summary).toBe("Invoice received by email. 1 page."); // never reads as an upload
     expect((await service.from("jobs").select("id", { count: "exact", head: true }).eq("tenant_id", t.id).in("type", ["invoice.check", "invoice.post"])).count).toBe(0);
     // Hidden: not in the open queue, and not a search result (the search filters discarded_at).
     expect((await service.from("invoices").select("id").eq("tenant_id", t.id).is("discarded_at", null)).data).toEqual([]);

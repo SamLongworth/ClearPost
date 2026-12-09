@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auditCsv, buildExportRows, COLUMNS, COMMENT_NOT_KEPT, csvCell, exportFileName, pairComments, statusAfterEvent, toCsv, type ExportEvent, type Person } from "@/modules/ap/auditExport";
+import { arrivalText } from "@/modules/ap/detail";
 
 const london = (iso: string) => `L:${iso.slice(11, 19)}`;
 const ev = (t: string, type: string, over: Partial<ExportEvent> = {}): ExportEvent => ({ created_at: `2026-12-01T${t}.000Z`, event_type: type, actor_type: "system", actor_id: null, detail: null, ...over });
@@ -121,16 +122,16 @@ describe("buildExportRows", () => {
 });
 
 describe("auditCsv", () => {
-  const header = { supplier: "=Ashgrove Facilities", invoiceNumber: "AFM-0198", amount: "£4,320.00", status: "Flagged", exportedBy: "Sam Longworth (admin)", exportedAtUtc: "2026-12-07T10:00:00.000Z", exportedAtLondon: "7 Dec 2026 10:00:00", sample: true };
+  const header = { supplier: "=Ashgrove Facilities", invoiceNumber: "AFM-0198", amount: "£4,320.00", status: "Flagged", arrived: "By email from accounts@ashgrove.example.test, 1 Dec 2026 09:00:00", exportedBy: "Sam Longworth (admin)", exportedAtUtc: "2026-12-07T10:00:00.000Z", exportedAtLondon: "7 Dec 2026 10:00:00", sample: true };
 
   it("header rows, then the column headings, then one row per event", () => {
     const csv = auditCsv(header, buildExportRows([ev("09:00:00", "invoice.received", { detail: { summary: "Received by email" } })], people, [], london));
     const lines = csv.slice(1).split("\r\n");
     expect(lines[0]).toBe('"Audit trail","Sample data"');
     expect(lines[1]).toBe("\"Supplier\",\"'=Ashgrove Facilities\""); // neutralised, even in the header
-    expect(lines.slice(2, 7)).toEqual(['"Invoice number","AFM-0198"', '"Amount","£4,320.00"', '"Current status","Flagged"', '"Exported by","Sam Longworth (admin)"', '"Exported at","2026-12-07T10:00:00.000Z (7 Dec 2026 10:00:00 London)"']);
-    expect(lines[8]).toBe(COLUMNS.map((c) => `"${c}"`).join(","));
-    expect(lines[9]).toBe('"2026-12-01T09:00:00.000Z","L:09:00:00","Received","Received by email","System","","Processing",""'); // the status labels are the app's own ("received" shows as "Processing")
+    expect(lines.slice(2, 8)).toEqual(['"Invoice number","AFM-0198"', '"Amount","£4,320.00"', '"Current status","Flagged"', '"Arrived","By email from accounts@ashgrove.example.test, 1 Dec 2026 09:00:00"', '"Exported by","Sam Longworth (admin)"', '"Exported at","2026-12-07T10:00:00.000Z (7 Dec 2026 10:00:00 London)"']);
+    expect(lines[9]).toBe(COLUMNS.map((c) => `"${c}"`).join(","));
+    expect(lines[10]).toBe('"2026-12-01T09:00:00.000Z","L:09:00:00","Received","Received by email","System","","Processing",""'); // the status labels are the app's own ("received" shows as "Processing")
   });
 
   it("never exports an event's raw payload: only its own summary line", () => {
@@ -174,5 +175,18 @@ describe("pairComments (shared by the screen and the export)", () => {
     expect(buildExportRows(events, people, sources, london).map((r) => r.comment)).toEqual(["first hold", "second hold", "ok to pay"]);
     // With nothing kept for an event that says it had a note, both say so.
     expect(pairComments([events[1]], [])).toEqual([COMMENT_NOT_KEPT]);
+  });
+});
+
+describe("arrivalText: how an invoice arrived", () => {
+  const when = (iso: string) => `at ${iso.slice(11, 16)}`;
+  it("by email, with the sender while it is kept", () => {
+    expect(arrivalText({ source: "email", receivedAt: "2026-12-09T19:14:42Z", uploader: null, from: "accounts@supplier.example.test" }, when)).toBe("By email from accounts@supplier.example.test, at 19:14");
+    expect(arrivalText({ source: "email", receivedAt: "2026-12-09T19:14:42Z", uploader: null, from: null }, when)).toBe("By email, at 19:14");
+  });
+  it("uploaded, with the person's name; never says uploaded for an emailed invoice", () => {
+    expect(arrivalText({ source: "upload", receivedAt: "2026-12-07T23:16:08Z", uploader: "Sam Longworth", from: null }, when)).toBe("Uploaded by Sam Longworth, at 23:16");
+    expect(arrivalText({ source: "upload", receivedAt: "2026-12-07T23:16:08Z", uploader: null, from: null }, when)).toBe("Uploaded by a team member, at 23:16");
+    expect(arrivalText({ source: "email", receivedAt: "2026-12-09T19:14:42Z", uploader: "Sam Longworth", from: null }, when)).not.toContain("Uploaded");
   });
 });

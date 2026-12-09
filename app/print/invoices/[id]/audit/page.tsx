@@ -50,6 +50,7 @@ export default async function AuditPrintPage({ params }: { params: Promise<{ id:
           ["Invoice number", h.invoiceNumber],
           ["Amount", h.amount],
           ["Current status", h.status],
+          ["Arrived", h.arrived],
           ["Exported by", h.exportedBy],
           ["Exported at", `${h.exportedAtLondon} London (${h.exportedAtUtc})`],
         ].map(([k, v]) => (

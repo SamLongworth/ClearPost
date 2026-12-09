@@ -11,7 +11,7 @@ import { DepartmentApproval, type HolderOption, type RequestView } from "@/modul
 import { departmentLabel } from "@/modules/approvals/labels";
 import { pairComments, type ExportEvent } from "@/modules/ap/auditExport";
 import { loadCommentSources } from "@/modules/ap/auditExportData";
-import { CODING_EDITABLE, approvalState, auditLine, detailChecks, extractedFields, queuePosition, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
+import { CODING_EDITABLE, approvalState, arrivalText, auditLine, detailChecks, extractedFields, queuePosition, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
 import { OPEN_STATUSES, STATUS_DISPLAY, type InvoiceStatus } from "@/modules/ap/status";
 
 export const metadata: Metadata = { title: "Invoice" };
@@ -22,6 +22,10 @@ type Row = DetailInvoice & {
   id: string;
   /** Set when an emailed document was dropped as not an invoice (it is then closed as rejected). */
   discarded_at: string | null;
+  /** How it arrived: "upload" or "email", when, and the inbound email it came from. */
+  source: string | null;
+  received_at: string;
+  inbound_message_id: string | null;
   error: string | null;
   checks: unknown;
   file_path: string | null;
@@ -61,7 +65,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage, verification, deptRequest, departments, holders, commentSources] = await Promise.all([
     supabase
       .from("invoices")
-      .select("id, status, discarded_at, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at, supplier_id, checked_at, uploaded_by, coded_by, bank_verified_by")
+      .select("id, status, discarded_at, source, received_at, inbound_message_id, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at, supplier_id, checked_at, uploaded_by, coded_by, bank_verified_by")
       .eq("id", id)
       .eq("tenant_id", ctx.tenant.id)
       .maybeSingle(),
@@ -88,6 +92,11 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   ]);
   const inv = data as Row | null;
   if (!inv) notFound();
+
+  // The sender of an emailed invoice, while it is kept (members can read the inbound log; cleared after 30 days).
+  const sender = inv.inbound_message_id
+    ? (((await supabase.from("inbound_messages").select("from_address").eq("id", inv.inbound_message_id).eq("tenant_id", ctx.tenant.id).maybeSingle()).data?.from_address as string | null) ?? null)
+    : null;
 
   const status = inv.status as InvoiceStatus;
   const { checks, label } = detailChecks(inv.checks);
@@ -175,6 +184,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           supplier={inv.supplier_name_raw}
           amount={amount}
           dueDate={inv.due_date}
+          arrival={arrivalText({ source: inv.source, receivedAt: inv.received_at, uploader: inv.uploaded_by ? (nameById.get(inv.uploaded_by) ?? null) : null, from: sender }, formatDateTime)}
           chips={[inv.discarded_at ? { tone: "neutral", label: "Dropped: not an invoice" } : { tone: STATUS_DISPLAY[status].tone, label: STATUS_DISPLAY[status].label }, ...(reqLabel ? [{ tone: reqLabel.tone, label: reqLabel.text }] : [])]}
         />
       }

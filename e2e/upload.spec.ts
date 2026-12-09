@@ -50,6 +50,7 @@ test("upload to detail: an invoice is read, checked and shown with its document"
   // Segregation of duties: the admin uploaded this invoice, so the button is disabled and says why.
   await expect(page.getByRole("button", { name: "Approve and post draft bill to Xero" })).toBeDisabled();
   await expect(page.getByText("You uploaded this invoice, so someone else must approve it.")).toBeVisible();
+  await expect(page.getByTestId("invoice-arrival")).toHaveText(/^Uploaded by .+, \d{1,2} \w{3} \d{4}/); // the band says how it arrived
 
   // A ready invoice they did not upload or code: approve it, with a comment.
   await page.goto(`/review-queue/${run.readyId}`);

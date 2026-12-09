@@ -150,7 +150,7 @@ export function toCsv(rows: (string | number | null | undefined)[][]): string {
   return `﻿${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 
-export type ExportHeader = { supplier: string; invoiceNumber: string; amount: string; status: string; exportedBy: string; exportedAtUtc: string; exportedAtLondon: string; sample: boolean };
+export type ExportHeader = { supplier: string; invoiceNumber: string; amount: string; status: string; arrived: string; exportedBy: string; exportedAtUtc: string; exportedAtLondon: string; sample: boolean };
 
 export const COLUMNS = ["Time (UTC, ISO 8601)", "Time (London)", "Event", "Details", "Who", "Status before", "Status after", "Comment or note"];
 
@@ -161,6 +161,7 @@ export function auditCsv(header: ExportHeader, rows: ExportRow[]): string {
     ["Invoice number", header.invoiceNumber],
     ["Amount", header.amount],
     ["Current status", header.status],
+    ["Arrived", header.arrived],
     ["Exported by", header.exportedBy],
     ["Exported at", `${header.exportedAtUtc} (${header.exportedAtLondon} London)`],
     [],

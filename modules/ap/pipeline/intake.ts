@@ -7,7 +7,7 @@ import { sniffFile } from "@/lib/intake/sniff";
 import { downloadFile, ownFilePath } from "@/lib/storage/invoices";
 import { DUPLICATE_CHECKS, decideIntake } from "./decide";
 
-type InvoiceRow = { id: string; tenant_id: string; status: string; file_path: string | null; file_sha256: string | null; received_at: string };
+type InvoiceRow = { id: string; tenant_id: string; status: string; source: string | null; file_path: string | null; file_sha256: string | null; received_at: string };
 
 /**
  * Stage 1 of the pipeline: look at the stored file, hash it, short-circuit duplicates and
@@ -18,7 +18,7 @@ type InvoiceRow = { id: string; tenant_id: string; status: string; file_path: st
 export async function runIntake(service: SupabaseClient, invoiceId: string, jobTenantId: string): Promise<void> {
   const { data, error } = await service
     .from("invoices")
-    .select("id, tenant_id, status, file_path, file_sha256, received_at")
+    .select("id, tenant_id, status, source, file_path, file_sha256, received_at")
     .eq("id", invoiceId)
     .maybeSingle();
   if (error) throw new Error("Could not load the invoice.");
@@ -66,7 +66,7 @@ export async function runIntake(service: SupabaseClient, invoiceId: string, jobT
       return;
     case "accepted":
       await service.from("invoices").update({ page_count: decision.pages, status: "extracting" }).eq("id", inv.id).eq("tenant_id", inv.tenant_id);
-      await event("invoice.received", decision.pages === 1 ? "Invoice received. 1 page." : `Invoice received. ${decision.pages} pages.`, { pages: decision.pages });
+      await event("invoice.received", `Invoice received${inv.source === "email" ? " by email" : ""}. ${decision.pages === 1 ? "1 page" : `${decision.pages} pages`}.`, { pages: decision.pages, source: inv.source });
       await enqueueJob(service, { tenantId: inv.tenant_id, type: "invoice.extract", payload: { invoiceId: inv.id }, idempotencyKey: `invoice.extract:${inv.id}` });
       return;
   }

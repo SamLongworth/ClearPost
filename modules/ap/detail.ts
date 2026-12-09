@@ -127,6 +127,18 @@ export const EMAIL_EVENT_TEXT: Record<string, string> = {
 };
 
 /** One audit-trail line: our own summary text, which never contains invoice contents. */
+/**
+ * How an invoice arrived, in one line, for the header band and the audit export: "By email from
+ * accounts@supplier.co.uk, 9 Dec 2026 19:14" or "Uploaded by Sam Longworth, 7 Dec 2026 23:16". The sender is
+ * shown while it is kept (30 days); the uploader's name comes from the organisation's member list.
+ */
+export function arrivalText(a: { source: string | null; receivedAt: string; uploader: string | null; from: string | null }, when: (iso: string) => string): string {
+  const at = when(a.receivedAt);
+  if (a.source === "email") return `By email${a.from ? ` from ${a.from}` : ""}, ${at}`;
+  if (a.source === "upload") return `Uploaded by ${a.uploader ?? "a team member"}, ${at}`;
+  return `Received ${at}`;
+}
+
 export function auditLine(e: AuditEvent): string {
   const summary = typeof e.detail?.summary === "string" ? e.detail.summary : null;
   return summary ?? EVENT_TEXT[e.event_type] ?? e.event_type;
