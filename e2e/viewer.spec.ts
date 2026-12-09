@@ -70,8 +70,13 @@ test.describe("review queue and invoice detail (viewer)", () => {
   });
 
   test("another tenant's invoice and its file are not found", async ({ page }) => {
+    // The page streams behind its loading placeholder, so Next.js has already sent 200 when it finds nothing; it
+    // then shows "not found", marked noindex. What matters: nothing of the invoice is shown.
     const res = await page.goto(`/review-queue/${OTHER_TENANT_ID}`);
-    expect(res?.status()).toBe(404);
+    expect([200, 404]).toContain(res?.status());
+    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    expect(await page.locator('meta[name="robots"]').first().getAttribute("content")).toContain("noindex");
+    await expect(page.getByTestId("page-loading")).toHaveCount(0);
     const file = await page.request.get(`/api/invoices/${OTHER_TENANT_ID}/file`);
     expect(file.status()).toBe(404);
   });
