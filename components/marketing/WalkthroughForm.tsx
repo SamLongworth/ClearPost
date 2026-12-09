@@ -6,7 +6,7 @@ import { ERP_OPTIONS, LIMITS, validateLead, type LeadErrors, type LeadField } fr
 
 type Status = "idle" | "sending" | "done";
 
-const ORDER: LeadField[] = ["email", "erp", "erpOther", "comment"];
+const ORDER: LeadField[] = ["email", "phone", "erp", "erpOther", "comment"];
 const NOTICE = "Something went wrong and your request wasn't sent. Please try again.";
 
 /**
@@ -22,7 +22,7 @@ export function WalkthroughForm({ token }: { token: string }) {
     () => true,
     () => false,
   );
-  const [values, setValues] = useState({ email: "", erp: "", erpOther: "", comment: "" });
+  const [values, setValues] = useState({ email: "", phone: "", erp: "", erpOther: "", comment: "" });
   const [errors, setErrors] = useState<LeadErrors>({});
   const [touched, setTouched] = useState<Partial<Record<LeadField, boolean>>>({});
   const [status, setStatus] = useState<Status>("idle");
@@ -56,7 +56,7 @@ export function WalkthroughForm({ token }: { token: string }) {
     const r = validateLead(values);
     if (!r.ok) {
       setErrors(r.errors);
-      setTouched({ email: true, erp: true, erpOther: true, comment: true });
+      setTouched({ email: true, phone: true, erp: true, erpOther: true, comment: true });
       setTimeout(() => summary.current?.focus(), 0);
       return;
     }
@@ -145,6 +145,33 @@ export function WalkthroughForm({ token }: { token: string }) {
       </div>
 
       <div className="mk-field">
+        <label htmlFor="lead-phone">
+          Phone number <span className="mk-optional">Optional</span>
+        </label>
+        <input
+          id="lead-phone"
+          name="phone"
+          type="tel"
+          autoComplete="tel"
+          maxLength={LIMITS.phone}
+          value={values.phone}
+          onChange={(e) => set("phone", e.target.value)}
+          onBlur={() => blur("phone")}
+          aria-invalid={errors.phone ? true : undefined}
+          aria-describedby={errors.phone ? "lead-phone-error" : "lead-phone-hint"}
+        />
+        {errors.phone ? (
+          <p id="lead-phone-error" className="mk-error">
+            {errors.phone}
+          </p>
+        ) : (
+          <p id="lead-phone-hint" className="mk-hint">
+            If you give a phone number, we&apos;ll call you to book in.
+          </p>
+        )}
+      </div>
+
+      <div className="mk-field">
         <label htmlFor="lead-erp">Accounting system</label>
         <select
           id="lead-erp"
@@ -204,7 +231,7 @@ export function WalkthroughForm({ token }: { token: string }) {
         <textarea
           id="lead-comment"
           name="comment"
-          rows={3}
+          rows={2}
           maxLength={LIMITS.comment}
           value={values.comment}
           onChange={(e) => set("comment", e.target.value)}

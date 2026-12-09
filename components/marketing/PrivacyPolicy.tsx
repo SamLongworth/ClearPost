@@ -29,6 +29,7 @@ export function PrivacyPolicy() {
       <h2>What the walkthrough form collects</h2>
       <ul>
         <li>Your work email address.</li>
+        <li>Your phone number, if you choose to give one (optional, up to {LIMITS.phone} characters). If you do, we will call you to book the walkthrough.</li>
         <li>Your accounting system, and its name if you choose Other (up to {LIMITS.erpOther} characters).</li>
         <li>Anything else you choose to tell us (optional, up to {LIMITS.comment} characters).</li>
         <li>The date and time you sent it.</li>

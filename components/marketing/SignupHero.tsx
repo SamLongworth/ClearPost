@@ -1,6 +1,5 @@
 import { newFormToken } from "@/lib/marketing/leadServer";
 import { GuaranteeLine } from "./OptionalBlocks";
-import { SampleInvoice } from "./SampleInvoice";
 import { WalkthroughForm } from "./WalkthroughForm";
 
 // The headline is 12 words. Do not change it, or the sub-headline or the bullets, without telling the owner:
@@ -15,8 +14,7 @@ export const BULLETS = [
 
 /**
  * The page's one job: get the visitor to send the form. Headline, sub-headline and the form come first, so on a
- * phone and a laptop they are all on the first screen; the bullets and the product image follow. From 1024 px the
- * product image sits beside the form.
+ * phone and a laptop they are all on the first screen. From 1024 px the three bullets sit beside the form.
  */
 export function SignupHero() {
   return (
@@ -37,7 +35,6 @@ export function SignupHero() {
             <li key={b}>{b}</li>
           ))}
         </ul>
-        <SampleInvoice />
       </div>
     </section>
   );

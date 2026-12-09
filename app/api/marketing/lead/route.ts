@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { validateLead } from "@/lib/marketing/lead";
+import { storedComment, validateLead } from "@/lib/marketing/lead";
 import { sendLeadAlert } from "@/lib/marketing/leadAlert";
 import { leadLog, writeLeadLog, type LeadStage } from "@/lib/marketing/leadLog";
 import { checkFormToken, clientIp, hashIp, leadSecret } from "@/lib/marketing/leadServer";
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
   const ipHash = hashIp(clientIp(req.headers));
   if (!ipHash) return stop(req, "secret", 503, unavailable, { reason: "the IP hash key could not be made" });
 
-  const { email, erp, erpOther, comment } = result.value;
+  const { email, phone, erp, erpOther, comment } = result.value;
   const notSent = { ok: false, error: "Something went wrong and your request was not sent." };
   let client: ReturnType<typeof createServiceClient>;
   try {
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
     return stop(req, "client", 500, notSent, { error: e });
   }
   try {
-    const { data, error } = await client.rpc("marketing_submit_lead", { p_email: email, p_erp: erp, p_erp_other: erpOther, p_comment: comment, p_ip_hash: ipHash });
+    const { data, error } = await client.rpc("marketing_submit_lead", { p_email: email, p_erp: erp, p_erp_other: erpOther, p_comment: storedComment(phone, comment), p_ip_hash: ipHash });
     if (error) {
       reportServerError(new Error(`marketing lead: insert failed (${error.code || "no code"})`));
       return stop(req, "database_insert", 500, notSent, { db: error });

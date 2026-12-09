@@ -112,7 +112,7 @@
 .mk-header-row {
   display: flex;
   align-items: center;
-  height: 56px;
+  height: 48px;
 }
 @media (min-width: 640px) {
   .mk-header-row {
@@ -155,7 +155,7 @@
 
 /* The sign-up block: headline, sub-headline, form, bullets, product image */
 .mk-signup {
-  padding: 24px 0 40px;
+  padding: 16px 0 40px;
 }
 @media (min-width: 640px) {
   .mk-signup {
@@ -165,21 +165,26 @@
 .mk-signup-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: 16px;
+}
+@media (min-width: 640px) {
+  .mk-signup-grid {
+    gap: 24px;
+  }
 }
 .mk-signup-head {
   max-width: 1120px;
 }
 .mk .mk-signup-title {
-  font-size: 30px;
-  line-height: 34px;
+  font-size: 28px;
+  line-height: 32px;
   text-wrap: balance;
 }
 .mk .mk-signup-sub {
-  margin-top: 12px;
+  margin-top: 10px;
   max-width: 760px;
-  font-size: 17px;
-  line-height: 26px;
+  font-size: 16px;
+  line-height: 24px;
   color: #3a4350;
 }
 @media (min-width: 640px) {
@@ -195,12 +200,11 @@
 }
 @media (min-width: 1024px) {
   .mk-signup-grid {
-    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-columns: 440px minmax(0, 1fr);
     grid-template-areas:
       "head head"
-      "form media"
-      "bullets media";
-    column-gap: 40px;
+      "form bullets";
+    column-gap: 72px;
     row-gap: 32px;
     align-items: start;
   }
@@ -213,9 +217,6 @@
   .mk-bullets {
     grid-area: bullets;
   }
-  .mk-sample-figure {
-    grid-area: media;
-  }
   .mk .mk-signup-title {
     font-size: 48px;
     line-height: 54px;
@@ -223,12 +224,6 @@
   .mk .mk-signup-sub {
     font-size: 20px;
     line-height: 30px;
-  }
-}
-@media (min-width: 1280px) {
-  .mk-signup-grid {
-    grid-template-columns: 440px minmax(0, 1fr);
-    column-gap: 56px;
   }
 }
 
@@ -257,85 +252,10 @@
   }
 }
 
-/* The product image: the flagged invoice, from the app's own components, in a plain bordered panel */
-.mk-sample-figure .mk-sample {
-  margin-bottom: 8px;
-}
-.mk-sample-panel {
-  padding: 12px;
-  background: #fff;
-  border: 1px solid #e2e5e9;
-  border-radius: 4px;
-}
-@media (min-width: 1280px) {
-  .mk-sample-panel {
-    padding: 16px;
-  }
-}
-.mk .mk-sample-caption {
-  margin-top: 8px;
-  max-width: 640px;
-  font-size: 14px;
-  line-height: 20px;
-  color: #5b6572;
-}
-.mk-sample {
-  display: inline-block;
-  padding: 1px 8px;
-  border: 1px solid #e2e5e9;
-  border-radius: 4px;
-  background: #fff;
-  font-size: 14px;
-  line-height: 22px;
-  color: #5b6572;
-}
-.mk-frag-view {
-  display: none;
-  position: relative;
-  overflow: hidden;
-}
-.mk-frag-view.mk-frag-centre .mk-frag {
-  margin: 0 auto;
-}
-@media (max-width: 639px) {
-  .mk-frag-view.mk-at-phone {
-    display: block;
-  }
-}
-@media (min-width: 640px) and (max-width: 1023px) {
-  .mk-frag-view.mk-at-tablet {
-    display: block;
-  }
-}
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .mk-frag-view.mk-at-desktop {
-    display: block;
-  }
-}
-@media (min-width: 1280px) {
-  .mk-frag-view.mk-at-wide {
-    display: block;
-  }
-}
-/* The app's body type (app/globals.css), so the components look exactly as they do in the app */
-.mk-frag {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 1.4;
-  font-weight: 400;
-  letter-spacing: normal;
-  color: var(--color-ink);
-  background: var(--color-page);
-  font-variant-numeric: tabular-nums;
-  -webkit-font-smoothing: antialiased;
-  text-align: left;
-  user-select: none;
-}
-
 /* The form */
 .mk-form {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 .mk-field {
   display: grid;
@@ -345,6 +265,12 @@
   font-size: 16px;
   line-height: 22px;
   font-weight: 500;
+}
+.mk .mk-hint {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #5b6572;
 }
 .mk-optional {
   font-weight: 400;
@@ -441,64 +367,68 @@
   color: #3a4350;
 }
 
-/* How it works: three numbered squares joined by a line, across from 768 px, down below that. Static. */
+/* How it works: three bordered steps, each with its number, side by side from 768 px. Static. */
 .mk-how {
-  padding: 32px 0 36px;
+  padding: 40px 0 44px;
   border-top: 1px solid #e2e5e9;
 }
 @media (min-width: 1024px) {
   .mk-how {
-    padding: 48px 0 52px;
+    padding: 64px 0 68px;
   }
 }
-.mk-how-steps {
+.mk .mk-how h2 {
+  font-size: 28px;
+  line-height: 34px;
+}
+.mk .mk-how-steps {
   display: grid;
-  gap: 16px;
-  margin-top: 20px;
+  gap: 12px;
+  margin-top: 24px;
 }
 .mk-how-step {
-  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 16px;
+  padding: 20px;
+  border: 1px solid #e2e5e9;
+  border-radius: 4px;
 }
 .mk-how-n {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 1px solid #14181f;
   border-radius: 4px;
+  font-size: 18px;
   font-weight: 600;
 }
 .mk .mk-how-step p {
-  padding-top: 5px;
+  padding-top: 7px;
+  font-size: 17px;
+  line-height: 26px;
+  color: #14181f;
 }
 .mk .mk-how-note {
-  margin-top: 20px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e5e9;
   color: #3a4350;
 }
 @media (min-width: 768px) {
-  .mk-how-steps {
+  .mk .mk-how-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 32px;
+    gap: 20px;
   }
   .mk-how-step {
     flex-direction: column;
-    gap: 12px;
+    gap: 20px;
+    padding: 24px;
   }
   .mk .mk-how-step p {
     padding-top: 0;
-  }
-  .mk-how-step:not(:last-child)::after {
-    content: "";
-    position: absolute;
-    top: 18px;
-    left: 48px;
-    width: calc(100% - 28px);
-    height: 1px;
-    background: #e2e5e9;
   }
 }
 

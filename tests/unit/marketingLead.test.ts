@@ -2,7 +2,7 @@
 // timestamp, the IP hash, and the endpoint's protections.
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { ERP_OPTIONS, LIMITS, validateLead } from "@/lib/marketing/lead";
+import { ERP_OPTIONS, LIMITS, validateLead , storedComment, commentRoom } from "@/lib/marketing/lead";
 import { MAX_AGE_MS, MIN_FILL_MS, checkFormToken, clientIp, hashIp, issueFormToken } from "@/lib/marketing/leadServer";
 
 const SECRET = "test-secret-test-secret-test-secret-12";
@@ -13,7 +13,29 @@ describe("validateLead", () => {
 
   it("accepts a valid request, trims it, and stores empty optional fields as null", () => {
     const r = validateLead(good);
-    expect(r).toEqual({ ok: true, value: { email: "Sam@Example.co.uk", erp: "Xero", erpOther: null, comment: null } });
+    expect(r).toEqual({ ok: true, value: { email: "Sam@Example.co.uk", phone: null, erp: "Xero", erpOther: null, comment: null } });
+  });
+
+  it("takes an optional phone number, and refuses one that is not a number", () => {
+    const ok = validateLead({ ...good, phone: " 07700 900123 " });
+    expect(ok).toMatchObject({ ok: true, value: { phone: "07700 900123" } });
+    expect(validateLead({ ...good, phone: "+44 (0)20 7946 0000" }).ok).toBe(true);
+    for (const phone of ["abc", "12345", "0770090012x", "1".repeat(31)]) {
+      const r = validateLead({ ...good, phone });
+      expect(r.ok, phone).toBe(false);
+      if (!r.ok) expect(r.errors.phone).toBeTruthy();
+    }
+  });
+
+  it("keeps the phone number and comment inside the 500 characters they share in the comment column", () => {
+    expect(storedComment(null, "Hello")).toBe("Hello");
+    expect(storedComment("07700 900123", null)).toBe("Phone: 07700 900123");
+    expect(storedComment("07700 900123", "Hello")).toBe("Phone: 07700 900123\nHello");
+    const phone = "07700 900123";
+    const room = commentRoom(phone);
+    expect(storedComment(phone, "x".repeat(room))!.length).toBe(500);
+    expect(validateLead({ ...good, phone, comment: "x".repeat(room) }).ok).toBe(true);
+    expect(validateLead({ ...good, phone, comment: "x".repeat(room + 1) }).ok).toBe(false);
   });
 
   it.each(ERP_OPTIONS)("accepts %s", (erp) => {

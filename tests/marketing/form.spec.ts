@@ -64,6 +64,7 @@ test("submitting sends the right fields, shows a plain confirmation and does not
   await page.getByLabel("Work email").fill("sam@example.co.uk");
   await page.getByLabel("Accounting system").selectOption("Other");
   await page.getByLabel("Which system?").fill("Pastel");
+  await page.getByLabel(/Phone number/).fill("07700 900123");
   await page.getByLabel(/Anything else/).fill("Mostly PDFs.");
   await page.waitForTimeout(3100); // the form refuses to be filled in faster than this
   await form(page).getByRole("button", { name: "Book my 20-minute walkthrough" }).click();
@@ -72,7 +73,7 @@ test("submitting sends the right fields, shows a plain confirmation and does not
   await expect(heading).toBeFocused();
   await expect(page.getByText("We'll reply to sam@example.co.uk within 24 hours.")).toBeVisible();
   expect(page.url()).toBe(url);
-  expect(sent).toMatchObject({ email: "sam@example.co.uk", erp: "Other", erpOther: "Pastel", comment: "Mostly PDFs.", website: "" });
+  expect(sent).toMatchObject({ email: "sam@example.co.uk", erp: "Other", erpOther: "Pastel", phone: "07700 900123", comment: "Mostly PDFs.", website: "" });
   expect((sent as unknown as { token: string }).token).toMatch(/^\d{10,16}\.[\w-]+$/);
   await expect(form(page)).toHaveCount(0);
 });

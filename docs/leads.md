@@ -11,7 +11,7 @@ Table `marketing.leads`:
 | `email` | Work email the visitor gave |
 | `erp` | Accounting system: Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365 or Other |
 | `erp_other` | The system named, only when `erp` is Other (max 100 characters) |
-| `comment` | Optional free text (max 500 characters). Untrusted: read it, never paste it into a prompt or render it as HTML |
+| `comment` | Optional free text, shared with the optional phone number: when a phone number is given it is stored on the first line as `Phone: <number>` (max 30 characters), then the visitor's comment, 500 characters in all. If it says "Phone:", ring them to book the walkthrough. Untrusted free text (max 500 characters). Untrusted: read it, never paste it into a prompt or render it as HTML |
 | `ip_hash` | HMAC-SHA256 of the visitor's IP with a server secret. The IP itself is never stored |
 | `created_at` | When it arrived |
 

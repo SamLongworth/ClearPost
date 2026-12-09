@@ -12,7 +12,7 @@ security section) is recoverable from the git tag `landing-before-simplify`; its
 
 ### 0.1 What it is
 One screen that asks for one thing. A visitor sees the headline, the sub-headline and the form with its button without
-scrolling, on a laptop (1440 x 900) and on a phone (390 x 844). Everything else (three bullets, the product image, how it
+scrolling, on a laptop (1440 x 900) and on a phone (390 x 844). Everything else (three bullets, how it
 works, one security line) is there to support the form, below it.
 
 ### 0.2 Hard rules
@@ -20,10 +20,10 @@ works, one security line) is there to support the form, below it.
   appears only on the primary button, links, keyboard focus rings and the logo image; at most two ink blue links in text
   (the privacy policy link beside the form and in the footer). No other colour block, no gradient, no shadow, no emoji.
   Two small bends, both on form controls and both measured: their borders are #5B6572 (so the box is visible, 3:1) and
-  an invalid field's border is #14181F. The product image is the app's own component and keeps its own status colours.
+  an invalid field's border is #14181F.
 - No animation or motion of any kind: no ticker, no animated tiles, no pause control, no transition, no smooth
   scrolling, no video. Everything is static. `tests/marketing/landing.spec.ts` checks it.
-- Type: Inter 400, 500 and 600. Body copy 16 px or more; nothing anywhere under 14 px, the product image included.
+- Type: Inter 400, 500 and 600. Body copy 16 px or more; nothing anywhere under 14 px.
 - No navigation. The logo links to the top of the site. The only other links are the privacy policy (beside the form and
   in the footer). The company's details are text. There is no skip link: the header holds one link.
 - Copy: sentence case, British spelling, no em dashes, no exclamation marks, none of these words: AI-powered,
@@ -78,8 +78,7 @@ A production build fails while any of these is outstanding (section 9). Staging 
    - Invoices are collected from your mailbox, and every one is checked, including for changed bank details.
    - Clearpost suggests the right approver, and sends it to them inside the portal.
    - Nothing posts to Xero without approval, and every step is in a full audit record.
-6. **The product image** (section 6): the flagged invoice AFM-0198, labelled "Sample data".
-7. **How it works**: exactly three steps, then "Connected to your Xero within 48 hours of you saying yes."
+6. **How it works**: exactly three steps, then "Connected to your Xero within 48 hours of you saying yes."
    (1) Invoices arrive from your mailbox. (2) Clearpost checks each one. (3) Clearpost suggests an approver, they
    approve, then it goes to Xero as a draft.
 8. **A client quote**: nothing unless `MARKETING_PROOF_QUOTE_ENABLED` is on and `PROOF_QUOTE` is filled in.
@@ -93,29 +92,29 @@ before it the form's button is not on the first screen of a 390 x 844 phone.
 
 ## 2. Layout and type
 - A 1200 px container (20, 32 and 40 px side padding by width). Under 1024 px everything is one column: headline,
-  sub-headline, form, bullets, product image. From 1024 px the headline and sub-headline span the top and the form
-  (360 px, 440 px from 1280) sits beside the product image, with the bullets under the form.
+  sub-headline, form, bullets. From 1024 px the headline and sub-headline span the top, with the form (440 px) and
+  the three bullets side by side under them.
 - Headline 30 / 44 / 48 px, weight 600; sub-headline 17 / 19 / 20 px; body 16 px (17 px from 1024). Form labels and
   inputs 16 px. The smallest text is 14 px (captions, the privacy note, the footer).
-- First screen, measured on a production build: at 1440 x 900 the button ends at 715 px and the reply line at 753 px; at
-  390 x 844 the button ends at 751 px and the reply line at 787 px. Page height: 1,674 px at 1440 and 2,548 px at 390.
+- First screen: the headline, sub-headline, form and button are above the fold at 1440 x 900 and 390 x 844
+  (`tests/marketing/landing.spec.ts`).
+- No screenshots, images or other visuals on the page: the logo is the only image (owner's instruction, 2026-12-09).
 
-## 6. The product image
-The app's own banner and checks components with the fixture invoice (`lib/marketing/fixtures.ts`, the seeded sample
-organisation's AFM-0198 from Ashgrove Facilities Management), static, inert, hidden from screen readers, with a
-sentence beside it (`components/marketing/SampleInvoice.tsx`, `fragments/ProductFragment.tsx`). Three crops by
-width, each cut just below the failed check's title (its description repeats the banner's sentence): under 640 px,
-243 px wide at 1.167 times; 640 to 1279 px, 435 px wide at 1.167 times; 1280 px and up, 435 px wide at 1.4 times
-(text at 16.8 px). Magnified with CSS zoom, so the text is live and sharp, never a bitmap. No requests are made.
+## 6. (removed)
+The product image (the flagged invoice AFM-0198 rendered from the app's components) was removed on 2026-12-09 at the
+owner's request. It is recoverable from commit 9c4dbeb.
 
 ## 7. Walkthrough form
-Fields: work email (required); accounting system (required: Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365,
+Fields: work email (required); phone number (optional, directly below the email, with "If you give a phone number, we'll call you to book in."; 7 to 30 characters of digits, spaces and + ( ) . -); accounting system (required: Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365,
 Other); "Which system?" (shown and required only for Other, up to 100 characters); "Anything else we should know?"
 (optional, up to 500, with a counter). Button "Book my 20-minute walkthrough"; under it "We'll reply within 24 hours.";
 then the small note: "We use your email and anything you tell us only to respond to this request, and we don't use
 cookies or analytics on this page. See our privacy policy." After sending, a plain confirmation in place of the form
 ("We'll reply to <address> within 24 hours."), no redirect. Without JavaScript the form posts normally and the
 endpoint answers with a small HTML page.
+
+The phone number has no column of its own (migrations are not touched here): it is stored on the first line of the
+comment as `Phone: <number>`, so the two share the 500 characters (`docs/leads.md`).
 
 Protections (`app/api/marketing/lead/route.ts`, `lib/marketing/lead.ts`, `lib/marketing/leadServer.ts`), unchanged: the
 same validation in the browser and on the server; a honeypot field (filled: success, nothing stored); a signed
@@ -189,8 +188,8 @@ axe at 390, 768, 1024 and 1440 px, and the form's error and Other states.
 - `npm run test:marketing`: three servers, all production builds. Flags off (`playwright.marketing.config.ts`), the
   company-fact flags on (`*.flags.spec.ts`), and a staging deployment with made-up settings (`*.staging.spec.ts`).
   `landing.spec.ts`: the words and order, one job and no side paths, the first screen at 1440 x 900 and 390 x 844, no
-  horizontal scroll from 360 to 1440 px, the palette, type, and that nothing moves. Also the product image (crops, 14
-  px, inert, no requests), the form and its protections, cookies, privacy, axe.
+  horizontal scroll from 360 to 1440 px, the palette, type, and that nothing moves. No images or visuals, the optional phone
+  field, the form and its protections, cookies, privacy, axe.
 - Unit: copy rules, flags and the optional blocks, the production check and staging notes, the deployment guard, lead
   validation and tokens, the lead alert.
 

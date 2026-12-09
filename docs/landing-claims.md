@@ -53,7 +53,8 @@ reminds you of either (the lead alert below is off and cannot send yet, so a new
 | 14 | "Two-step verification for every user" (security line) | Yes | See "Ticker and security claims" below: restrictive policies using `is_aal2()`; `070_mfa.test.sql`, `180_department_approval.test.sql` | built |
 | 15 | "Each client's data kept separate" (security line) | Yes | Row-level security on every table; `010_rls_enabled.test.sql`, `020_tenant_isolation.test.sql` | built |
 | 16 | "An append-only audit log of every action" (security line) | Yes (see 8 for the "every" caveat) | `invoice_events_immutable`; `040_invoice_events.test.sql` | built |
-| 17 | Sample invoice AFM-0198 "held because the bank details on it differ from the account on file" (product image caption) | Yes: rendered from the app's own banner and checks components with the seeded sample data, labelled "Sample data" | Same as 2; `tests/marketing/fragment.spec.ts` | built |
+| 17 | (removed 2026-12-09) The sample invoice image and its caption are no longer on the page | n/a | n/a | removed |
+| 17a | "If you give a phone number, we'll call you to book in" (form hint) | No system rings anyone: a call is arranged by hand when a number is given | **Business commitment, not system-verified. Owner: Sam** | commitment |
 | 18 | "Registered with the Information Commissioner's Office" and the ICO number (security line, footer) | A fact about the company | Not on the page unless `MARKETING_ICO_REGISTERED` is true | behind a flag |
 | 19 | "Professional indemnity insurance held" (security line) | A fact about the company | Not on the page unless `MARKETING_PI_INSURANCE` is true | behind a flag |
 | 20 | Company name, number, registered office, contact email (footer) | Placeholders in `lib/marketing/site.ts` | Production refuses to build while any `[[...]]` remains | Sam to supply |

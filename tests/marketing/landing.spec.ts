@@ -31,14 +31,14 @@ test("the words, and the order: headline, sub-headline, form, bullets, how it wo
   // The company's details and the Xero statement close the page. ICO and insurance are off, so unstated.
   await expect(page.locator("footer")).toContainText("Xero is a trademark of Xero Limited");
   await expect(page.locator("footer")).not.toContainText("ICO");
-  // Document order: headline, sub-headline, form, bullets, product image.
+  // Document order: headline, sub-headline, form, bullets.
   const order = await page.evaluate(() => {
     const at = (sel: string) => document.querySelector(sel)!;
     const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const [h, sub, form, bullets, image] = ["h1", ".mk-signup-sub", "form.mk-form", ".mk-bullets", ".mk-sample-figure"].map(at);
-    return [before(h, sub), before(sub, form), before(form, bullets), before(bullets, image)];
+    const [h, sub, form, bullets] = ["h1", ".mk-signup-sub", "form.mk-form", ".mk-bullets"].map(at);
+    return [before(h, sub), before(sub, form), before(form, bullets)];
   });
-  expect(order).toEqual([true, true, true, true]);
+  expect(order).toEqual([true, true, true]);
   // No invented proof, no guarantee, none of the old page.
   await expect(page.locator(".mk-proof, .mk-guarantee, .mk-ticker, .mk-feature-tile, .mk-hero")).toHaveCount(0);
   const text = await page.locator("main").innerText();
@@ -60,19 +60,26 @@ test("one job, no side paths: no navigation, and the only links are the logo and
   await expect(page.getByRole("button")).toHaveCount(1);
 });
 
-test("the product image sits beside the form on a desktop, and after the form on a phone", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("no screenshots or visuals: the only image is the logo, and there are no figures, videos or canvases", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator("main img, main svg, main figure, main video, main canvas, main picture")).toHaveCount(0);
+    await expect(page.locator(".mk-sample, .mk-frag")).toHaveCount(0);
+    await expect(page.locator("img")).toHaveCount(1); // the logo in the header
+  }
+});
+
+test("the phone number is optional, sits directly below the work email, and says we will call", async ({ page }) => {
   await page.goto("/");
-  const form = (await page.locator("form.mk-form").boundingBox())!;
-  const image = (await page.locator(".mk-sample-figure").boundingBox())!;
-  expect(image.x).toBeGreaterThan(form.x + form.width); // to its right
-  expect(image.y).toBeLessThan(form.y + form.height); // level with it, not below
-  expect(image.width).toBeGreaterThan(560); // large enough to read
-  await expect(page.locator(".mk-sample-figure .mk-sample")).toHaveText("Sample data");
-  await page.setViewportSize({ width: 390, height: 844 });
-  const formPhone = (await page.locator("form.mk-form").boundingBox())!;
-  const imagePhone = (await page.locator(".mk-sample-figure").boundingBox())!;
-  expect(imagePhone.y).toBeGreaterThan(formPhone.y + formPhone.height);
+  const email = (await page.locator("#lead-email").boundingBox())!;
+  const phone = page.locator("#lead-phone");
+  const box = (await phone.boundingBox())!;
+  expect(box.y).toBeGreaterThan(email.y + email.height);
+  expect(box.y).toBeLessThan((await page.locator("#lead-erp").boundingBox())!.y);
+  await expect(phone).not.toHaveAttribute("required", /.*/);
+  await expect(page.locator('label[for="lead-phone"]')).toContainText("Optional");
+  await expect(page.locator("#lead-phone-hint")).toHaveText("If you give a phone number, we'll call you to book in.");
 });
 
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
@@ -169,7 +176,7 @@ for (const width of [1440, 390]) {
     // The primary button is the ink blue.
     expect(await page.getByRole("button", { name: "Book my 20-minute walkthrough" }).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(PALETTE.blue);
     // The keyboard focus ring is the ink blue.
-    await page.locator("#lead-email").focus();
+    await page.locator("#lead-phone").focus();
     await page.keyboard.press("Tab");
     expect(await page.locator("#lead-erp").evaluate((el) => getComputedStyle(el).outlineColor)).toBe(PALETTE.blue);
   });
