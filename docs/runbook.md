@@ -87,9 +87,14 @@ Design and rules: `docs/inbound-email.md`. Setup: `docs/deployment-checklist.md`
   `npm run vercel:env:inbound`, redeploy, then update the URL in Postmark. Deliveries in between get 403 and are
   not retried, so do it quickly and check Postmark's activity for anything to resend.
 - **A client's address leaked or is attracting spam.** The hourly limit (`INBOUND_LIMIT_PER_ADDRESS_PER_HOUR`,
-  default 30) caps the damage. Giving a client a new address is an operator database change for now
-  (`update public.tenants set inbound_token = replace(gen_random_uuid()::text, '-', '') where slug = '<slug>'`, with
-  the service role, outside the app); the client then updates their forwarding. A button for this is not built.
+  default 30) caps the damage. Their admin presses **Get a new address** under Settings > Email intake (audited);
+  the old address stops delivering at once, and they update their forwarding.
+- **Emails Postmark could not deliver** (over the size limit, or our webhook kept failing) are picked up on each
+  scheduled worker run from Postmark's API and shown to the client as "Error" in Recent emails, with an alert on
+  the review queue (`lib/inbound/reconcile.ts`; needs `EMAIL_TRANSPORT=postmark` and the server token).
+- **Forwarded as an attachment:** an attached email (.eml) is opened and its PDF, PNG or JPEG attachments read with
+  the same rules (`lib/inbound/mime.ts`). An Outlook item (.msg) is not read; the reason tells the sender to use
+  Forward or Redirect.
 - **Stopping intake for a client** (offboarding): `npm run ops:offboard` with `OFFBOARD_STEP=stop`; see `docs/offboarding.md`.
 - **Retention:** sender addresses on the inbound log are cleared after 30 days and Gmail confirmation codes
   deleted after 7, by the daily retention job (whatever `RETENTION_MODE` says; it removes no invoice and no audit

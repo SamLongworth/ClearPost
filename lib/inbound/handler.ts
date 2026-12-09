@@ -24,6 +24,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { sniffFile } from "../intake/sniff.ts";
 import { MAX_FILES_PER_BATCH, type AcceptedMime } from "../intake/limits.ts";
 import { routeEmail } from "./address.ts";
+import { extractAttachments, isForwardedEmail, isOutlookItem } from "./mime.ts";
 import { gmailForwardingCode, senderChecksFailed, senderEmail } from "./gmail.ts";
 
 export type InboundLimits = {
@@ -211,7 +212,7 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
   const skipped: string[] = [];
   const tooLarge: string[] = [];
   for (const [index, raw] of rawAttachments.entries()) {
-    const a = (raw ?? {}) as { Name?: unknown; Content?: unknown; ContentLength?: unknown };
+    const a = (raw ?? {}) as { Name?: unknown; Content?: unknown; ContentLength?: unknown; ContentType?: unknown };
     const name = safeName(a.Name);
     const declaredLength = typeof a.ContentLength === "number" ? a.ContentLength : 0;
     if (declaredLength > limits.maxFileBytes || (typeof a.Content === "string" && a.Content.length * 0.75 > limits.maxFileBytes + 4)) {
@@ -222,6 +223,32 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
     const bytes = new Uint8Array(Buffer.from(a.Content, "base64"));
     if (bytes.length > limits.maxFileBytes) {
       tooLarge.push(`${name}: over ${mb(limits.maxFileBytes)}`);
+      continue;
+    }
+    // Outlook's own item format cannot be opened: say what to do instead.
+    if (isOutlookItem(a)) {
+      skipped.push(`${name}: an Outlook item (.msg). Forward the email itself (Forward or Redirect), not as an attachment`);
+      continue;
+    }
+    // An email forwarded AS an attachment (.eml): its own attachments are read, with the same rules. Their
+    // invoice ids are numbered apart from the top-level attachments (1000 per forwarded email), so a retried
+    // delivery maps to the same invoices.
+    if (isForwardedEmail(a)) {
+      const inner = extractAttachments(bytes);
+      if (!inner.length) skipped.push(`${name}: a forwarded email with no attachments`);
+      for (const [j, f] of inner.entries()) {
+        const innerName = safeName(f.name);
+        if (f.bytes.length > limits.maxFileBytes) {
+          tooLarge.push(`${innerName} (in ${name}): over ${mb(limits.maxFileBytes)}`);
+          continue;
+        }
+        const s = await sniffFile(f.bytes);
+        if (!s.ok) {
+          if (s.reason !== "tiny_image") skipped.push(`${innerName} (in ${name}): ${s.message}`);
+          continue;
+        }
+        candidates.push({ index: 1000 * (index + 1) + j, name: innerName, bytes: f.bytes, mime: s.mime });
+      }
       continue;
     }
     // The same file rules as uploads (the bytes decide, not the name or declared type). Logos and signature

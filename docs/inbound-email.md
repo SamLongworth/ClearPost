@@ -91,7 +91,19 @@ policy, the client data processing agreement and the sub-processor list must nam
 section 4). The privacy draft on the marketing site is not changed by this stage.
 
 Still to confirm on the first real messages: that `OriginalRecipient` carries our address for forwarded mail
-(Gmail and Microsoft 365), and the SPF/DKIM header names Postmark passes on.
+(Gmail and Microsoft 365), the SPF/DKIM header names Postmark passes on, and the field names and status filter of
+Postmark's inbound message list used to find undelivered emails.
+
+### Added after the first live test (9 December 2026)
+
+- **Forward as attachment:** an attached email (.eml, message/rfc822) is opened with a small bounded MIME reader
+  (`lib/inbound/mime.ts`: at most 4 levels, 60 parts, 20 files, 25 MB) and its files go through the same rules;
+  their invoice ids are numbered 1000 per forwarded email, apart from top-level attachments. Outlook's own .msg
+  format is not opened; the reason says to use Forward or Redirect.
+- **New address:** admins replace the address under Settings > Email intake (`rotate_inbound_token`, migration
+  0045, audited); the old one then behaves like any unknown address.
+- **Undelivered emails:** `lib/inbound/reconcile.ts` lists Postmark's failed inbound messages on each scheduled
+  worker run and records each once, for the client it was addressed to, with an alert.
 
 ## Confirmed from Postmark's and Vercel's documentation (checked 2026-12-01)
 

@@ -6,6 +6,7 @@ import { inboundDomain, intakeAddress, TOKEN_RE } from "@/lib/inbound/address";
 import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
 import { CopyButton } from "@/components/ui/CopyButton";
+import { NewIntakeAddressButton } from "@/modules/settings/NewIntakeAddressButton";
 
 export const metadata: Metadata = { title: "Email intake" };
 
@@ -66,6 +67,10 @@ export default async function EmailIntakePage() {
               Keep it private: anyone who has it can send documents into your review queue (they still need approval). Up to 10 invoice files per email, 10 MB each,
               and 30 emails an hour. Statements and other documents that are not invoices are dropped automatically.
             </p>
+            <div className="mt-3 flex flex-col gap-1 border-t border-divider pt-3">
+              <p className="m-0 text-[12px] text-muted">If the address has leaked or receives unwanted mail, replace it. The old one stops working at once.</p>
+              <NewIntakeAddressButton />
+            </div>
           </>
         ) : (
           <p className="m-0 text-muted">Email intake is not set up on this environment yet.</p>
@@ -111,9 +116,13 @@ export default async function EmailIntakePage() {
             In the Exchange admin center, check Mail flow, Remote domains: if the default remote domain does not allow automatic forwarding, add a remote domain for
             the address&apos;s domain{domain ? <> ({domain})</> : null} that does.
           </li>
-          <li>Then, in that mailbox, create an Outlook rule that forwards (or redirects) emails with attachments to the address above.</li>
+          <li>Then, in that mailbox, create an Outlook rule that redirects (best) or forwards emails with attachments to the address above.</li>
         </ol>
-        <p className="m-0 mt-2 text-[12px] text-muted">Changes to these policies can take up to an hour to apply. Microsoft 365 needs no confirmation code.</p>
+        <p className="m-0 mt-2 text-[12px] text-muted">
+          Changes to these policies can take up to an hour to apply. Microsoft 365 needs no confirmation code. Forwarding by hand works too, without any of
+          this. &quot;Forward as attachment&quot; works when the email is attached as an .eml file; an Outlook item (.msg) cannot be read, so use Forward
+          or Redirect instead.
+        </p>
       </section>
 
       <section aria-label="Recent emails" className="rounded-panel border border-line bg-surface">

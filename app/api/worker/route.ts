@@ -4,6 +4,7 @@ import { runWorker, scheduleDueWork } from "@/lib/jobs/queue";
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordHeartbeat } from "@/lib/ops/heartbeat";
 import { defaultOpsDeps, runOpsChecks } from "@/modules/ops/alerts";
+import { reconcileDepsFromEnv, reconcileUndelivered } from "@/lib/inbound/reconcile";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -28,6 +29,15 @@ export async function GET(req: NextRequest) {
     await runOpsChecks(service, defaultOpsDeps());
   } catch {
     console.error("[ops] the operator checks failed this run");
+  }
+  // Emails Postmark could not deliver to us (needs the Postmark server token). Never stops the worker.
+  const reconcile = reconcileDepsFromEnv();
+  if (reconcile) {
+    try {
+      await reconcileUndelivered(service, reconcile);
+    } catch {
+      console.error("[inbound] could not check Postmark for undelivered emails this run");
+    }
   }
   const { processed } = await runWorker(service, { workerId: `cron-${Date.now()}`, budgetMs: 45_000 });
   return NextResponse.json({ processed });

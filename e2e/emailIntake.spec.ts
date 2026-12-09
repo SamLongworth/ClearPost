@@ -36,6 +36,13 @@ test("an admin sees the intake address, copies it, and sees the Gmail code; a vi
   await expect(page.getByTestId("gmail-code")).toHaveText(code);
   await expect(page.getByRole("region", { name: "Microsoft 365" })).toContainText("blocks automatic forwarding to outside addresses by default");
   await expect(page.getByRole("region", { name: "Recent emails" })).toContainText("Gmail confirmation code");
+  // A new address: the old one is replaced (after the confirmation), and the page shows the new one.
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Get a new address" }).click();
+  await expect(page.getByText("Done. Update your forwarding rules")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("intake-address")).not.toHaveText(address);
+  await expect(page.getByTestId("intake-address")).toHaveText(/^invoices-[0-9a-f]{32}@in-e2e\.clearpost\.example\.test$/);
   // Optional: a full-page screenshot for review (SCREENSHOT_TO=<folder> npx playwright test emailIntake).
   if (process.env.SCREENSHOT_TO) await page.screenshot({ path: `${process.env.SCREENSHOT_TO}/email-intake.png`, fullPage: true });
 

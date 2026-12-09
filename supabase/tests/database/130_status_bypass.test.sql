@@ -58,7 +58,9 @@ select set_eq(
         -- email intake (stage C): the address, admins with two-step verification only (240-series test 250)
         'inbound_token_for_admin',
         -- team management (migration 0044, test 290)
-        'tenant_members_admin', 'authorize_staff_invite', 'set_member_role', 'set_member_name', 'remove_member', 'current_member_name'],
+        'tenant_members_admin', 'authorize_staff_invite', 'set_member_role', 'set_member_name', 'remove_member', 'current_member_name',
+        -- a new email intake address (migration 0045, test 300)
+        'rotate_inbound_token'],
   'users can call only the reviewed functions (role checks, member names, log_event, the decision functions)');
 select is((select count(*) from information_schema.views where table_schema = 'public'), 0::bigint, 'the app exposes no views');
 
