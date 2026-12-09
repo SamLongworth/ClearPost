@@ -62,3 +62,42 @@ export async function recheckSupplierInvoices(
   }
   return n;
 }
+
+const SUPPLIERS_UPDATED = "Suppliers were updated from Xero, so the checks are running again.";
+
+/**
+ * After a Xero sync: open invoices with no matched supplier are checked again, so an invoice from a supplier
+ * just added in Xero stops showing "New supplier" without anyone touching it. Open means awaiting approval
+ * (needs review, ready, flagged) and already checked. The coding already chosen is kept (the checks never
+ * re-code an invoice that has a code), so this costs no AI. Returns how many were queued.
+ */
+export async function recheckUnmatchedInvoices(service: SupabaseClient, tenantId: string, cause: string): Promise<number> {
+  const { data: open, error } = await service
+    .from("invoices")
+    .select("id")
+    .eq("tenant_id", tenantId)
+    .is("supplier_id", null)
+    .is("discarded_at", null)
+    .in("status", ["needs_review", "ready", "flagged"])
+    .not("checked_at", "is", null)
+    .limit(1_000);
+  if (error) throw new PersistenceError("the unmatched invoices", error.code, "load");
+  let n = 0;
+  for (const { id } of (open ?? []) as { id: string }[]) {
+    const { data: reset, error: rErr } = await service
+      .from("invoices")
+      .update({ status: "needs_review", checked_at: null, error: SUPPLIERS_UPDATED })
+      .eq("id", id)
+      .eq("tenant_id", tenantId)
+      .is("supplier_id", null)
+      .in("status", ["needs_review", "ready", "flagged"])
+      .not("checked_at", "is", null)
+      .select("id");
+    if (rErr) throw new PersistenceError("the invoice", rErr.code);
+    if (!reset?.length) continue;
+    await recordSystemEvent(service, { tenantId, invoiceId: id, type: "invoice.checks_rerun", detail: { summary: SUPPLIERS_UPDATED, cause: "xero-sync" } });
+    await enqueueJob(service, { tenantId, type: "invoice.check", payload: { invoiceId: id }, idempotencyKey: `invoice.check:${id}:recheck:${cause}` });
+    n++;
+  }
+  return n;
+}

@@ -10,6 +10,7 @@ import { EmailConfigError } from "@/lib/email/links";
 import { EmailContentError } from "@/lib/email/templates";
 import { EmailDeliveryError } from "@/lib/email/postmark";
 import { XeroApi } from "./api";
+import { recheckUnmatchedInvoices } from "@/modules/ap/pipeline/recheck";
 import { xeroConfigFromEnv } from "./config";
 import { RateLimitError, ReauthRequiredError, TransientXeroError, XeroRequestError, XeroValidationError, XeroWaitError } from "./errors";
 import { refreshTokenSet } from "./oauth";
@@ -122,6 +123,13 @@ export async function runXeroSync(service: SupabaseClient, connectionId: string)
         full: result.fullContacts,
       },
     });
+    // Invoices that were waiting for their supplier to exist in Xero are checked again. The sync itself has
+    // succeeded, so a problem here is logged, not retried as a failed sync.
+    try {
+      await recheckUnmatchedInvoices(service, conn.tenant_id, `xero-sync:${now}`);
+    } catch {
+      console.error(`xero sync ${conn.id}: could not queue the re-check of unmatched invoices`);
+    }
   } catch (err) {
     const update: Record<string, unknown> = { last_sync_error: safeErrorMessage(err) };
     if (err instanceof RateLimitError) {

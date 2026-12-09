@@ -218,3 +218,33 @@ describe("the job never overrides a person or repeats itself", () => {
     await expect(runCheck(service, id, randomUUID(), deps())).rejects.toThrow(/not found/i);
   });
 });
+
+describe("a supplier added in Xero after the invoice arrived", () => {
+  it("the next sync re-checks the unmatched invoice, which then matches the new supplier (coding kept, no AI)", async () => {
+    const { recheckUnmatchedInvoices } = await import("@/modules/ap/pipeline/recheck");
+    const id = await extracted({ supplier: "Quillon Test Couriers Ltd", bankHash: null, bankPrinted: false });
+    await runCheck(service, id, TENANT, deps());
+    const before = await load(id);
+    expect(before.inv.supplier_id).toBeNull();
+    expect((before.inv.checks as { results: { check: string; label: string }[] }).results.find((r) => r.check === "supplier")?.label).toBe("New supplier");
+
+    const supplier = randomUUID();
+    expect((await service.from("suppliers").insert({ id: supplier, tenant_id: TENANT, xero_contact_id: `x-${supplier}`, name: "Quillon Test Couriers Ltd", is_supplier: true, default_tax_type: "INPUT2" })).error).toBeNull();
+    expect(await recheckUnmatchedInvoices(service, TENANT, "xero-sync:test")).toBeGreaterThanOrEqual(1);
+    const queued = await load(id);
+    expect(queued.inv).toMatchObject({ status: "needs_review", checked_at: null });
+    expect(queued.events.map((e) => e.event_type)).toContain("invoice.checks_rerun");
+    expect((await service.from("jobs").select("id", { count: "exact", head: true }).eq("tenant_id", TENANT).eq("idempotency_key", `invoice.check:${id}:recheck:xero-sync:test`)).count).toBe(1);
+
+    const coding = countingProvider("7400");
+    await runCheck(service, id, TENANT, deps(coding.provider));
+    const after = await load(id);
+    expect(after.inv.supplier_id).toBe(supplier);
+    expect((after.inv.checks as { results: { check: string; label: string }[] }).results.find((r) => r.check === "supplier")?.label).not.toBe("New supplier");
+    expect(after.inv.nominal_suggested).toBe(before.inv.nominal_suggested); // coding kept
+    expect(coding.calls).toBe(0); // no AI call on the re-check
+
+    // A matched invoice is never re-checked by this.
+    expect(await recheckUnmatchedInvoices(service, TENANT, "xero-sync:test-2")).toBe(0);
+  });
+});
