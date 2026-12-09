@@ -33,6 +33,13 @@ export async function setFirstPassword(_prev: FormState, form: FormData): Promis
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
+  // Only for a first password, straight after accepting an invitation: never a way to change an existing
+  // account's password without the current one (security review, 2026-12-09).
+  const firstTime = (auth.user.user_metadata as { needs_password?: unknown } | null)?.needs_password === true;
+  const lastSignIn = auth.user.last_sign_in_at ? new Date(auth.user.last_sign_in_at).getTime() : 0;
+  if (!firstTime || Date.now() - lastSignIn > 2 * 3_600_000) {
+    return { error: "This page is only for setting your first password after accepting an invitation. Sign in again, or ask your administrator." };
+  }
   const { error } = await supabase.auth.updateUser({ password, data: { needs_password: false } });
   if (error) return { error: "Could not set the password. Try a different one." };
   redirect("/mfa");

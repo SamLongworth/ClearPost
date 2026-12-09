@@ -1,0 +1,72 @@
+# Security review, 9 December 2026
+
+An internal review of the whole application by its developer (Claude), at commit `34c3931` plus the fixes below.
+Not an independent penetration test: that is still planned before Clearpost is sold widely.
+
+## Method
+
+Every way into the app was listed and read: 13 API routes, 9 files of server actions, the request proxy, the
+sign-in and invitation flows, and the 20 places that use the service role (the key that bypasses row-level
+security). Each was checked for: who may call it, whether it checks the organisation and role itself, how its
+input is validated, what it logs, and what it returns on failure. Where a question depended on Supabase's own
+behaviour (two-step verification), it was tested against the local Supabase stack rather than assumed. Also run:
+`npm audit` (production dependencies), searches for unsafe HTML, dynamic code and sensitive logging.
+
+## Findings
+
+| # | Severity | Finding | Status |
+| --- | --- | --- | --- |
+| 1 | Medium | The "set your first password" action accepted any signed-in session, so a stolen session could change an existing account's password without the current one. | **Fixed:** only for an account still waiting for its first password, within two hours of signing in from the invitation (`app/(auth)/invitationActions.ts`). The invitation journey's browser test still passes. |
+| 2 | Medium | Display names come from data each user can edit about themselves. A staff member could rename themselves to look like a colleague on screens and in audit exports. The audit trail itself stores the person's fixed id, so the record is correct; only the name shown is affected. | **Open.** Fix with team invitations (next build): names set by admins, kept where users cannot change them. |
+| 3 | Low (functional) | There is no "forgot password" flow; a person who forgets theirs needs the operator. | **Open.** Build with team invitations: a reset that still requires two-step verification afterwards. |
+| 4 | Low | Signed-in admins and approvers could write audit lines with the names the email intake uses (for example a forged "Email dropped"). | **Fixed** in migration 0042 (database test 270). |
+| 5 | Low | A purge refused for being too early still deleted the client's files first. | **Fixed** in stage G before release: every condition is checked before anything is deleted (integration test). |
+| 6 | Low, accepted | Session cookies are readable by the page's own scripts (Supabase's design for its browser client). | Accepted: a strict nonce-based Content Security Policy blocks injected scripts, the app renders no raw HTML, and every page is server-rendered. |
+| 7 | Low, accepted | Admins and approvers may write audit lines of event types not reserved for the system (the app uses this for uploads, coding changes and Xero connect/disconnect). The line is always recorded under their own identity. | Accepted; the system-only list grows with each new system event (0042). |
+| 8 | Info | Invoice PDFs are served inline from the app's own address. | Accepted: browsers' PDF viewers do not run document scripts with the page's privileges; responses are no-store, nosniff, no-referrer, and only real PDF, PNG or JPEG files are served. |
+
+## Checked and sound
+
+- **Request proxy:** signed-out visitors are sent to sign in; only fixed public paths are open (sign-in, the
+  invitation landing page, the health check, the walkthrough form, the cron and email webhooks, which
+  authenticate themselves). Development tools return 404 outside development.
+- **Two-step verification:** required for every role before any page; enforced again by the database for writes
+  and sensitive reads. **Tested:** a password-only session cannot enrol its own authenticator or remove the real
+  one (`tests/integration/mfaBypass.int.test.ts`).
+- **Organisation separation:** every client table has row-level security; screens read through the person's own
+  session; every service-role use checks the organisation and role first. 786 database checks, including
+  cross-organisation attempts.
+- **Server actions and routes:** every one checks the role, validates ids as UUIDs, and leaves decisions to the
+  database's checked functions. State-changing routes check the request's origin; Next.js checks it for actions.
+- **Documents:** served only after the database confirms access, only the invoice's own stored path, never a
+  storage link. The bucket is private with no client policies; uploads use one-time signed targets at fixed paths.
+- **Xero:** state sealed in an encrypted, short-lived cookie bound to the admin and organisation; the callback
+  re-checks both; exactly one organisation; demo only outside production; an organisation cannot be connected to
+  two clients; tokens encrypted (AES-256-GCM) and revoked on disconnect.
+- **Webhooks:** the email webhook's shared secret is compared in constant time; the cron route's too.
+- **Public form:** honeypot, minimum fill time, signed form token, hourly limit per hashed IP, size limits,
+  nothing the visitor typed echoed back as HTML.
+- **Email:** fixed templates refuse unexpected fields; supplier names cannot add lines or headers; links only open
+  pages; tracking off.
+- **Secrets and logging:** every log line checked; none prints a token, key, address, body or invoice content.
+  The deployment guard refuses missing, malformed or reused secrets.
+- **Dependencies:** `npm audit --omit=dev`: 0 known vulnerabilities.
+- **AI:** documents are untrusted; the reply is parsed into fixed fields; a prompt-injection test proves nothing
+  is approved or posted.
+
+## Settings to make in production (you)
+
+In the production Supabase project, Authentication settings:
+- **Leaked password protection:** on (Pro).
+- **Minimum password length:** 12, with letters and digits required.
+- **Secure password change** (re-authentication to change a password): on.
+- **Rate limits** for sign-in and verification: keep Supabase's defaults or lower.
+- **Sessions:** a time-box (for example 12 hours) and an inactivity timeout (for example 1 hour), for a finance app.
+- **Organisation MFA** for your own Supabase, Vercel, Postmark, Anthropic, Xero developer, GitHub and Cloudflare
+  accounts: on. These accounts are the keys to everything.
+
+## Still to do
+
+- Findings 2 and 3, with team invitations.
+- An independent penetration test before selling widely.
+- The large end-to-end review (`/code-review ultra` and the rest) after the remaining builds.
