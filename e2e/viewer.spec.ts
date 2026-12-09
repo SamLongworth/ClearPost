@@ -74,7 +74,8 @@ test.describe("review queue and invoice detail (viewer)", () => {
     // then shows "not found", marked noindex. What matters: nothing of the invoice is shown.
     const res = await page.goto(`/review-queue/${OTHER_TENANT_ID}`);
     expect([200, 404]).toContain(res?.status());
-    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(page.getByText("belongs to another organisation")).toBeVisible();
     expect(await page.locator('meta[name="robots"]').first().getAttribute("content")).toContain("noindex");
     await expect(page.getByTestId("page-loading")).toHaveCount(0);
     const file = await page.request.get(`/api/invoices/${OTHER_TENANT_ID}/file`);

@@ -29,6 +29,8 @@
     "vercel:env:staging": "node --no-warnings scripts/vercel-env-setup.mts",
     "vercel:env:inbound": "node --no-warnings scripts/vercel-env-setup.mts --inbound",
     "vercel:env:email": "node --no-warnings scripts/vercel-env-setup.mts --email",
+    "demo:seed": "vitest run --config vitest.tasks.config.mts tasks/demoSeed.task.ts",
+    "test:volume": "node scripts/test-volume.mjs",
     "lighthouse:marketing": "node scripts/lighthouse-marketing.mjs"
   },
   "dependencies": {

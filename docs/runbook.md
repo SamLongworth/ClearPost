@@ -108,3 +108,27 @@ Design: `docs/notifications.md`. Setup: `docs/deployment-checklist.md`, Part 8.
   affected (decisions and postings never wait for an email).
 - **Turning sending off quickly.** Set `EMAIL_TRANSPORT=outbox` and redeploy: emails are then recorded and not sent.
 - **Reserved test addresses** (`@example.com`, `.test`) are never sent to; they show as suppressed in the outbox.
+
+## Demo organisation (stage E)
+
+A sample organisation for sales demos: the evaluation world's suppliers, chart of accounts and tax rates, and
+about a dozen synthetic invoices read and checked by the real pipeline in fixture mode (no AI call, no cost), in
+every state (ready, needs review, flagged, posted). It is marked as sample data, never has a Xero connection,
+and its sample invoices carry no bank details. Run it from your own terminal, with the target's values set there
+only (never in a file):
+
+```powershell
+$env:DEMO_SUPABASE_URL = "https://<ref>.supabase.co"
+$env:DEMO_SUPABASE_SERVICE_ROLE_KEY = "<that project's secret key>"
+$env:DEMO_ADMIN_EMAIL = "<an existing user, who becomes its admin>"
+$env:DEMO_CONFIRM_REF = "<the same ref again>"
+npm run demo:seed
+```
+
+Optional: `DEMO_SLUG` (default `demo-sample`; it refuses a slug that exists) and `DEMO_NAME`. Whether the demo
+lives in production or only on staging is still your decision (week 4 plan, question 11).
+
+## Volume test (stage E)
+
+`npm run test:volume` (local stack only): 500 synthetic invoices at once through intake, reading (fixture mode) and
+the checks, timed. It writes `docs/volume-test.md`. `VOLUME_COUNT` changes the size.

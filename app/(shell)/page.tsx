@@ -9,6 +9,34 @@ import { createClient } from "@/lib/supabase/server";
 import { getShellContext, type Role } from "@/lib/tenancy/context";
 import { MODULES } from "@/lib/tenancy/modules";
 import { XERO_MESSAGES } from "@/lib/xero/messages";
+import { createServiceClient } from "@/lib/supabase/service";
+import { onboardingSteps, type OnboardingFacts } from "@/modules/onboarding/checklist";
+import { OnboardingChecklist } from "@/modules/onboarding/OnboardingChecklist";
+
+/** The facts for the getting-started checklist (admins only). Two-step status needs the server's auth API. */
+async function onboardingFacts(tenantId: string, xeroConnected: boolean): Promise<OnboardingFacts> {
+  const service = createServiceClient();
+  const [members, inbound, approved] = await Promise.all([
+    service.from("memberships").select("user_id, role").eq("tenant_id", tenantId).in("role", ["admin", "approver", "viewer"]),
+    service.from("inbound_messages").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
+    service.from("invoices").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).not("approved_at", "is", null),
+  ]);
+  const staff = (members.data ?? []) as { user_id: string; role: string }[];
+  const verified = await Promise.all(
+    staff.map(async (m) => {
+      const { data } = await service.auth.admin.mfa.listFactors({ userId: m.user_id });
+      return (data?.factors ?? []).some((f) => f.status === "verified");
+    }),
+  );
+  return {
+    xeroConnected,
+    staffCount: staff.length,
+    staffWithoutTwoStep: verified.filter((v) => !v).length,
+    approverCount: staff.filter((m) => m.role === "admin" || m.role === "approver").length,
+    emailsReceived: inbound.count ?? 0,
+    invoicesApproved: approved.count ?? 0,
+  };
+}
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -62,7 +90,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const flash = typeof params.xero === "string" ? XERO_MESSAGES[params.xero] : undefined;
 
-  const [entitlements, connections, events, awaiting] = await Promise.all([
+  const [entitlements, connections, events, awaiting, lastEmail] = await Promise.all([
     supabase.from("module_entitlements").select("module_key, status").eq("tenant_id", ctx.tenant.id),
     // Returns no rows without two-step verification (database policy).
     supabase.from("connections").select("provider, external_org_name, status, last_synced_at").eq("tenant_id", ctx.tenant.id),
@@ -73,13 +101,15 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       .order("created_at", { ascending: false })
       .limit(6),
     supabase.from("invoices").select("id", { count: "exact", head: true }).eq("tenant_id", ctx.tenant.id).in("status", AWAITING),
+    supabase.from("inbound_messages").select("received_at").eq("tenant_id", ctx.tenant.id).order("received_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   const entitlementByKey = new Map((entitlements.data ?? []).map((e) => [e.module_key, e.status]));
   const byProvider = new Map(((connections.data ?? []) as ConnRow[]).map((c) => [c.provider, c]));
   const awaitingCount = awaiting.count ?? 0;
   const xero = xeroState(byProvider.get("xero"));
-  const mailbox = byProvider.get("mailbox");
+  const lastEmailAt = (lastEmail.data as { received_at?: string } | null)?.received_at ?? null;
+  const steps = ctx.role === "admin" && ctx.aal2 ? onboardingSteps(await onboardingFacts(ctx.tenant.id, byProvider.get("xero")?.status === "connected")) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-7 px-8 py-6">
@@ -89,6 +119,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       </div>
 
       {flash ? <Notice tone={flash.tone}>{flash.text}</Notice> : null}
+
+      {steps && steps.some((s) => !s.done) ? <OnboardingChecklist steps={steps} /> : null}
 
       <section aria-labelledby="modules-heading">
         <h2 id="modules-heading" className="mb-3 mt-0 text-[13px] font-semibold">
@@ -143,19 +175,21 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
               </li>
               <li className="flex items-center gap-3 border-t border-divider px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="font-medium">Invoice mailbox</div>
+                  <div className="font-medium">Email intake</div>
                   <div className="mt-0.5 text-[12px] text-muted">
-                    {mailbox && mailbox.status === "connected"
-                      ? `${mailbox.external_org_name ?? "Mailbox"}. Forwarding to Clearpost.`
-                      : "No invoice mailbox is forwarding to Clearpost yet."}
+                    {lastEmailAt ? `Last email received ${formatDateTime(lastEmailAt)}.` : "No invoices have been emailed to your Clearpost address yet."}
                   </div>
                 </div>
-                <Chip tone={mailbox?.status === "connected" ? "ready" : "review"}>
-                  {mailbox?.status === "connected" ? "Receiving" : "Not connected"}
-                </Chip>
-                <Button size="sm" className="px-3" disabled title="Mailbox settings arrive with invoice intake.">
-                  Manage
-                </Button>
+                <Chip tone={lastEmailAt ? "ready" : "review"}>{lastEmailAt ? "Receiving" : "No emails yet"}</Chip>
+                {ctx.role === "admin" ? (
+                  <ButtonLink href="/settings/email-intake" size="sm" className="px-3">
+                    Manage
+                  </ButtonLink>
+                ) : (
+                  <Button size="sm" className="px-3" disabled title="Only an admin can see the intake address.">
+                    Manage
+                  </Button>
+                )}
               </li>
               <li className="flex items-center gap-3 border-t border-divider px-4 py-3">
                 <div className="min-w-0 flex-1">
@@ -172,7 +206,14 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         </Panel>
 
         <Panel label="Recent activity" className="min-w-0 flex-[1_1_440px]">
-          <PanelHeader>Recent activity</PanelHeader>
+          <PanelHeader>
+            <span className="flex items-baseline justify-between gap-3">
+              Recent activity
+              <Link href="/activity" className="text-[12px] font-normal">
+                See all
+              </Link>
+            </span>
+          </PanelHeader>
           {(events.data ?? []).length === 0 ? (
             <p className="m-0 px-4 py-3 text-muted">No activity yet.</p>
           ) : (

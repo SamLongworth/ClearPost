@@ -9,7 +9,7 @@ export default async function Page() {
   return (
     <div className="flex flex-col gap-1 px-8 py-6">
       <h1 className="m-0 text-[22px] font-semibold tracking-[-0.015em]">Settings</h1>
-      <p className="m-0 text-muted">Organisation settings will appear here.</p>
+      <p className="m-0 text-muted">Your own settings, and your organisation&apos;s.</p>
       <p className="m-0 mt-3">
         <Link href="/settings/notifications">Notifications</Link>: which emails you get from Clearpost.
       </p>
@@ -21,6 +21,11 @@ export default async function Page() {
       {ctx.role === "admin" && (
         <p className="m-0 mt-1">
           <Link href="/settings/metrics">Metrics</Link>: invoices received and posted, how many were ready without review, failures, and AI cost, by month.
+        </p>
+      )}
+      {ctx.role === "admin" && (
+        <p className="m-0 mt-1">
+          <Link href="/settings/organisation">Organisation settings</Link>: how long invoice documents are kept, and when an invoice counts as ready to post.
         </p>
       )}
       {ctx.role === "admin" && (
