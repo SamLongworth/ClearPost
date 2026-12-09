@@ -25,6 +25,11 @@ export default async function Page() {
       )}
       {ctx.role === "admin" && (
         <p className="m-0 mt-1">
+          <Link href="/settings/team">Team</Link>: invite admins, approvers and viewers, change roles and names, remove people.
+        </p>
+      )}
+      {ctx.role === "admin" && (
+        <p className="m-0 mt-1">
           <Link href="/settings/organisation">Organisation settings</Link>: how long invoice documents are kept, and when an invoice counts as ready to post.
         </p>
       )}

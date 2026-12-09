@@ -10,7 +10,7 @@ import { contentSecurityPolicy, newNonce } from "@/lib/security/headers";
 // /auth/accept is an invitation's landing page: opening it changes nothing (Accept is a POST).
 // The marketing site is public: /privacy, the lead form endpoint (it validates and rate-limits itself), robots and
 // the sitemap. The page itself is served at / for signed-out visitors by a rewrite to MARKETING_HOME_PATH below.
-const PUBLIC_PATHS = ["/login", "/auth/accept", "/api/worker", "/api/intake/postmark", "/api/health", "/privacy", "/api/marketing/lead", "/robots.txt", "/sitemap.xml"];
+const PUBLIC_PATHS = ["/login", "/forgot", "/auth/accept", "/api/worker", "/api/intake/postmark", "/api/health", "/privacy", "/api/marketing/lead", "/robots.txt", "/sitemap.xml"];
 // Internal path of the landing page (app/(marketing)/landing). Never linked: visitors only ever see /.
 const MARKETING_HOME_PATH = "/landing";
 

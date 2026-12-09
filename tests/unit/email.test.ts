@@ -161,6 +161,9 @@ describe("the invitation", () => {
     // A re-added budget holder gets a one-time sign-in link of the same shape; nothing else is accepted.
     expect(invitationLink(BASE, TOKEN, "magiclink")).toBe(`${BASE}/auth/accept?token_hash=${TOKEN}&type=magiclink`);
     expect(isInvitationLink(invitationLink(BASE, TOKEN, "magiclink"), BASE)).toBe(true);
-    expect(isInvitationLink(`${BASE}/auth/accept?token_hash=${TOKEN}&type=recovery`, BASE)).toBe(false);
+    // A password reset (0044) uses the same one-time shape; any other type is still refused.
+    expect(isInvitationLink(`${BASE}/auth/accept?token_hash=${TOKEN}&type=recovery`, BASE)).toBe(true);
+    expect(isInvitationLink(`${BASE}/auth/accept?token_hash=${TOKEN}&type=signup`, BASE)).toBe(false);
+    expect(isInvitationLink(`${BASE}/auth/accept?token_hash=${TOKEN}&type=email_change`, BASE)).toBe(false);
   });
 });

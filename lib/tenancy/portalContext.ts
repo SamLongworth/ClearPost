@@ -36,7 +36,7 @@ export const getPortalContext = cache(async (): Promise<PortalContext> => {
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel !== "aal2") redirect("/mfa");
 
-  const meta = (user.user_metadata ?? {}) as { full_name?: string };
+  const { data: ownName } = await supabase.rpc("current_member_name");
   const email = user.email ?? "";
-  return { user: { id: user.id, email, name: meta.full_name?.trim() || email }, tenant: { id: holder.tenant!.id, name: holder.tenant!.name } };
+  return { user: { id: user.id, email, name: (typeof ownName === "string" && ownName.trim()) || email }, tenant: { id: holder.tenant!.id, name: holder.tenant!.name } };
 });

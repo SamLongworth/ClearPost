@@ -10,6 +10,8 @@ Built and tested with a fake Postmark; nothing in the code or tests calls Postma
 | Approval requested / cancelled | A department approval request is sent or withdrawn | The budget holder | No |
 | Approval decided | A budget holder approves or rejects | The person who asked | No |
 | Budget holder invitation | An admin invites a budget holder | The invitee | No |
+| Team invitation | An admin invites an admin, approver or viewer (Settings > Team) | The invitee | No |
+| Password reset | Someone asks on the sign-in page (at most three an hour per address) | That address, if it has an account | No |
 | Assigned to you | Someone else assigns an invoice to you | The assignee (admin or approver) | Yes |
 | Posting to Xero failed | An approved invoice could not be posted | Admins and approvers | Yes |
 | Daily digest | Each morning when the worker runs (06:00 UTC on staging), only if something is waiting | Admins and approvers | Yes |
@@ -45,10 +47,12 @@ two-step verification. Postmark's open and link tracking are off, so links arriv
 5. Until Postmark approves the account, it only delivers to addresses on your own domain; others fail with
    "The Postmark account is waiting for approval".
 
-## Sign-in emails (Supabase)
+## Sign-in emails
 
-Password reset and sign-in emails come from Supabase, not from this code. Point Supabase at Postmark's SMTP
-(checklist Part 8) so they come from your domain and are not limited by Supabase's built-in sender.
+Invitations (team and budget holders) and password resets are sent by Clearpost itself, through the same
+outbox and Postmark, with one-time links that only work when the person presses the button on the page. Supabase
+sends no email of its own in normal use. Pointing Supabase at Postmark's SMTP (checklist Part 8.3) is still worth
+doing, so any email Supabase does send (for example an email-address change) comes from your domain.
 
 ## Not built yet
 - An operator summary email and alerts to you (stage F, monitoring).

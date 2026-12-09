@@ -126,3 +126,26 @@ describe("the Postmark transport", () => {
     ]);
   });
 });
+
+describe("team invitations and password reset emails", () => {
+  const TOKEN = "ab".repeat(28);
+  it("the staff invitation names the organisation and role in fixed words, with the one-time link", async () => {
+    const { invitationLink } = await import("@/lib/email/links");
+    const link = invitationLink(BASE, TOKEN);
+    const r = renderEmail({ template: "staff_invitation", data: { orgName: "Hartley Webb Ltd", role: "approver", link } });
+    expect(r.subject).toBe("You have been invited to Hartley Webb Ltd on Clearpost");
+    expect(r.text).toContain("as an approver, to review and approve supplier invoices");
+    expect(() => renderEmail({ template: "staff_invitation", data: { orgName: "X", role: "owner", link } as never })).toThrow(EmailContentError);
+    expect(() => renderEmail({ template: "staff_invitation", data: { orgName: "X", role: "viewer", link, note: "hi" } as never })).toThrow(EmailContentError);
+  });
+  it("the password reset carries only its link, and says two-step verification still applies", async () => {
+    const { invitationLink, isInvitationLink } = await import("@/lib/email/links");
+    const link = invitationLink(BASE, TOKEN, "recovery");
+    expect(link).toBe(`${BASE}/auth/accept?token_hash=${TOKEN}&type=recovery`);
+    expect(isInvitationLink(link, BASE)).toBe(true);
+    expect(isInvitationLink(`${BASE}/auth/accept?token_hash=${TOKEN}&type=signup`, BASE)).toBe(false);
+    const r = renderEmail({ template: "password_reset", data: { link } });
+    expect(r.subject).toBe("Reset your Clearpost password");
+    expect(r.text).toContain("You will still need your authenticator app to sign in.");
+  });
+});

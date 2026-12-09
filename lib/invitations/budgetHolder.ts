@@ -90,7 +90,7 @@ export async function inviteBudgetHolder(userClient: SupabaseClient, service: Su
 
 type InvitationType = "invite" | "magiclink";
 
-function isExistingAccount(err: { status?: number; code?: string; message?: string }): boolean {
+export function isExistingAccount(err: { status?: number; code?: string; message?: string }): boolean {
   return err.code === "email_exists" || err.status === 422 || /already been registered|already registered|already exists/i.test(err.message ?? "");
 }
 
@@ -99,7 +99,7 @@ function isExistingAccount(err: { status?: number; code?: string; message?: stri
  * budget holder); someone who is a member elsewhere needs Clearpost support. Their sign-in block is lifted,
  * and they get a one-time sign-in link (they keep their password and authenticator).
  */
-async function prepareReadd(service: SupabaseClient, email: string): Promise<{ userId: string; tokenHash: string; wasBlocked: boolean } | { error: string; reason: string }> {
+export async function prepareReadd(service: SupabaseClient, email: string): Promise<{ userId: string; tokenHash: string; wasBlocked: boolean } | { error: string; reason: string }> {
   const { data: link, error } = await service.auth.admin.generateLink({ type: "magiclink", email });
   const user = link?.user;
   const tokenHash = link?.properties?.hashed_token;
@@ -124,7 +124,7 @@ export async function clearInvitationLinks(service: SupabaseClient, userId: stri
     .from("email_outbox")
     .select("id, body_text, link")
     .eq("to_user_id", userId)
-    .eq("template", "budget_holder_invitation")
+    .in("template", ["budget_holder_invitation", "staff_invitation", "password_reset"])
     .eq("link_cleared", false);
   for (const row of data ?? []) {
     const body = row.link ? String(row.body_text).split(String(row.link)).join("[invitation link removed after it was used]") : row.body_text;

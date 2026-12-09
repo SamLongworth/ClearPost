@@ -44,7 +44,8 @@ const ADDRESS = /^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/;
 /** Renders, checks and records an email (and, with Postmark, queues its delivery). Returns the outbox row id. */
 export async function sendEmail(service: SupabaseClient, email: OutboundEmail, transport: Transport = transportFromEnv()): Promise<string> {
   const rendered = renderEmail(email);
-  const linkOk = email.template === "budget_holder_invitation" ? isInvitationLink(rendered.link, email.base) : isOpenOnlyLink(rendered.link, email.base);
+  const oneTime = email.template === "budget_holder_invitation" || email.template === "staff_invitation" || email.template === "password_reset";
+  const linkOk = oneTime ? isInvitationLink(rendered.link, email.base) : isOpenOnlyLink(rendered.link, email.base);
   if (!linkOk) throw new EmailConfigError("An email link must be a Clearpost page link with an id and nothing else.");
   const address = email.to.address.trim();
   if (!ADDRESS.test(address) || address.length > 320) throw new EmailConfigError("The recipient has no usable email address.");

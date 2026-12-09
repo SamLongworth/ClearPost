@@ -63,11 +63,12 @@ export const getShellContext = cache(async (): Promise<ShellContext> => {
     .eq("provider", "xero")
     .maybeSingle();
 
-  const meta = (user.user_metadata ?? {}) as { full_name?: string };
+  // The name an admin set (member_profiles), never the person's own editable user data (security review, finding 2).
+  const { data: ownName } = await supabase.rpc("current_member_name");
   const email = user.email ?? "";
 
   return {
-    user: { id: user.id, email, name: meta.full_name?.trim() || email },
+    user: { id: user.id, email, name: (typeof ownName === "string" && ownName.trim()) || email },
     tenant: {
       id: active.tenant.id,
       name: active.tenant.name,

@@ -45,15 +45,15 @@ export const invoiceLink = (base: string, invoiceId: string) => link(base, "revi
  * token), so the outbox keeps it only until the invitation is accepted. It opens a page with an Accept button;
  * only pressing the button uses the token, so a mail scanner opening the link cannot use it up.
  */
-export function invitationLink(base: string, tokenHash: string, type: "invite" | "magiclink" = "invite"): string {
+export function invitationLink(base: string, tokenHash: string, type: "invite" | "magiclink" | "recovery" = "invite"): string {
   if (!/^[0-9a-f]{40,128}$/.test(tokenHash)) throw new EmailConfigError("An invitation needs a valid token.");
-  if (type !== "invite" && type !== "magiclink") throw new EmailConfigError("Unknown invitation type.");
+  if (type !== "invite" && type !== "magiclink" && type !== "recovery") throw new EmailConfigError("Unknown invitation type.");
   return `${base}/auth/accept?token_hash=${tokenHash}&type=${type}`;
 }
 
 export function isInvitationLink(value: string, base: string): boolean {
   const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^${escaped}/auth/accept\\?token_hash=[0-9a-f]{40,128}&type=(invite|magiclink)$`).test(value);
+  return new RegExp(`^${escaped}/auth/accept\\?token_hash=[0-9a-f]{40,128}&type=(invite|magiclink|recovery)$`).test(value);
 }
 
 /** Whole pages an email may open (stage D): the queue, the suppliers list, and the Xero connection page. */

@@ -16,8 +16,8 @@ export default async function WelcomePage() {
   if ((user.user_metadata as { needs_password?: unknown } | null)?.needs_password !== true) redirect("/");
   return (
     <Panel label="Set your password" className="p-6">
-      <h1 className="m-0 mb-1 text-[22px] font-semibold tracking-[-0.015em]">Set your password</h1>
-      <p className="mb-4 mt-1 text-muted">You will use it with your email address to sign in. Next you will set up two-step verification.</p>
+      <h1 className="m-0 mb-1 text-[22px] font-semibold tracking-[-0.015em]">Choose your password</h1>
+      <p className="mb-4 mt-1 text-muted">You will use it with your email address to sign in. Next comes two-step verification.</p>
       <FirstPasswordForm />
     </Panel>
   );

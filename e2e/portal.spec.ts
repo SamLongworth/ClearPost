@@ -78,7 +78,7 @@ test("department approval: from invitation to decision, and nothing else visible
   // Opening the link uses nothing up (a mail scanner may open it first): it can be opened twice.
   await bh.goto(acceptPath);
   await bh.goto(acceptPath);
-  await expect(bh.getByRole("heading", { name: "Approve invoices in Clearpost" })).toBeVisible();
+  await expect(bh.getByRole("heading", { name: "Join Clearpost" })).toBeVisible();
   await noSideScroll(bh);
   await bh.getByRole("button", { name: "Accept invitation" }).click();
 

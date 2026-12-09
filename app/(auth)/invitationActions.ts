@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { clearInvitationLinks } from "@/lib/invitations/budgetHolder";
+import { requestPasswordReset } from "@/lib/invitations/passwordReset";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -14,16 +15,37 @@ export type FormState = { error?: string };
  */
 export async function acceptInvitation(_prev: FormState, form: FormData): Promise<FormState> {
   const tokenHash = String(form.get("token_hash") ?? "");
-  const type = form.get("type") === "magiclink" ? "magiclink" : "invite"; // magiclink: a re-added budget holder
+  // magiclink: someone re-added after being removed; recovery: a password reset link.
+  const type = form.get("type") === "magiclink" ? "magiclink" : form.get("type") === "recovery" ? "recovery" : "invite";
   if (!/^[0-9a-f]{40,128}$/.test(tokenHash)) return { error: "This invitation link is not valid. Ask your administrator to invite you again." };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error || !data.user) return { error: "This invitation has expired or was already used. Ask your administrator to invite you again." };
-  await clearInvitationLinks(createServiceClient(), data.user.id);
+  const service = createServiceClient();
+  await clearInvitationLinks(service, data.user.id);
+  // A reset: they choose a new password next (/welcome); two-step verification still follows at /mfa.
+  if (type === "recovery") {
+    const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+    await service.auth.admin.updateUserById(data.user.id, { user_metadata: { ...meta, needs_password: true } });
+  }
   redirect("/welcome");
 }
 
-/** Sets the password of an invited person, then on to two-step verification. */
+export type ResetState = { sent?: boolean; error?: string };
+
+/** "Forgot your password?": always the same answer, whether or not the address has an account. */
+export async function requestReset(_prev: ResetState, form: FormData): Promise<ResetState> {
+  const email = String(form.get("email") ?? "").trim();
+  if (!email) return { error: "Enter your email address." };
+  try {
+    await requestPasswordReset(createServiceClient(), email);
+  } catch {
+    console.error("password reset: the request could not be processed");
+  }
+  return { sent: true };
+}
+
+/** Sets the password of an invited person (or after a reset), then on to two-step verification. */
 export async function setFirstPassword(_prev: FormState, form: FormData): Promise<FormState> {
   const password = String(form.get("password") ?? "");
   const confirm = String(form.get("confirm") ?? "");

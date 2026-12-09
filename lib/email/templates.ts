@@ -24,7 +24,13 @@ export type EmailTemplate =
   | { template: "posting_failed"; data: InvoiceEmailData }
   | { template: "approval_digest"; data: DigestEmailData }
   | { template: "xero_reconnect"; data: OrgEmailData }
-  | { template: "xero_bank_change"; data: SupplierEmailData };
+  | { template: "xero_bank_change"; data: SupplierEmailData }
+  | { template: "staff_invitation"; data: StaffInvitationData }
+  | { template: "password_reset"; data: { link: string } };
+
+/** A staff invitation: the organisation, the role (fixed wording) and the one-time link. */
+export type StaffInvitationData = { orgName: string; role: "admin" | "approver" | "viewer"; link: string };
+const ROLE_TEXT = { admin: "an admin", approver: "an approver", viewer: "a viewer" } as const;
 
 export type RenderedEmail = { subject: string; text: string; link: string };
 
@@ -79,6 +85,35 @@ Accept the invitation to sign in. If you are new to Clearpost, you will set a pa
 ${email.data.link}
 
 The link works once and expires after 24 hours. If you were not expecting this, you can ignore this email.
+`,
+      link: email.data.link,
+    };
+  }
+  if (email.template === "staff_invitation") {
+    onlyKeys(email.data, ["orgName", "role", "link"], "Invitation data");
+    const org = oneLine(email.data.orgName, "your organisation");
+    const role = ROLE_TEXT[email.data.role];
+    if (!role) throw new EmailContentError("Unknown role.");
+    return {
+      subject: `You have been invited to ${org} on Clearpost`,
+      text: `${org} has invited you to Clearpost as ${role}, to review and approve supplier invoices.
+
+Accept the invitation to sign in. If you are new to Clearpost, you will set a password and set up two-step verification:
+${email.data.link}
+
+The link works once and expires after 24 hours. If you were not expecting this, you can ignore this email.
+`,
+      link: email.data.link,
+    };
+  }
+  if (email.template === "password_reset") {
+    onlyKeys(email.data, ["link"], "Password reset data");
+    return {
+      subject: "Reset your Clearpost password",
+      text: `Someone asked to reset the password for this Clearpost account. If it was you, open this link and choose a new password. You will still need your authenticator app to sign in.
+${email.data.link}
+
+The link works once and expires after an hour. If you did not ask, ignore this email: your password has not changed.
 `,
       link: email.data.link,
     };

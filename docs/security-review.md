@@ -17,8 +17,8 @@ behaviour (two-step verification), it was tested against the local Supabase stac
 | # | Severity | Finding | Status |
 | --- | --- | --- | --- |
 | 1 | Medium | The "set your first password" action accepted any signed-in session, so a stolen session could change an existing account's password without the current one. | **Fixed:** only for an account still waiting for its first password, within two hours of signing in from the invitation (`app/(auth)/invitationActions.ts`). The invitation journey's browser test still passes. |
-| 2 | Medium | Display names come from data each user can edit about themselves. A staff member could rename themselves to look like a colleague on screens and in audit exports. The audit trail itself stores the person's fixed id, so the record is correct; only the name shown is affected. | **Open.** Fix with team invitations (next build): names set by admins, kept where users cannot change them. |
-| 3 | Low (functional) | There is no "forgot password" flow; a person who forgets theirs needs the operator. | **Open.** Build with team invitations: a reset that still requires two-step verification afterwards. |
+| 2 | Medium | Display names come from data each user can edit about themselves. A staff member could rename themselves to look like a colleague on screens and in audit exports. The audit trail itself stores the person's fixed id, so the record is correct; only the name shown is affected. | **Fixed** (migration 0044): names live in `member_profiles`, set at account creation or by an admin (audited), never by the person; every list of names reads them. Database test 290 and the team integration test prove a self-rename changes nothing. |
+| 3 | Low (functional) | There is no "forgot password" flow; a person who forgets theirs needs the operator. | **Fixed:** "Forgot your password?" on sign-in sends a one-time link through Clearpost's own email (same answer for any address, at most three an hour); two-step verification is still required afterwards. |
 | 4 | Low | Signed-in admins and approvers could write audit lines with the names the email intake uses (for example a forged "Email dropped"). | **Fixed** in migration 0042 (database test 270). |
 | 5 | Low | A purge refused for being too early still deleted the client's files first. | **Fixed** in stage G before release: every condition is checked before anything is deleted (integration test). |
 | 6 | Low, accepted | Session cookies are readable by the page's own scripts (Supabase's design for its browser client). | Accepted: a strict nonce-based Content Security Policy blocks injected scripts, the app renders no raw HTML, and every page is server-rendered. |
@@ -67,6 +67,5 @@ In the production Supabase project, Authentication settings:
 
 ## Still to do
 
-- Findings 2 and 3, with team invitations.
 - An independent penetration test before selling widely.
 - The large end-to-end review (`/code-review ultra` and the rest) after the remaining builds.
