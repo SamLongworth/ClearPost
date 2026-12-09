@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { FeaturesSection } from "@/components/marketing/features/FeaturesSection";
-import { Hero } from "@/components/marketing/Hero";
 import { HoldingPage } from "@/components/marketing/HoldingPage";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
-import { Security } from "@/components/marketing/Security";
-import { TickerSection } from "@/components/marketing/TickerSection";
-import { WalkthroughSection } from "@/components/marketing/WalkthroughSection";
+import { ProofQuote } from "@/components/marketing/OptionalBlocks";
+import { SecurityLine } from "@/components/marketing/SecurityLine";
+import { SignupHero } from "@/components/marketing/SignupHero";
 import { landingMetadata } from "@/lib/marketing/metadata";
 import { marketingPublished } from "@/lib/marketing/site";
 
@@ -15,18 +13,16 @@ export function generateMetadata(): Metadata {
   return landingMetadata();
 }
 
-// Page order (docs/LANDING_PAGE_SPEC.md section 1): hero, ticker, features, how it works,
-// security, the walkthrough form; the header and footer come from MarketingFrame.
+// A sign-up page with one job (docs/LANDING_PAGE_SPEC.md section 1): the headline, sub-headline and form first, then
+// the bullets and the product image, how it works, an optional client quote, one security line and the footer.
 export default function LandingPage() {
   if (!marketingPublished()) return <HoldingPage />;
   return (
     <MarketingFrame>
-      <Hero />
-      <TickerSection />
-      <FeaturesSection />
+      <SignupHero />
       <HowItWorks />
-      <Security />
-      <WalkthroughSection />
+      <ProofQuote />
+      <SecurityLine />
     </MarketingFrame>
   );
 }

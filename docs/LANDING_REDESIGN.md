@@ -1,5 +1,9 @@
 # Clearpost landing page redesign: design spec (approved 2026-12-07)
 
+> **Superseded on 2026-12-09.** The landing page is now a minimal sign-up page: no ticker, no animated tiles, no
+> navigation. This file is the history of the earlier design; `docs/LANDING_PAGE_SPEC.md` describes the page as it is.
+> The earlier page is recoverable from the git tag `landing-before-simplify`.
+
 > Revised on 2026-12-07 after review: the benefit tiles and the seven-tile grid of cropped app fragments are gone.
 > The ticker sits under the hero; the features are four tiles with drawn, animated illustrations; How it works is a
 > drawn three-step line. `docs/LANDING_PAGE_SPEC.md` (sections 1, 5 and 6) describes the page as it is now; the

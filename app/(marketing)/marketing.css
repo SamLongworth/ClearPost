@@ -1,19 +1,21 @@
 /*
-  Marketing site styles (docs/LANDING_REDESIGN.md). Everything is scoped under .mk; colours come from the product's
-  tokens (app/globals.css). White and #FAFBFC, text #14181F, #3A4350 and #5B6572, 1px #E2E5E9 lines, radius 4.
-  Ink blue only for primary buttons, text links, the logo and focus rings. Inter 400, 500 and 600 (600 for headlines,
-  on this site only). No shadows, gradients, glow or blur. Nothing smaller than 14 px.
-
-  Product fragments (.mk-frag) are the app's own components: none of the element rules below reach inside them, so
-  they render exactly as in the app.
+  Marketing site styles (docs/LANDING_PAGE_SPEC.md). Everything is scoped under .mk, so the app's dense styles cannot
+  leak in and these cannot leak out. A plain, static sign-up page:
+    - white; text #14181F, then #3A4350 and #5B6572; 1px #E2E5E9 lines; radius 4. No other colour, no gradients, no
+      shadows, no glow, no blur.
+    - the ink blue #23407A only on the primary button, links and keyboard focus rings (and the logo image).
+    - Inter 400, 500 and 600. Body copy 16 px or more; nothing anywhere under 14 px.
+    - no animation, no transition, no smooth scrolling: nothing here moves.
+  Product fragments (.mk-frag) are the app's own components, shown as the product image: none of the element rules
+  below reach inside them, so they render exactly as in the app (and keep the app's own status colours).
 */
 .mk {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 26px;
   font-weight: 400;
-  color: var(--color-ink);
-  background: var(--color-surface);
+  color: #14181f;
+  background: #fff;
 }
 @media (min-width: 1024px) {
   .mk {
@@ -26,7 +28,7 @@
 .mk *::after {
   box-sizing: border-box;
 }
-.mk :is(h1, h2, h3, p, ul, ol):not(:where(.mk-frag *)) {
+.mk :is(h1, h2, h3, p, ul, ol, figure, blockquote):not(:where(.mk-frag *)) {
   margin: 0;
   padding: 0;
 }
@@ -34,69 +36,42 @@
   list-style: none;
 }
 .mk a:not(:where(.mk-frag *)) {
-  color: var(--color-accent);
+  color: #23407a;
 }
 .mk a:not(:where(.mk-frag *)):hover {
-  color: var(--color-accent-hover);
   text-decoration: underline;
 }
 .mk :focus-visible:not(:where(.mk-frag *)) {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid #23407a;
   outline-offset: 2px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-.mk [id] {
-  scroll-margin-top: 72px;
-}
-
-/* Type scale: phone, then tablet (640), then desktop (1024) */
 .mk :is(h1, h2):not(:where(.mk-frag *)) {
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.mk h1:not(:where(.mk-frag *)) {
-  font-size: 40px;
-  line-height: 44px;
-  letter-spacing: -0.025em;
+.mk :is(strong, b):not(:where(.mk-frag *)) {
+  font-weight: 600;
 }
 .mk h2:not(:where(.mk-frag *)) {
-  font-size: 32px;
-  line-height: 38px;
+  font-size: 24px;
+  line-height: 30px;
 }
 .mk h3:not(:where(.mk-frag *)) {
   font-size: 20px;
   line-height: 28px;
   font-weight: 500;
 }
-@media (min-width: 640px) {
-  .mk h1:not(:where(.mk-frag *)) {
-    font-size: 56px;
-    line-height: 60px;
-  }
-  .mk h2:not(:where(.mk-frag *)) {
-    font-size: 40px;
-    line-height: 46px;
-  }
-}
 @media (min-width: 1024px) {
-  .mk h1:not(:where(.mk-frag *)) {
-    font-size: 72px;
-    line-height: 76px;
-  }
   .mk h2:not(:where(.mk-frag *)) {
-    font-size: 48px;
-    line-height: 54px;
+    font-size: 28px;
+    line-height: 34px;
   }
 }
 
 /* Layout */
 .mk-container {
   width: 100%;
-  max-width: 1280px; /* 1200 content + 40 margin each side */
+  max-width: 1280px; /* 1200 of content, 40 each side */
   margin: 0 auto;
   padding: 0 20px;
 }
@@ -110,884 +85,13 @@
     padding: 0 40px;
   }
 }
-.mk-section {
-  padding: 72px 0;
-}
-@media (min-width: 640px) {
-  .mk-section {
-    padding: 96px 0;
-  }
-}
-@media (min-width: 1024px) {
-  .mk-section {
-    padding: 120px 0;
-  }
-}
 .mk-small {
   font-size: 14px;
   line-height: 20px;
 }
 .mk-tertiary {
-  color: var(--color-muted);
+  color: #5b6572;
 }
-.mk-lead {
-  font-size: 18px;
-  line-height: 28px;
-  color: var(--color-ink-secondary);
-}
-.mk-fine {
-  margin-top: 32px;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-muted);
-}
-
-/* Skip link */
-.mk-skip {
-  position: absolute;
-  left: 16px;
-  top: -64px;
-  z-index: 50;
-  padding: 10px 16px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: 4px;
-}
-.mk-skip:focus {
-  top: 8px;
-}
-
-/* Buttons and links */
-.mk-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 44px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--color-accent);
-  color: #fff;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-}
-.mk a.mk-btn,
-.mk a.mk-btn:hover {
-  color: #fff;
-  text-decoration: none;
-}
-.mk-btn:hover {
-  background: var(--color-accent-hover);
-}
-.mk-btn:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-.mk-btn-lg {
-  height: 52px;
-  padding: 0 24px;
-  font-size: 16px;
-}
-.mk-btn[disabled] {
-  background: var(--color-disabled);
-  color: var(--color-muted);
-  cursor: not-allowed;
-}
-.mk-link-arrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  font-size: 16px;
-  font-weight: 500;
-  text-decoration: none;
-}
-.mk-link-arrow:hover {
-  text-decoration: underline;
-}
-
-/* Header */
-.mk-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-line);
-}
-.mk-header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: 64px;
-}
-.mk-wordmark-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-.mk-nav-desktop {
-  display: none;
-}
-.mk-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-@media (min-width: 1024px) {
-  .mk-header-actions {
-    gap: 24px;
-  }
-}
-.mk a.mk-login-desktop {
-  color: var(--color-muted);
-}
-.mk a.mk-login-desktop {
-  display: none;
-}
-.mk-nav-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 15px;
-  text-decoration: none;
-  color: var(--color-ink-secondary);
-}
-.mk a.mk-nav-link:hover {
-  color: var(--color-accent);
-  text-decoration: underline;
-}
-.mk-menu-button {
-  min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  font-size: 15px;
-  color: var(--color-accent);
-  cursor: pointer;
-}
-.mk-btn-header {
-  padding: 0 14px;
-  font-size: 14px;
-}
-.mk-mobile-panel {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 20px 16px;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-line);
-}
-.mk-mobile-link {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  border-top: 1px solid var(--color-divider);
-  font-size: 16px;
-  text-decoration: none;
-}
-@media (min-width: 1024px) {
-  .mk-nav-desktop {
-    display: flex;
-    gap: 28px;
-    margin-left: auto;
-    margin-right: 24px;
-  }
-  .mk a.mk-login-desktop {
-    display: inline-flex;
-  }
-  .mk-menu-button,
-  .mk-mobile-panel {
-    display: none;
-  }
-  .mk-btn-header {
-    padding: 0 20px;
-    font-size: 15px;
-  }
-}
-
-/* Hero: headline, subline, actions, then the product (docs/LANDING_REDESIGN.md section 2) */
-.mk-hero {
-  padding: 40px 0 0;
-}
-@media (min-width: 640px) {
-  .mk-hero {
-    padding-top: 56px;
-  }
-}
-@media (min-width: 1024px) {
-  .mk-hero {
-    padding-top: 64px;
-  }
-}
-.mk-hero-text {
-  max-width: 1000px; /* 10 of 12 columns */
-}
-.mk .mk-hero-title {
-  color: var(--color-ink);
-  text-wrap: balance;
-}
-.mk .mk-hero-lead {
-  margin-top: 20px;
-  max-width: 760px;
-  font-size: 18px;
-  line-height: 28px;
-  color: var(--color-ink-secondary);
-}
-@media (min-width: 640px) {
-  .mk .mk-hero-lead {
-    font-size: 20px;
-    line-height: 30px;
-  }
-}
-@media (min-width: 1024px) {
-  .mk .mk-hero-lead {
-    margin-top: 24px;
-    font-size: 22px;
-    line-height: 32px;
-  }
-}
-.mk-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 28px;
-  margin-top: 24px;
-}
-@media (min-width: 1024px) {
-  .mk-hero-actions {
-    margin-top: 28px;
-  }
-}
-
-/* The hero visual: a #FAFBFC panel; the app's screen in a white frame, cut by the panel's bottom edge */
-.mk-hero-visual {
-  margin: 32px 0 0;
-}
-@media (min-width: 1024px) {
-  .mk-hero-visual {
-    margin-top: 40px;
-  }
-}
-.mk-hero-panel {
-  position: relative;
-  padding: 40px 16px 0;
-  overflow: hidden;
-  background: #fafbfc;
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-}
-@media (min-width: 640px) {
-  .mk-hero-panel {
-    padding: 48px 32px 0;
-  }
-}
-@media (min-width: 1024px) {
-  .mk-hero-panel {
-    padding: 48px 48px 0;
-  }
-}
-.mk-hero-panel .mk-sample {
-  position: absolute;
-  top: 10px;
-  right: 16px;
-}
-@media (min-width: 640px) {
-  .mk-hero-panel .mk-sample {
-    top: 13px;
-    right: 32px;
-  }
-}
-@media (min-width: 1024px) {
-  .mk-hero-panel .mk-sample {
-    right: 48px;
-  }
-}
-.mk-hero-frame {
-  overflow: hidden;
-  background: var(--color-page);
-  border: 1px solid var(--color-line);
-  border-bottom: 0;
-  border-radius: 4px 4px 0 0;
-}
-.mk .mk-hero-caption {
-  margin-top: 16px;
-  max-width: 760px;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-muted);
-}
-
-/* Sections: space between them and a hairline across the page */
-.mk main > section + section {
-  border-top: 1px solid var(--color-line);
-}
-
-/* How it works: a drawn three-step line, across on a desktop, down on a phone (static) */
-.mk ol.mk-steps {
-  display: grid;
-  margin-top: 40px;
-}
-.mk-step {
-  position: relative;
-  padding: 0 0 32px 64px;
-}
-.mk-step:last-child {
-  padding-bottom: 0;
-}
-.mk-step-n {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-ink);
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--color-ink);
-}
-/* The line joining one step to the next */
-.mk-step:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  top: 44px;
-  bottom: 0;
-  left: 21px;
-  width: 1.5px;
-  background: var(--color-line-strong);
-}
-.mk .mk-step h3 {
-  padding-top: 8px;
-}
-.mk-step p {
-  margin-top: 8px;
-  color: var(--color-ink-secondary);
-}
-@media (min-width: 1024px) {
-  .mk ol.mk-steps {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 32px;
-    margin-top: 56px;
-  }
-  .mk-step {
-    padding: 68px 0 0;
-  }
-  .mk-step:not(:last-child)::before {
-    top: 21px;
-    bottom: auto;
-    left: 52px;
-    right: -32px;
-    width: auto;
-    height: 1.5px;
-  }
-  .mk .mk-step h3 {
-    padding-top: 0;
-  }
-}
-
-/* Features (docs/LANDING_PAGE_SPEC.md section 6): four tiles 2 by 2 from 1024 px, one column below; each a headline, a
-   line and an illustration in a fixed-size area sized to its fullest frame, so nothing shifts while it plays. */
-.mk main > section.mk-features {
-  border-top: 0;
-}
-.mk-features-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px 32px;
-}
-.mk-motion-control {
-  min-height: 44px;
-  padding: 0 16px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: 4px;
-  font: inherit;
-  font-size: 15px;
-  color: var(--color-ink);
-  cursor: pointer;
-}
-.mk-motion-control:hover {
-  border-color: var(--color-ink);
-}
-.mk-motion-control:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-.mk ul.mk-feature-grid {
-  display: grid;
-  gap: 24px;
-  margin-top: 40px;
-}
-@media (min-width: 1024px) {
-  .mk ul.mk-feature-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 56px;
-  }
-}
-.mk-feature-tile {
-  display: flex;
-  flex-direction: column;
-  padding: 24px 20px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-  transition: border-color 120ms ease;
-}
-.mk-feature-tile:hover {
-  border-color: var(--color-line-strong);
-}
-@media (min-width: 640px) {
-  .mk-feature-tile {
-    padding: 32px;
-  }
-}
-.mk .mk-feature-title {
-  font-size: 24px;
-  line-height: 30px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-@media (min-width: 1024px) {
-  .mk .mk-feature-title {
-    font-size: 28px;
-    line-height: 34px;
-  }
-}
-.mk .mk-feature-line {
-  margin-top: 8px;
-  color: var(--color-ink-secondary);
-}
-.mk ul.mk-feature-list {
-  display: grid;
-  gap: 12px 48px;
-  margin-top: 40px;
-}
-@media (min-width: 640px) {
-  .mk ul.mk-feature-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.mk-feature-list li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--color-ink-secondary);
-}
-.mk-feature-list li::before {
-  content: "";
-  flex: none;
-  width: 6px;
-  height: 6px;
-  background: var(--color-ink);
-}
-
-/* The illustrations: drawn in the site's tokens; each element's CSS is its finished state */
-.mk-ill {
-  display: flex;
-  flex-direction: column;
-  height: 284px; /* each one is sized below to its fullest frame (measured), so nothing moves while it plays */
-  margin-top: 24px;
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--color-ink);
-}
-.mk-ill-card {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  padding: 16px;
-  background: #fafbfc;
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-}
-.mk .mk-ill-title {
-  font-weight: 600;
-}
-.mk-ill-label {
-  display: block;
-  margin-bottom: 4px;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-}
-.mk-ill-sub {
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-muted);
-}
-.mk-ill-mono {
-  font-family: var(--font-mono);
-  font-size: 15px;
-}
-.mk-ill-char,
-.mk-ill-char-wrap {
-  position: relative;
-  display: inline-block;
-  white-space: pre;
-}
-.mk-ill-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  padding: 2px 10px;
-  border-radius: 4px;
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 500;
-}
-.mk-ill-chip-danger {
-  background: var(--color-flagged-bg);
-  color: var(--color-flagged-fg);
-}
-.mk-ill-chip-neutral {
-  background: var(--color-divider);
-  color: var(--color-ink-secondary);
-}
-.mk-ill-tick {
-  flex: none;
-  color: var(--color-ready-fg);
-}
-.mk ol.mk-ill-rows {
-  display: flex;
-  flex-direction: column;
-}
-
-/* (a) Bank details */
-.mk-ill-bank-row + .mk-ill-bank-row {
-  padding-top: 12px;
-  border-top: 1px solid var(--color-divider);
-}
-.mk-ill-bank-fields {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: start;
-  column-gap: 32px;
-}
-.mk-ill-diff {
-  position: absolute;
-  inset: 0 -1px;
-  background: var(--color-flagged-bg);
-  border-bottom: 2px solid var(--color-flagged-fg);
-}
-
-/* (b) Audit trail */
-.mk-ill-audit-row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  gap: 8px;
-  padding: 5px 0;
-  border-top: 1px solid var(--color-divider);
-  font-size: 14px;
-  line-height: 20px;
-}
-.mk-ill-audit-row .mk-ill-mono {
-  font-size: 14px;
-}
-.mk-ill-actions {
-  display: flex;
-  gap: 8px;
-}
-.mk-ill-button-wrap {
-  position: relative;
-}
-.mk-ill-button {
-  display: inline-flex;
-  align-items: center;
-  height: 34px;
-  padding: 0 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: 4px;
-  font-size: 14px;
-  font-weight: 500;
-}
-.mk-ill-pointer {
-  position: absolute;
-  right: 4px;
-  bottom: -12px;
-  opacity: 0;
-}
-.mk-ill-progress {
-  display: block;
-  height: 3px;
-  background: var(--color-ink);
-  border-radius: 2px;
-  transform-origin: left center;
-}
-.mk-ill-file {
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  font-weight: 400;
-}
-.mk-ill-file-name > span {
-  white-space: nowrap;
-}
-
-/* (c) Steps */
-.mk ol.mk-ill-steplist {
-  gap: 20px;
-}
-/* Rows 44 px tall, 20 px apart: a node (32 px, centred) ends 38 px down, and the next starts 26 px later */
-.mk-ill-step {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: 44px;
-}
-.mk-ill-node {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-ink);
-  border-radius: 4px;
-}
-.mk-ill-node-tick {
-  display: flex;
-}
-.mk-ill-node .mk-ill-tick {
-  width: 18px;
-  height: 18px;
-}
-.mk-ill-link {
-  position: absolute;
-  top: 38px;
-  left: 15px;
-  width: 2px;
-  height: 26px;
-  background: var(--color-ink);
-  transform-origin: top center;
-}
-.mk-ill-step-text {
-  font-size: 15px;
-}
-
-/* (d) Search */
-.mk-ill-field {
-  display: flex;
-  align-items: center;
-  height: 40px;
-  padding: 0 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: 4px;
-  font-size: 15px;
-}
-.mk-ill-caret {
-  position: absolute;
-  top: 1px;
-  right: -1px;
-  bottom: 1px;
-  width: 1.5px;
-  background: var(--color-ink);
-  opacity: 0;
-}
-.mk-ill-caret-start {
-  position: relative;
-  display: inline-block;
-  height: 20px;
-  margin-right: -1.5px;
-}
-.mk-ill-caret-final {
-  opacity: 1;
-}
-.mk-ill-result {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 0;
-  border-top: 1px solid var(--color-divider);
-}
-.mk-ill-result-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-/* Footer */
-.mk-footer {
-  padding: 40px 0 56px;
-  border-top: 1px solid var(--color-line);
-}
-.mk-footer-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-.mk-footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 24px;
-}
-.mk-footer-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 15px;
-}
-.mk-footer .mk-small {
-  max-width: 760px;
-  margin-top: 8px;
-  color: var(--color-muted);
-}
-
-/* Holding page */
-.mk-holding {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  max-width: 560px;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: 96px 20px;
-}
-
-/* Walkthrough form (docs/LANDING_REDESIGN.md section 2) */
-.mk-form-grid {
-  display: grid;
-  gap: 32px;
-}
-@media (min-width: 1024px) {
-  .mk-form-grid {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: 64px;
-  }
-}
-.mk .mk-form-lead {
-  margin-top: 12px;
-  max-width: 460px;
-}
-.mk-form {
-  display: grid;
-  gap: 20px;
-  max-width: 560px;
-}
-.mk-field {
-  display: grid;
-  gap: 6px;
-}
-.mk-field label {
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 500;
-}
-.mk-optional {
-  font-weight: 400;
-  color: var(--color-muted);
-}
-.mk-field input,
-.mk-field select,
-.mk-field textarea {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  font: inherit;
-  font-size: 16px;
-  line-height: 24px;
-  color: var(--color-ink);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: 3px;
-}
-.mk-field textarea {
-  resize: vertical;
-}
-.mk-field input:focus-visible,
-.mk-field select:focus-visible,
-.mk-field textarea:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 1px;
-  border-color: var(--color-ink);
-}
-.mk-field [aria-invalid="true"] {
-  border-color: var(--color-check-fail);
-}
-.mk .mk-error {
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-check-fail);
-}
-.mk .mk-counter {
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-muted);
-}
-.mk-form-summary {
-  padding: 12px 16px;
-  border: 1px solid var(--color-check-fail);
-  border-radius: 4px;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-check-fail);
-}
-.mk-form-summary:focus {
-  outline: none;
-}
-.mk-form-summary ul {
-  margin-top: 4px;
-}
-.mk .mk-form-summary a {
-  color: var(--color-check-fail);
-}
-.mk-form .mk-btn {
-  justify-self: start;
-}
-.mk .mk-form-note {
-  max-width: 460px;
-}
-.mk .mk-form-failure {
-  margin-bottom: -4px;
-}
-.mk-hp {
-  position: absolute;
-  left: -10000px;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-.mk-confirm {
-  max-width: 560px;
-  padding-top: 8px;
-}
-.mk-confirm h3 {
-  font-size: 22px;
-  line-height: 28px;
-}
-.mk-confirm h3:focus {
-  outline: none;
-}
-.mk .mk-confirm p {
-  margin-top: 8px;
-  color: var(--color-ink-secondary);
-}
-
-/* Visually hidden, still read by screen readers */
 .mk-visually-hidden {
   position: absolute;
   width: 1px;
@@ -1000,7 +104,191 @@
   border: 0;
 }
 
-/* Product fragments: the app's components with fixture data (components/marketing/fragments) */
+/* Header: the logo, and nothing else */
+.mk-header {
+  background: #fff;
+  border-bottom: 1px solid #e2e5e9;
+}
+.mk-header-row {
+  display: flex;
+  align-items: center;
+  height: 56px;
+}
+@media (min-width: 640px) {
+  .mk-header-row {
+    height: 64px;
+  }
+}
+.mk-wordmark-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Button */
+.mk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 4px;
+  background: #23407a;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.mk-btn:hover {
+  background: var(--color-accent-hover);
+}
+.mk-btn[disabled] {
+  background: #e2e5e9;
+  color: #5b6572;
+  cursor: not-allowed;
+}
+
+/* The sign-up block: headline, sub-headline, form, bullets, product image */
+.mk-signup {
+  padding: 24px 0 40px;
+}
+@media (min-width: 640px) {
+  .mk-signup {
+    padding: 40px 0 56px;
+  }
+}
+.mk-signup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.mk-signup-head {
+  max-width: 1120px;
+}
+.mk .mk-signup-title {
+  font-size: 30px;
+  line-height: 34px;
+  text-wrap: balance;
+}
+.mk .mk-signup-sub {
+  margin-top: 12px;
+  max-width: 760px;
+  font-size: 17px;
+  line-height: 26px;
+  color: #3a4350;
+}
+@media (min-width: 640px) {
+  .mk .mk-signup-title {
+    font-size: 44px;
+    line-height: 48px;
+  }
+  .mk .mk-signup-sub {
+    margin-top: 16px;
+    font-size: 19px;
+    line-height: 28px;
+  }
+}
+@media (min-width: 1024px) {
+  .mk-signup-grid {
+    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-areas:
+      "head head"
+      "form media"
+      "bullets media";
+    column-gap: 40px;
+    row-gap: 32px;
+    align-items: start;
+  }
+  .mk-signup-head {
+    grid-area: head;
+  }
+  .mk-signup-form {
+    grid-area: form;
+  }
+  .mk-bullets {
+    grid-area: bullets;
+  }
+  .mk-sample-figure {
+    grid-area: media;
+  }
+  .mk .mk-signup-title {
+    font-size: 48px;
+    line-height: 54px;
+  }
+  .mk .mk-signup-sub {
+    font-size: 20px;
+    line-height: 30px;
+  }
+}
+@media (min-width: 1280px) {
+  .mk-signup-grid {
+    grid-template-columns: 440px minmax(0, 1fr);
+    column-gap: 56px;
+  }
+}
+
+/* Three bullets: a small ink square each */
+.mk-bullets {
+  display: grid;
+  gap: 12px;
+}
+.mk-bullets li {
+  position: relative;
+  padding-left: 20px;
+  color: #14181f;
+}
+.mk-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  width: 6px;
+  height: 6px;
+  background: #14181f;
+}
+@media (min-width: 1024px) {
+  .mk-bullets li::before {
+    top: 11px;
+  }
+}
+
+/* The product image: the flagged invoice, from the app's own components, in a plain bordered panel */
+.mk-sample-figure .mk-sample {
+  margin-bottom: 8px;
+}
+.mk-sample-panel {
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e2e5e9;
+  border-radius: 4px;
+}
+@media (min-width: 1280px) {
+  .mk-sample-panel {
+    padding: 16px;
+  }
+}
+.mk .mk-sample-caption {
+  margin-top: 8px;
+  max-width: 640px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #5b6572;
+}
+.mk-sample {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid #e2e5e9;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 22px;
+  color: #5b6572;
+}
 .mk-frag-view {
   display: none;
   position: relative;
@@ -1043,218 +331,258 @@
   text-align: left;
   user-select: none;
 }
-.mk-sample {
-  display: inline-block;
-  padding: 1px 8px;
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-  background: var(--color-surface);
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--color-muted);
-}
 
-/* The supplier's invoice in the document pane: plain document type, no app styling */
-.mk-doc {
-  width: 100%;
-  min-height: 760px;
-  padding: 15px 24px 28px; /* the top is set so the hero crop's cut falls between the document's lines */
-  background: #fff;
-  border: 1px solid var(--color-preview-line);
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 12px;
-  line-height: 18px;
-  color: #1f2328;
-}
-.mk-doc-col {
-  max-width: 240px;
-}
-.mk-doc-supplier {
-  margin-bottom: 4px;
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 700;
-}
-.mk-doc-title {
-  margin-top: 28px;
-  font-size: 24px;
-  line-height: 28px;
-  font-weight: 700;
-}
-.mk-doc-rows {
-  margin: 12px 0 0;
-}
-.mk-doc-rows div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 2px 0;
-}
-.mk-doc-rows dt {
-  font-weight: 400;
-}
-.mk-doc-rows dd {
-  margin: 0;
-  white-space: nowrap;
-}
-.mk-doc-block {
-  margin-top: 20px;
-}
-.mk-doc-label {
-  margin-bottom: 2px;
-  font-weight: 700;
-}
-.mk-doc-lines {
-  margin-top: 24px;
-  border-top: 1px solid #8a9099;
-}
-.mk-doc-lines div {
-  padding: 6px 0;
-  border-bottom: 1px solid #d5dae0;
-}
-.mk-doc-totals {
-  margin-top: 10px;
-}
-.mk-doc-total {
-  margin-top: 4px;
-  border-top: 1px solid #8a9099;
-  font-weight: 700;
-}
-.mk-doc-bank {
-  padding-top: 12px;
-  border-top: 1px solid #d5dae0;
-}
-
-/* Ticker (docs/LANDING_REDESIGN.md section 4). One clipped line from the first paint, so nothing shifts when it starts
-   moving; a wrapped, still list for reduced motion and for browsers without JavaScript. */
-.mk-ticker {
-  margin-top: 56px;
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-line);
-  border-bottom: 1px solid var(--color-line);
-}
-@media (min-width: 1024px) {
-  .mk-ticker {
-    margin-top: 72px;
-  }
-}
-.mk main > section.mk-ticker {
-  border-top: 1px solid var(--color-line);
-}
-.mk-ticker-row {
-  display: flex;
-  align-items: center;
+/* The form */
+.mk-form {
+  display: grid;
   gap: 16px;
-  min-height: 56px;
 }
-.mk-ticker-window {
-  flex: 1;
-  min-width: 0;
+.mk-field {
+  display: grid;
+  gap: 6px;
+}
+.mk-field label {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.mk-optional {
+  font-weight: 400;
+  color: #5b6572;
+}
+.mk-field input,
+.mk-field select,
+.mk-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: #14181f;
+  background: #fff;
+  border: 1px solid #5b6572; /* 3:1 against white, so the box is visible (WCAG 1.4.11); #E2E5E9 is not */
+  border-radius: 4px;
+}
+.mk-field textarea {
+  resize: vertical;
+}
+.mk-field [aria-invalid="true"] {
+  border: 2px solid #14181f;
+}
+.mk .mk-error {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: #14181f;
+}
+.mk .mk-counter {
+  font-size: 14px;
+  line-height: 20px;
+  color: #5b6572;
+}
+.mk-form-summary {
+  padding: 12px 16px;
+  border: 2px solid #14181f;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #14181f;
+}
+.mk-form-summary:focus {
+  outline: none;
+}
+.mk-form-summary ul {
+  margin-top: 4px;
+}
+.mk .mk-form-summary a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px; /* at least 24 px to tap (WCAG 2.5.8) */
+  color: #14181f;
+  text-decoration: underline;
+}
+.mk-form .mk-btn {
+  width: 100%;
+}
+.mk .mk-reply {
+  margin-top: -6px;
+  color: #3a4350;
+}
+.mk .mk-form-note {
+  max-width: 460px;
+}
+.mk .mk-form-failure {
+  margin-bottom: -4px;
+}
+.mk .mk-guarantee {
+  margin-top: 16px;
+  color: #3a4350;
+}
+.mk-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
 }
-.mk-ticker-track {
-  display: flex;
-  width: max-content;
+.mk-confirm {
+  padding-top: 8px;
 }
-.mk ul.mk-ticker-list {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
+.mk-confirm h3 {
+  font-size: 22px;
+  line-height: 28px;
 }
-.mk-ticker-list li {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding-right: 20px;
-  white-space: nowrap;
-  font-size: 17px;
-  line-height: 24px;
-  color: var(--color-ink-secondary);
+.mk-confirm h3:focus {
+  outline: none;
 }
-.mk-ticker-list li::before {
-  content: "";
-  flex: none;
-  width: 4px;
-  height: 4px;
-  background: var(--color-line-strong);
+.mk .mk-confirm p {
+  margin-top: 8px;
+  color: #3a4350;
 }
-@keyframes mk-ticker {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-.mk-ticker[data-moving="true"] .mk-ticker-track {
-  animation: mk-ticker 60s linear infinite;
-}
-.mk-ticker[data-paused="true"] .mk-ticker-track,
-.mk-ticker:hover .mk-ticker-track,
-.mk-ticker:focus-within .mk-ticker-track {
-  animation-play-state: paused;
-}
-@media (prefers-reduced-motion: reduce), (scripting: none) {
-  .mk-ticker-window {
-    overflow: visible;
-  }
-  .mk-ticker-track {
-    width: auto;
-  }
-  .mk ul.mk-ticker-list {
-    flex-wrap: wrap;
-    row-gap: 8px;
-    padding: 16px 0;
-  }
-  .mk-ticker-list li {
-    white-space: normal;
-  }
-}
-/* Security (docs/LANDING_REDESIGN.md section 2): a plain list of facts, two columns from 1024 px */
-.mk ul.mk-security {
-  display: grid;
-  gap: 0 48px;
-  margin-top: 40px;
+
+/* How it works: three numbered squares joined by a line, across from 768 px, down below that. Static. */
+.mk-how {
+  padding: 32px 0 36px;
+  border-top: 1px solid #e2e5e9;
 }
 @media (min-width: 1024px) {
-  .mk ul.mk-security {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: 56px;
+  .mk-how {
+    padding: 48px 0 52px;
   }
 }
-.mk-security li {
-  padding: 20px 0;
-  border-top: 1px solid var(--color-line);
+.mk-how-steps {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
 }
-.mk .mk-security h3 {
-  font-size: 18px;
-  line-height: 26px;
+.mk-how-step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.mk-how-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #14181f;
+  border-radius: 4px;
   font-weight: 600;
 }
-.mk .mk-security p {
-  margin-top: 4px;
-  color: var(--color-ink-secondary);
+.mk .mk-how-step p {
+  padding-top: 5px;
+}
+.mk .mk-how-note {
+  margin-top: 20px;
+  color: #3a4350;
+}
+@media (min-width: 768px) {
+  .mk-how-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+  }
+  .mk-how-step {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mk .mk-how-step p {
+    padding-top: 0;
+  }
+  .mk-how-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 18px;
+    left: 48px;
+    width: calc(100% - 28px);
+    height: 1px;
+    background: #e2e5e9;
+  }
+}
+
+/* The proof slot: nothing unless the owner has switched it on and written it */
+.mk-proof {
+  padding: 28px 0;
+  border-top: 1px solid #e2e5e9;
+}
+.mk-proof blockquote p {
+  max-width: 760px;
+  font-size: 20px;
+  line-height: 30px;
+}
+.mk-proof figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #5b6572;
+}
+
+/* One security line */
+.mk-security-line {
+  padding: 20px 0;
+  border-top: 1px solid #e2e5e9;
+}
+.mk .mk-security-line p {
+  max-width: 900px;
+  color: #3a4350;
+}
+.mk-security-line strong {
+  color: #14181f;
+  font-weight: 600;
+}
+
+/* Footer: the privacy policy, then the company's details */
+.mk-footer {
+  padding: 20px 0 40px;
+  border-top: 1px solid #e2e5e9;
+}
+.mk-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mk-footer .mk-small {
+  max-width: 760px;
+  margin-top: 8px;
+  color: #5b6572;
+}
+
+/* Holding page (MARKETING_PUBLISHED not "true") */
+.mk-holding {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 560px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 96px 20px;
 }
 
 /* Staging only: what is still draft (lib/marketing/publish.ts) */
 .mk-draft-notice {
   margin: 0;
   padding: 10px 20px;
-  background: #fbf0dc;
-  border-bottom: 1px solid #e8c98f;
+  background: #fff;
+  border-bottom: 1px solid #14181f;
   font-size: 14px;
   line-height: 20px;
-  color: #5c3a00;
+  color: #14181f;
   text-align: center;
 }
 
 /* The privacy policy */
 .mk-legal {
   max-width: 720px;
+  padding: 40px 0 56px;
 }
 .mk .mk-legal h1 {
-  font-size: 40px;
-  line-height: 46px;
+  font-size: 36px;
+  line-height: 42px;
 }
 .mk .mk-legal h2 {
   margin-top: 40px;
@@ -1264,7 +592,7 @@
 .mk .mk-legal p,
 .mk .mk-legal ul {
   margin-top: 12px;
-  color: var(--color-ink-secondary);
+  color: #3a4350;
 }
 .mk .mk-legal ul {
   padding-left: 20px;
@@ -1275,41 +603,20 @@
 }
 .mk .mk-legal-updated {
   font-size: 14px;
-  color: var(--color-muted);
+  color: #5b6572;
 }
 .mk .mk-legal-draft {
   margin: 0 0 24px;
   padding: 10px 14px;
-  background: #fbf0dc;
-  border: 1px solid #e8c98f;
+  background: #fff;
+  border: 1px solid #14181f;
   border-radius: 4px;
   font-size: 14px;
-  color: #5c3a00;
+  color: #14181f;
 }
 
 /* Links inside running text are underlined, so they never rely on colour alone (WCAG 1.4.1) */
 .mk :is(p, li) > a:not(.mk-btn):not(:where(.mk-frag *)) {
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-/* The error summary's links: at least 24 px tall to tap (WCAG 2.5.8) */
-.mk .mk-form-summary li a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-}
-.mk ol.mk-ill-card {
-  padding: 16px;
-}
-.mk-ill-bank {
-  height: 232px;
-}
-.mk-ill-audit {
-  height: 318px; /* the file name takes two lines in a narrow tile (1024 px, phones) */
-}
-.mk-ill-steps {
-  height: 272px;
-}
-.mk-ill-search {
-  height: 284px;
 }

@@ -93,7 +93,7 @@ export function WalkthroughForm({ token }: { token: string }) {
         <h3 ref={confirmation} tabIndex={-1}>
           Thanks, we have your request.
         </h3>
-        <p>We&apos;ll reply to {sentTo} within one working day.</p>
+        <p>We&apos;ll reply to {sentTo} within 24 hours.</p>
       </div>
     );
   }
@@ -102,7 +102,7 @@ export function WalkthroughForm({ token }: { token: string }) {
   const other = values.erp === "Other";
 
   return (
-    <form className="mk-form" method="post" action="/api/marketing/lead" noValidate={js} onSubmit={onSubmit}>
+    <form className="mk-form" aria-label="Book a walkthrough" method="post" action="/api/marketing/lead" noValidate={js} onSubmit={onSubmit}>
       {shown.length > 0 && (
         <div ref={summary} role="alert" tabIndex={-1} className="mk-form-summary">
           <p>Check these before you send:</p>
@@ -200,11 +200,11 @@ export function WalkthroughForm({ token }: { token: string }) {
       </noscript>
 
       <div className="mk-field">
-        <label htmlFor="lead-comment">Anything else you&apos;d like us to know? <span className="mk-optional">Optional</span></label>
+        <label htmlFor="lead-comment">Anything else we should know? <span className="mk-optional">Optional</span></label>
         <textarea
           id="lead-comment"
           name="comment"
-          rows={4}
+          rows={3}
           maxLength={LIMITS.comment}
           value={values.comment}
           onChange={(e) => set("comment", e.target.value)}
@@ -229,10 +229,11 @@ export function WalkthroughForm({ token }: { token: string }) {
         </p>
       )}
       <button type="submit" className="mk-btn" disabled={status === "sending"}>
-        {status === "sending" ? "Sending" : "Request a walkthrough"}
+        {status === "sending" ? "Sending" : "Book my 20-minute walkthrough"}
       </button>
+      <p className="mk-reply">We&apos;ll reply within 24 hours.</p>
       <p className="mk-small mk-tertiary mk-form-note">
-        We&apos;ll reply within one working day. We use your email and anything you tell us only to respond to this request, and we don&apos;t use cookies or analytics on this page. See our{" "}
+        We use your email and anything you tell us only to respond to this request, and we don&apos;t use cookies or analytics on this page. See our{" "}
         <Link href="/privacy">privacy policy</Link>.
       </p>
     </form>

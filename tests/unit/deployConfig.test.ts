@@ -53,6 +53,7 @@ const prodEnv = (over: Record<string, string | undefined> = {}) =>
     MARKETING_LIVE_INTAKE: "false",
     MARKETING_ICO_REGISTERED: "false",
     MARKETING_PI_INSURANCE: "false",
+    MARKETING_CLAIMS_VERIFIED: "true",
     MARKETING_LEAD_SECRET: "m".repeat(40),
     NEXT_PUBLIC_SITE_URL: "https://www.example.test",
     // Email intake (required in production).
@@ -118,9 +119,9 @@ describe("deployment guard", () => {
   });
 
   it("production needs the marketing settings: every flag set, the lead secret, the site address", () => {
-    const errors = errorsFor(prodEnv({ MARKETING_PUBLISHED: undefined, MARKETING_LIVE_INTAKE: "", MARKETING_ICO_REGISTERED: "yes", MARKETING_LEAD_SECRET: "short", NEXT_PUBLIC_SITE_URL: "http://www.example.test/page" }));
+    const errors = errorsFor(prodEnv({ MARKETING_PUBLISHED: undefined, MARKETING_LIVE_INTAKE: "", MARKETING_ICO_REGISTERED: "yes", MARKETING_CLAIMS_VERIFIED: "false", MARKETING_LEAD_SECRET: "short", NEXT_PUBLIC_SITE_URL: "http://www.example.test/page" }));
     const text = errors.join("\n");
-    for (const name of ["MARKETING_PUBLISHED", "MARKETING_LIVE_INTAKE", "MARKETING_ICO_REGISTERED", "MARKETING_LEAD_SECRET", "NEXT_PUBLIC_SITE_URL"]) expect(text, name).toContain(name);
+    for (const name of ["MARKETING_PUBLISHED", "MARKETING_LIVE_INTAKE", "MARKETING_ICO_REGISTERED", "MARKETING_CLAIMS_VERIFIED", "MARKETING_LEAD_SECRET", "NEXT_PUBLIC_SITE_URL"]) expect(text, name).toContain(name);
     expect(text).not.toContain("MARKETING_PI_INSURANCE");
     expect(text).not.toContain("short");
   });

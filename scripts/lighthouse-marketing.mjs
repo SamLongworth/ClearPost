@@ -1,7 +1,7 @@
 // Lighthouse, mobile (its default: an emulated mid-range phone on throttled 4G), against a running production build
 // of the marketing site. Prints the four category scores and the audits that cost points; writes the HTML report.
 //   node scripts/lighthouse-marketing.mjs <url> [report.html]
-// Fails (exit 1) below the budget in docs/LANDING_PAGE_SPEC.md: performance 90, the others 95.
+// Fails (exit 1) below the budget in docs/LANDING_PAGE_SPEC.md: all four 95.
 // Uses Playwright's Chromium, so no other browser is needed.
 import { writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
@@ -14,7 +14,7 @@ if (!url) {
   console.error("usage: node scripts/lighthouse-marketing.mjs <url> [report.html]");
   process.exit(2);
 }
-const BUDGET = { performance: 90, accessibility: 95, "best-practices": 95, seo: 95 };
+const BUDGET = { performance: 95, accessibility: 95, "best-practices": 95, seo: 95 };
 
 const chrome = await chromeLauncher.launch({ chromePath: chromium.executablePath(), chromeFlags: ["--headless=new", "--no-sandbox"] });
 try {

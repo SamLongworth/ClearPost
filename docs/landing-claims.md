@@ -1,9 +1,81 @@
 # Landing page claims register
 
+> The register for the simplified page of 2026-12-09 is the first section below. The sections after it were written for
+> the earlier pages and stay as the record.
+
 Spec: `docs/LANDING_PAGE_SPEC.md` section 0.3. One row per factual claim in the spec's copy, the feature behind it, and
 its status as of 2026-12-02. Status: **built** (in code and tested), **partly** (some of the claim is true),
 **not built** (not true today), **verify** (code suggests yes, but it needs a live check or a decision).
 Nothing here changes copy; gaps are reported, not hidden.
+
+## The simplified page (2026-12-09)
+
+The landing page is now one sign-up page (`docs/LANDING_PAGE_SPEC.md`). The site is not live, so every claim below is
+written on the page as a fact, with no fallback wording. This section is the register for that page; where an older
+section further down conflicts with it, this one wins. Every row says whether the feature exists in the app today
+and what backs it: a database rule and its test, or "business commitment, not system-verified" with the owner.
+
+**Read this before you set `MARKETING_CLAIMS_VERIFIED=true`. Two claims are not true as worded today:**
+
+1. **"Collects supplier invoices from your mailbox" is not built.** What is built (stage C, commit 2311ada) is
+   forwarding: each client gets a Clearpost address (`invoices-<token>@<inbound domain>`) and invoices emailed or
+   forwarded to it go through the normal reading, checks and approval. It is tested with fixture payloads only; Postmark
+   is not set up and nothing has been received from a real mailbox; migration 0039 must be applied. There is no
+   connection to the client's own mailbox (no Gmail or Microsoft 365 sign-in, no IMAP), so Clearpost does not "collect
+   from your mailbox" by itself: the client, or a rule in their mail system, forwards. Appears in the sub-headline,
+   bullet 1 and How it works step 1.
+2. **"Suggests who should approve it" and "suggests the right approver" are not built.** The app lets an admin or an
+   approver assign a named approver by hand (`assigned_approver_id`, migration 0025), and lets AP staff send an invoice
+   to a department budget holder, who sees it in the portal (migrations 0029 and 0030). Nothing in the app chooses or
+   suggests an approver. "Sends it to them inside the portal" is built but is a manual "send for approval", not
+   automatic. Appears in the sub-headline, bullet 2 and How it works step 3.
+
+Everything else is built. Three more things to know: the Xero draft bill is built but stays off until live posting is
+switched on (older decision 2); the two 24-hour and 48-hour promises are yours to keep, and nothing in the system
+reminds you of either (the lead alert below is off and cannot send yet, so a new request is seen only by opening the
+`marketing.leads` table); and the page's description for search results repeats claim 1.
+
+| # | Claim (where it is on the page) | In the app today? | Verified by (database rule and test), or commitment | Status |
+| --- | --- | --- | --- | --- |
+| 1 | "Stop typing in supplier invoices" (headline) | Yes: each invoice is read for supplier, dates, lines and totals; a person checks and corrects, rather than typing | Extraction pipeline, `docs/extraction.md`; `tests/unit/aiExtract.test.ts`, `tests/unit/intake.test.ts` | built |
+| 2 | "Catch changed bank details before you pay" (headline, bullet 1) | Yes: the bank check compares with details held for the supplier; a difference flags the invoice and it cannot be approved until an admin (two-step verified) confirms with the supplier | `approval_blocker()` and `verify_bank_details()` (migrations 0025, 0027); `160_bank_verification.test.sql`, `140_approval.test.sql`; `tests/unit/checks.test.ts`, `tests/unit/bankHoldApproveButton.test.ts` | built |
+| 3 | "Checks each one" / "every one is checked" (sub-headline, bullet 1, step 2) | Yes: five checks on every invoice | `lib/checks/engine.ts`; status guard, migration 0024; `130_status_bypass.test.sql`; `tests/unit/checks.test.ts` | built |
+| 4 | "Collects supplier invoices from your mailbox" / "Invoices are collected from your mailbox" / "Invoices arrive from your mailbox" (sub-headline, bullet 1, step 1) | **No, not as worded.** Forwarding to a per-client Clearpost address is built; no connection to the client's mailbox | Forwarding: `tests/unit/inbound.test.ts`, `tests/integration/inbound.int.test.ts`, `250_inbound_intake.test.sql` (fixture payloads only; Postmark not live; migration 0039 to apply) | **not built as worded** (forwarding built, not live) |
+| 5 | "Suggests who should approve it" / "suggests the right approver" / "suggests an approver" (sub-headline, bullet 2, step 3) | **No.** Approvers are assigned by hand; nothing suggests one | none | **not built** |
+| 6 | "Sends it to them inside the portal" (bullet 2) | Partly: AP staff send an invoice to a department budget holder, who approves in the portal; it is a manual step, not automatic | `180_department_approval.test.sql`, `190_department_admin.test.sql`; `e2e/portal.spec.ts`, `e2e/departmentAdmin.spec.ts` | partly |
+| 7 | "Nothing reaches Xero until they approve it" / "Nothing posts to Xero without approval" (sub-headline, bullet 3, step 3) | Yes: posting starts only from the approved status, and approval is recorded against a named person | Status changes only through the database's functions; `130_status_bypass.test.sql`, `140_approval.test.sql`, `150_posting.test.sql` | built |
+| 8 | "Every step is in a full audit record" (bullet 3) | Yes: an append-only log of who did what and when, exportable and printable | `invoice_events_immutable` trigger; `040_invoice_events.test.sql`, `230_audit_export_event.test.sql`; `tests/unit/auditExport.test.ts` | built (the older note stands: confirm every edit to coding is audited before relying on "full") |
+| 9 | "Then it goes to Xero as a draft" (step 3) | Yes, but off until live posting is switched on | `lib/xero/posting.ts`; `150_posting.test.sql`; older decision 2 | partly (built, switch off) |
+| 10 | "Connected to your Xero within 48 hours of you saying yes" (How it works) | The Xero connection is built (the client approves access with Xero); the 48 hours is a service promise | Xero OAuth, `docs/xero.md`. The time: **business commitment, not system-verified. Owner: Sam** | commitment |
+| 11 | "Book my 20-minute walkthrough" (the button) | There is no booking system: Sam arranges a call after the request | **Business commitment, not system-verified. Owner: Sam** | commitment |
+| 12 | "We'll reply within 24 hours" (under the button, and in the confirmation) | No system reminds anyone; the lead alert is built but off and cannot send | **Business commitment, not system-verified. Owner: Sam** (earlier wording was "one working day"; this is stricter) | commitment |
+| 13 | "We use your email and anything you tell us only to respond to this request, and we don't use cookies or analytics on this page" (form note) | The page sets no cookies and has no analytics | Cookies: `tests/marketing/form.spec.ts` ("no cookies are set"). Use of the data: **business commitment, `docs/leads.md`. Owner: Sam** | built (cookies); commitment (use) |
+| 14 | "Two-step verification for every user" (security line) | Yes | See "Ticker and security claims" below: restrictive policies using `is_aal2()`; `070_mfa.test.sql`, `180_department_approval.test.sql` | built |
+| 15 | "Each client's data kept separate" (security line) | Yes | Row-level security on every table; `010_rls_enabled.test.sql`, `020_tenant_isolation.test.sql` | built |
+| 16 | "An append-only audit log of every action" (security line) | Yes (see 8 for the "every" caveat) | `invoice_events_immutable`; `040_invoice_events.test.sql` | built |
+| 17 | Sample invoice AFM-0198 "held because the bank details on it differ from the account on file" (product image caption) | Yes: rendered from the app's own banner and checks components with the seeded sample data, labelled "Sample data" | Same as 2; `tests/marketing/fragment.spec.ts` | built |
+| 18 | "Registered with the Information Commissioner's Office" and the ICO number (security line, footer) | A fact about the company | Not on the page unless `MARKETING_ICO_REGISTERED` is true | behind a flag |
+| 19 | "Professional indemnity insurance held" (security line) | A fact about the company | Not on the page unless `MARKETING_PI_INSURANCE` is true | behind a flag |
+| 20 | Company name, number, registered office, contact email (footer) | Placeholders in `lib/marketing/site.ts` | Production refuses to build while any `[[...]]` remains | Sam to supply |
+| 21 | "Xero is a trademark of Xero Limited. Clearpost is not affiliated with or endorsed by Xero." (footer) | A statement of fact | none needed | built |
+| 22 | Search-result description: "Clearpost collects supplier invoices from your mailbox, checks each one and sends it to an approver before it reaches Xero." (`lib/marketing/site.ts`) | Same as 4, 3 and 7; shown only when published | as above | **not built as worded** (claim 4) |
+
+### What is off the page, and its switch
+
+| Item | Switch | State |
+| --- | --- | --- |
+| A first client's quote | `MARKETING_PROOF_QUOTE_ENABLED` (default off); text in `PROOF_QUOTE` | nothing written, so nothing can show; no quote, name or company has been invented |
+| A guarantee line | `MARKETING_GUARANTEE_ENABLED` (default off); text in `GUARANTEE_TEXT` | no guarantee text written |
+| "Stored in the UK" | none | off the page until the hosted region is confirmed (older decision 9) |
+| Alert to the owner on each request | `LEAD_ALERT_ENABLED` (default off) | inactive: no email transport exists |
+| Launch gate | `MARKETING_CLAIMS_VERIFIED` | production refuses to build unless it is "true"; set it only when rows 4 and 5 are true or their wording has been changed |
+
+Claims removed from the page since the earlier design (and no longer on it): the ticker's eight facts, the four
+feature tiles, "five checks" as a number, "PDFs and photos", "search every invoice", "duplicate detection", the
+separation-of-duties and encryption statements, and "invoices are read by a sub-processor" (still in the privacy
+policy). Their rows below stay as the record.
+
+---
 
 ## Decisions (2026-12-02) on the gaps found
 

@@ -1,58 +1,61 @@
 # Clearpost marketing site: build spec
 
-The public site at `/` (signed-out visitors) and `/privacy`. Rewritten on 2026-12-07 for the redesign; the design
-decisions and their reasons are in `docs/LANDING_REDESIGN.md`, the claims and their proof in `docs/landing-claims.md`,
-the walkthrough requests in `docs/leads.md`. This file says what the site is and the rules it must keep.
+The public site at `/` (signed-out visitors) and `/privacy`. Rewritten on 2026-12-09: the landing page is now a minimal
+sign-up page with one job, to get a visitor to send the form. The earlier page (hero, ticker, animated feature tiles,
+security section) is recoverable from the git tag `landing-before-simplify`; its design history is in
+`docs/LANDING_REDESIGN.md`. The claims and what backs them are in `docs/landing-claims.md`, the walkthrough requests in
+`docs/leads.md`. This file says what the site is and the rules it keeps.
 
 ---
 
 ## 0. Read this first
 
 ### 0.1 What it is
-A short page for a UK finance lead: understand Clearpost (supplier invoices checked before they are paid, posted to
-Xero) in under a minute, then request a walkthrough. The hero shows the app's own screen, rendered from its components
-with sample data; the features are shown with simple drawn illustrations. It must feel like the same company as the
-product: precise, calm, flat.
+One screen that asks for one thing. A visitor sees the headline, the sub-headline and the form with its button without
+scrolling, on a laptop (1440 x 900) and on a phone (390 x 844). Everything else (three bullets, the product image, how it
+works, one security line) is there to support the form, below it.
 
 ### 0.2 Hard rules
-- Flat: no shadows, gradients, glow, blur or glassmorphism. Radius 4 px. No pills, no emoji, no "AI" imagery, no
-  stock photos, no left-border accent cards, no parallax, scroll-jacking, video or decorative animation.
-- Colour: white and #FAFBFC; text #14181F, #3A4350, #5B6572; 1px #E2E5E9 dividers and borders. Ink blue #23407A only
-  for primary buttons, text links, the logo and focus rings. No coloured bands. Status colours only inside app
-  fragments, as the app draws them.
-- Type: Inter 400, 500 and 600 (600 for marketing headlines only), JetBrains Mono for references and figures. Nothing
-  smaller than 14 px anywhere, fragments included.
+- Black and white. Background white; text #14181F, then #3A4350 and #5B6572; 1px #E2E5E9 borders. The ink blue #23407A
+  appears only on the primary button, links, keyboard focus rings and the logo image; at most two ink blue links in text
+  (the privacy policy link beside the form and in the footer). No other colour block, no gradient, no shadow, no emoji.
+  Two small bends, both on form controls and both measured: their borders are #5B6572 (so the box is visible, 3:1) and
+  an invalid field's border is #14181F. The product image is the app's own component and keeps its own status colours.
+- No animation or motion of any kind: no ticker, no animated tiles, no pause control, no transition, no smooth
+  scrolling, no video. Everything is static. `tests/marketing/landing.spec.ts` checks it.
+- Type: Inter 400, 500 and 600. Body copy 16 px or more; nothing anywhere under 14 px, the product image included.
+- No navigation. The logo links to the top of the site. The only other links are the privacy policy (beside the form and
+  in the footer). The company's details are text. There is no skip link: the header holds one link.
 - Copy: sentence case, British spelling, no em dashes, no exclamation marks, none of these words: AI-powered,
   revolutionise, seamless, effortless, unlock, supercharge, game-changing, next-generation, cutting-edge, bank-grade,
-  military-grade, leverage, streamline, "in minutes". No "AI" in the hero. `tests/unit/marketingCopy.test.ts` checks
-  the files that hold the words.
-- No invented proof: no customers, logos, testimonials, ratings, accuracy or time-saved figures. Never imply FCA
-  authorisation.
-- No real person or real data in any fixture: only the seeded sample organisation and invented people.
-- The only motion is the ticker (section 5) and the features illustrations (section 6); both stop with the page's one
-  "Pause animations" control and are still for reduced motion and without JavaScript. The hero is static.
+  military-grade, leverage, streamline, "in minutes". `tests/unit/marketingCopy.test.ts` checks the files that hold the
+  words.
+- No invented proof: no customers, logos, testimonials, ratings, counts or figures. Never imply FCA authorisation. No
+  real person or real data in any fixture.
 
 ### 0.3 Claims gate
-Every factual statement is in `docs/landing-claims.md` with what backs it; ticker and security facts also with the
-database rule and the test. A claim that is not true yet is either off the page or behind a flag (section 8). Don't
-change copy to hide a gap: report it.
+Every factual statement on the page is a row in `docs/landing-claims.md`, with whether the feature exists in the app
+today and what backs it (a database rule and a test, or "business commitment, not system-verified", owner Sam).
+**The site is not live, so the page states its claims as facts, with no fallback wording. Two of them are not built as
+worded today (mailbox collection and approver suggestion): see the register.** `MARKETING_CLAIMS_VERIFIED` (section 8)
+makes a production build refuse until the owner has checked every claim and set it to `true`.
 
 ### 0.4 Not to touch
-Authentication, sessions, MFA enforcement, RLS, encryption, the Xero integration, the AI pipeline, the proxy beyond
-its public allow-list. App components are rendered on the marketing page only through presentational components the
-app pages already use (section 6); moving markup into them is done as its own commit, proved by
-`screens/html-snapshot.spec.ts` (identical HTML before and after) and the end-to-end suite. Never open `.env` files.
-Never push migrations: Sam runs `npm run db:push`.
+The app (its pages, behaviour and components), migrations, Postmark, authentication, sessions, MFA, RLS, encryption,
+the Xero integration, the AI pipeline, the proxy beyond its public allow-list. Never open `.env` files. Never push
+migrations: Sam runs `npm run db:push`.
 
 ### 0.5 What Sam supplies (never invented)
 | Item | Where | Status |
 |---|---|---|
 | Company name, number, registered office | `PLACEHOLDERS` in `lib/marketing/site.ts` | `[[...]]` |
 | Contact email on the Clearpost domain | `PLACEHOLDERS.contactEmail` | `[[...]]` |
-| ICO registration number | `PLACEHOLDERS.icoNumber` | `[[...]]` |
+| ICO registration number | `PLACEHOLDERS.icoNumber` | `[[...]]`, shown only with its flag |
 | Privacy policy date, Supabase region, Cloudflare's use, transfer safeguards | `components/marketing/PrivacyPolicy.tsx` | `[[...]]` |
 | Approval of the privacy policy (ideally with a solicitor) | `PRIVACY_DRAFT` in `lib/marketing/privacy.ts` | `true` |
-| ICO registration, professional indemnity insurance, live email intake | `MARKETING_ICO_REGISTERED`, `MARKETING_PI_INSURANCE`, `MARKETING_LIVE_INTAKE` | `false` until true |
+| ICO registration, professional indemnity insurance | `MARKETING_ICO_REGISTERED`, `MARKETING_PI_INSURANCE` | `false` until true |
+| A first client's quote, with consent | `PROOF_QUOTE` in `lib/marketing/site.ts` | empty |
+| A guarantee, if there is one | `GUARANTEE_TEXT` in `lib/marketing/site.ts` | empty |
 | Production domain | `NEXT_PUBLIC_SITE_URL` | to set in production |
 
 A production build fails while any of these is outstanding (section 9). Staging builds with them and says so.
@@ -61,153 +64,135 @@ A production build fails while any of these is outstanding (section 9). Staging 
 
 ## 1. Page structure
 
-`/`, in order (header and footer from `components/marketing/MarketingFrame.tsx`):
+`/`, in this order (the header and footer come from `components/marketing/MarketingFrame.tsx`):
 
-1. Header: logo; How it works, Features, Security; Log in; Request a walkthrough.
-2. Hero (section 3).
-3. Ticker (section 5).
-4. Features, `#features` (section 6).
-5. How it works, `#how-it-works`: a drawn three-step line (numbered squares joined by a #CBD1D8 line), across on a
-   desktop, down on a phone, static. Step 1 says upload (PDFs or photos, one or several) until
-   `MARKETING_LIVE_INTAKE` is on, then mentions forwarding emails.
-6. Security, `#security`, "Built to be audited.": seven facts in two columns from 1024 px
-   (`lib/marketing/security.ts`), then ICO registration and insurance behind their flags; a fine-print line that
-   invoices are read by a sub-processor listed in the privacy policy. No storage location until the hosted region is
-   confirmed.
-7. The walkthrough form, `#walkthrough` (section 7).
-8. Footer: logo, Privacy policy, Contact, Log in; the company line with its placeholders; "Xero is a trademark of
-   Xero Limited. Clearpost is not affiliated with or endorsed by Xero."
+1. **Header**: the logo, linking to the top. Nothing else.
+2. **Headline** (12 words, not to be changed without telling the owner): "Stop typing in supplier invoices. Catch
+   changed bank details before you pay."
+3. **Sub-headline**: "Clearpost collects supplier invoices from your mailbox, checks each one, and suggests who should
+   approve it. Nothing reaches Xero until they approve it."
+4. **The form** (section 7): email, accounting system, an optional comment, the button "Book my 20-minute walkthrough",
+   then directly under it "We'll reply within 24 hours."; a guarantee line after it if `MARKETING_GUARANTEE_ENABLED`
+   is on and the text is written.
+5. **Three bullets**:
+   - Invoices are collected from your mailbox, and every one is checked, including for changed bank details.
+   - Clearpost suggests the right approver, and sends it to them inside the portal.
+   - Nothing posts to Xero without approval, and every step is in a full audit record.
+6. **The product image** (section 6): the flagged invoice AFM-0198, labelled "Sample data".
+7. **How it works**: exactly three steps, then "Connected to your Xero within 48 hours of you saying yes."
+   (1) Invoices arrive from your mailbox. (2) Clearpost checks each one. (3) Clearpost suggests an approver, they
+   approve, then it goes to Xero as a draft.
+8. **A client quote**: nothing unless `MARKETING_PROOF_QUOTE_ENABLED` is on and `PROOF_QUOTE` is filled in.
+9. **One security line**: "Security. Two-step verification for every user, each client's data kept separate, and an
+   append-only audit log of every action." plus the ICO and insurance statements only when their flags are on.
+10. **Footer**: the privacy policy link, then the company's details (company name, number, registered office, contact
+    email; the ICO number only with its flag) and the Xero trademark statement.
 
-Every "Request a walkthrough" goes to `#walkthrough`. `/privacy`: the privacy policy (section 10).
+One deliberate bend of the order above: the bullets (5) come after the form (4), not before it, because with them
+before it the form's button is not on the first screen of a 390 x 844 phone.
 
 ## 2. Layout and type
-12-column grid, 1200 px content, margins 40 / 32 / 20 px (desktop 1024+, tablet 640+, phone). 120 / 96 / 72 px
-between sections, hairlines where two white sections meet. Hero headline 72 / 56 / 40 px, section headings 48 / 40 /
-32 px, weight 600. Body 17 px (16 on phones), small 14 px. Details: `docs/LANDING_REDESIGN.md` section 1.
+- A 1200 px container (20, 32 and 40 px side padding by width). Under 1024 px everything is one column: headline,
+  sub-headline, form, bullets, product image. From 1024 px the headline and sub-headline span the top and the form
+  (360 px, 440 px from 1280) sits beside the product image, with the bullets under the form.
+- Headline 30 / 44 / 48 px, weight 600; sub-headline 17 / 19 / 20 px; body 16 px (17 px from 1024). Form labels and
+  inputs 16 px. The smallest text is 14 px (captions, the privacy note, the footer).
+- First screen, measured on a production build: at 1440 x 900 the button ends at 715 px and the reply line at 753 px; at
+  390 x 844 the button ends at 751 px and the reply line at 787 px. Page height: 1,674 px at 1440 and 2,548 px at 390.
 
-## 3. Hero
-"Every supplier invoice checked before you pay it." Subline: "Clearpost reads each supplier invoice, runs five checks
-and holds anything wrong for a named approver." The primary button and "See how it works". 40 px below, the flagged
-sample invoice AFM-0198 from the app's own components (header band, bank-details banner, extracted fields, checks,
-the document beside them), on a #FAFBFC panel, cut by the panel's bottom edge just below the failed check's title (its
-description repeats the banner, so it is not shown twice), on a row boundary in the fields card and in a gap in the
-document. The composition changes with the window because the app's layout does
-(`components/marketing/fragments/HeroVisual.tsx`). The top of the black band is on the first screen at 1280 x 720. A
-caption says what it shows.
-
-## 4. Benefit tiles
-Removed on 2026-12-07 (with their fragments): the ticker sits directly under the hero.
-
-## 5. Ticker
-One line under the hero: the facts in `lib/marketing/ticker.ts`, each backed in the claims register, ICO and
-insurance behind their flags. Moves right to left at about 30 px a second after hydration, only without a
-reduced-motion preference; pauses on hover, on keyboard focus and with the page's one "Pause animations" control
-(in the features section). A still, wrapped list
-for reduced motion and without JavaScript (`@media (scripting: none)`). One clipped line from the first paint, so
-nothing shifts.
-
-## 6. Features and the hero's fragment
-"Everything between the inbox and Xero.": four large tiles (2 by 2 from 1024 px, one column below), each a headline,
-one line and an animated illustration (`components/marketing/features`), then a plain two-column list: five checks on
-every invoice; search every invoice by supplier or number; upload PDFs and photos (PNG or JPEG); forwarding supplier
-emails (only with `MARKETING_LIVE_INTAKE`); two-step verification for every user; uploaders can't approve their own
-invoices; duplicate detection.
-
-Tiles: (a) "Changed bank details, held" / "Not approved until someone confirms them with the supplier."; (b) "A
-printable record of every invoice" / "Who did what and when, to print or download."; (c) "Approved by a named person,
-then posted" / "A draft bill in Xero with the PDF attached."; (d) "Find any invoice by supplier or number" / "Any
-status, any date." No speed or accuracy claims: every headline and line is a row in docs/landing-claims.md. The audit
-tile's sample file is named by the real export's own function (`exportFileName`), with a date.
-
-Illustrations:
-- Purpose-built HTML and CSS in the site's tokens, not the app's components or crops; invented sample names and
-  numbers (no caption: the owner removed "Illustration with sample data." on 2026-12-07); `aria-hidden` (the headline and line are the accessible
-  content); all text 14 px or more; a fixed height per illustration, sized to its fullest frame, so nothing moves.
-- The markup is the finished state. Each moving element carries its timeline as keyframes (`data-kf`, built in
-  `lib/marketing/keyframes.ts`); `MotionRunner` plays them with the Web Animations API: opacity and transform only,
-  ease-out, 300 to 450 ms moves, 100 to 150 ms stagger, a 2.5 s hold on the finished state, a 600 ms fade, a short
-  pause, 8 to 8.5 s loops; per-letter spans for typing and backspacing; each tile at its own offset.
-- A tile plays only while at least half of it is in view. One "Pause animations" / "Play animations" control for the
-  page (the text switches) stops the tiles and the ticker. Reduced motion and no JavaScript: the finished state, still,
-  no control. The motion code is about 0.8 kB gzipped (`scripts/motion-size.mjs`, budget 3 kB, enforced by a test).
-- Quiet hover: the tile's border darkens.
-
-The hero's fragment (`components/marketing/fragments`, section 3) is the only place the app's own components are
-rendered: the presentational components with fixtures from `lib/marketing/fixtures.ts`, server-rendered, `inert` and
-`aria-hidden` with a caption, plain links so Next never prefetches, no requests; a view per window range with a CSS
-`zoom` of at least 14 divided by the smallest text, and measured cuts through whitespace only.
+## 6. The product image
+The app's own banner and checks components with the fixture invoice (`lib/marketing/fixtures.ts`, the seeded sample
+organisation's AFM-0198 from Ashgrove Facilities Management), static, inert, hidden from screen readers, with a
+sentence beside it (`components/marketing/SampleInvoice.tsx`, `fragments/ProductFragment.tsx`). Three crops by
+width, each cut just below the failed check's title (its description repeats the banner's sentence): under 640 px,
+243 px wide at 1.167 times; 640 to 1279 px, 435 px wide at 1.167 times; 1280 px and up, 435 px wide at 1.4 times
+(text at 16.8 px). Magnified with CSS zoom, so the text is live and sharp, never a bitmap. No requests are made.
 
 ## 7. Walkthrough form
 Fields: work email (required); accounting system (required: Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365,
-Other); "Which system?" (shown and required only for Other, up to 100 characters); "Anything else you'd like us to
-know?" (optional, up to 500, with a counter). Button "Request a walkthrough". The note: "We'll reply within one
-working day. We use your email and anything you tell us only to respond to this request, and we don't use cookies or
-analytics on this page. See our privacy policy." After sending, a plain confirmation in place of the form, no
-redirect. Without JavaScript the form posts normally and the endpoint answers with a small HTML page.
+Other); "Which system?" (shown and required only for Other, up to 100 characters); "Anything else we should know?"
+(optional, up to 500, with a counter). Button "Book my 20-minute walkthrough"; under it "We'll reply within 24 hours.";
+then the small note: "We use your email and anything you tell us only to respond to this request, and we don't use
+cookies or analytics on this page. See our privacy policy." After sending, a plain confirmation in place of the form
+("We'll reply to <address> within 24 hours."), no redirect. Without JavaScript the form posts normally and the
+endpoint answers with a small HTML page.
 
-Protections (`app/api/marketing/lead/route.ts`, `lib/marketing/lead.ts`, `lib/marketing/leadServer.ts`): the same
-validation in the browser and on the server; a honeypot field (filled: success, nothing stored); a signed timestamp
-(under 3 seconds or over 2 hours: refused); a rate limit of 5 an hour per keyed IP hash, in the database; no cookies,
-no analytics; errors to Sentry without personal data. Without `MARKETING_LEAD_SECRET` the form says it cannot send.
+Protections (`app/api/marketing/lead/route.ts`, `lib/marketing/lead.ts`, `lib/marketing/leadServer.ts`), unchanged: the
+same validation in the browser and on the server; a honeypot field (filled: success, nothing stored); a signed
+timestamp (under 3 seconds or over 2 hours: refused); a rate limit of 5 an hour per keyed IP hash, in the database; no
+cookies, no analytics; errors logged by stage without personal data (`docs/leads.md`). Without `MARKETING_LEAD_SECRET`
+the form says it cannot send.
+
+**Lead alert** (optional, off, inactive today). `lib/marketing/leadAlert.ts`: after a request is saved, an email to the
+owner with the accounting system, the time and a link to the leads, never the email address or the comment. Behind
+`LEAD_ALERT_ENABLED` (default `false`), `LEAD_ALERT_TO` (recipient) and `LEAD_ALERT_LINK` (an https address). The app's
+only outbound email path (`lib/email/send.ts`) records messages for signed-in users and delivers nothing until Postmark
+sending is built (Week 4, stage D), so there is no transport: only the hook is built, tested with a fixture sender
+(`tests/unit/marketingLeadAlert.test.ts`), and turning the flag on is refused by the production check until a
+transport exists (`LEAD_ALERT_TRANSPORT_BUILT`). The link cannot point at the single new lead: the save function
+(`marketing_submit_lead`, migration 0035) does not return the row's id, and migrations are not touched here. It points
+at the leads as a whole.
 
 ## 8. Flags
 Exactly `"true"` turns a flag on; anything else is off.
 - `MARKETING_PUBLISHED`: serve the site (otherwise a noindex holding page).
-- `MARKETING_LIVE_INTAKE`: the email wording (benefit tile 3, How it works step 1) and features tile 5. Off until
-  live email intake (Week 4 stage C) works.
-- `MARKETING_ICO_REGISTERED`, `MARKETING_PI_INSURANCE`: those facts in the ticker and the security list.
+- `MARKETING_CLAIMS_VERIFIED` (new, default off): the owner's launch switch, set to `true` once every claim on the page
+  is true. **A production build refuses to run unless it is `true`.** Staging ignores it.
+- `MARKETING_ICO_REGISTERED`, `MARKETING_PI_INSURANCE`: the ICO and insurance statements in the security line (and the
+  ICO number in the footer). Off by default.
+- `MARKETING_LIVE_INTAKE`: kept, and still required to be set in production, but it no longer changes the page: the
+  mailbox claim is written as fact, so the gate for it is `MARKETING_CLAIMS_VERIFIED`.
+- `MARKETING_PROOF_QUOTE_ENABLED` (new, default off): shows the client quote, only if `PROOF_QUOTE` is filled in.
+- `MARKETING_GUARANTEE_ENABLED` (new, default off): shows the guarantee line, only if `GUARANTEE_TEXT` is written. No
+  guarantee text has been written.
+- `LEAD_ALERT_ENABLED` (new, default off): section 7.
 
 ## 9. The production check and staging
 Production only (`CLEARPOST_ENV=production`); staging builds and serves the same content with a notice.
-- Settings (`lib/marketing/publish.ts`, run by `checkDeployConfig` at build and at server start): the four flags each
-  set to "true" or "false"; `MARKETING_LEAD_SECRET` at least 32 characters; `NEXT_PUBLIC_SITE_URL` an https address
-  with no path.
+- Settings (`lib/marketing/publish.ts`, run by `checkDeployConfig` at build and at server start): the four older flags
+  each set to "true" or "false"; **`MARKETING_CLAIMS_VERIFIED` exactly "true"**; the optional flags "true" or "false" if
+  set, and if "true" their content written; the lead alert's settings if it is on; `MARKETING_LEAD_SECRET` at least 32
+  characters; `NEXT_PUBLIC_SITE_URL` an https address with no path.
 - Content (run by `scripts/deploy-guard.mts`, the first step of every Vercel build): no double-bracket placeholder in
   `app/(marketing)`, `components/marketing` or `lib/marketing`; `PRIVACY_DRAFT` false.
-- Staging (`CLEARPOST_ENV=staging`): a notice at the top of every marketing page, "Staging, draft content. Not for
-  publication:" followed by what is still to do (placeholders, the draft privacy policy, flags not yet decided, the
-  form's secret if missing). Staging is never indexed: `noindex`, and robots.txt disallows everything.
+- Staging (`CLEARPOST_ENV=staging`): a notice at the top of every marketing page, "Staging, draft content, unreleased
+  claims." followed by "Not for publication:" and what is still to do (placeholders, the draft privacy policy, flags not
+  yet decided, the form's secret if missing). Staging is never indexed: `noindex`, and robots.txt disallows everything.
 
 ## 10. Privacy policy
-`/privacy`, a plain-English draft (`components/marketing/PrivacyPolicy.tsx`): who we are, what the form collects (the
-four fields, the time, a keyed IP hash), why and the lawful basis (legitimate interests), retention (24 months), who
-sees it, cookies (none on the site; strictly necessary ones in the app), the providers (Supabase, Vercel, Sentry,
-Anthropic, Postmark, Cloudflare), rights and the ICO. It says "Draft" at the top and is noindex while
-`PRIVACY_DRAFT` is true. Not legal advice: Sam reviews it, ideally with a solicitor, before setting it to false.
+`/privacy`, a plain-English draft (`components/marketing/PrivacyPolicy.tsx`): who we are, what the form collects, why
+and the lawful basis, retention (24 months), who sees it, cookies, the providers, rights and the ICO. It says "Draft" at
+the top and is noindex while `PRIVACY_DRAFT` is true. It shares the new header and footer. Not legal advice: Sam
+reviews it, ideally with a solicitor, before setting it to false.
 
 ## 11. Lead storage
-Migration `20261209000035_marketing_leads.sql`: table `marketing.leads` (email, erp, erp_other, comment, ip_hash,
-created_at) in a schema the API does not expose, RLS on with no policies, written only through
-`public.marketing_submit_lead` (service role only), which also applies the rate limit. pgTAP:
-`supabase/tests/database/220_marketing_leads.test.sql`. Viewing, retention and setup: `docs/leads.md`.
+Migration `20261209000035_marketing_leads.sql` (and `20261212000038_marketing_leads_ready.sql`): table
+`marketing.leads` in a schema the API does not expose, written only through `public.marketing_submit_lead` (service
+role only), which also applies the rate limit. Viewing, retention and setup: `docs/leads.md`.
 
 ## 12. Routing, SEO and performance
-- `proxy.ts` rewrites `/` to the internal `(marketing)/landing` page for signed-out visitors only; signed-in users
-  reach the app unchanged. `/privacy`, `/api/marketing/lead`, `/robots.txt` and `/sitemap.xml` are public. The pages
-  are rendered per request (the CSP nonce).
-- Title "Clearpost | Supplier invoice automation for Xero", the description, Open Graph and Twitter cards with the
-  1200 x 630 image, the favicon set, canonical URLs, `lang="en-GB"`. robots.txt and sitemap.xml list only `/` (and
-  `/privacy` once approved), and only when indexable. `Organization` structured data waits for the company name.
-- Budget, checked with Lighthouse (mobile) on a production build: performance 90 or more, accessibility, best
-  practices and SEO 95 or more; CLS 0. `node scripts/lighthouse-marketing.mjs <url> [report.html]`. Last run
-  (2026-12-07, landing page): 99 / 100 / 100 / 100, LCP 1.1 s, CLS 0.
+- `proxy.ts` rewrites `/` to the internal `(marketing)/landing` page for signed-out visitors only. `/privacy`,
+  `/api/marketing/lead`, `/robots.txt` and `/sitemap.xml` are public. Pages are rendered per request (the CSP nonce).
+- Title "Clearpost | Supplier invoice automation for Xero"; description "Clearpost collects supplier invoices from your
+  mailbox, checks each one and sends it to an approver before it reaches Xero." (a claim, in the register); Open Graph
+  and Twitter cards, the favicon set, canonical URLs, `lang="en-GB"`.
+- Budget, checked with Lighthouse (mobile) on a production build: all four categories 95 or more.
+  `node scripts/lighthouse-marketing.mjs <url> [report.html]`.
 
 ## 13. Accessibility
-WCAG 2.2 AA: skip link, landmarks, one H1, logical headings; contrast 4.5:1; visible focus (2px ink blue); touch
-targets at least 44 px (24 px for links in text); links in running text underlined; every input labelled, errors
-announced and summarised; reduced motion respected; fragments hidden from screen readers with a description beside
-them. `tests/marketing/a11y.spec.ts`: axe at 390, 768 and 1280 px, and the form's error and Other states, with no
-serious or critical violation.
+WCAG 2.2 AA: landmarks, one H1, logical headings; contrast 4.5:1; visible focus (2px ink blue); touch targets at least
+44 px (24 px for links in text); links in running text underlined; every input labelled, errors announced and
+summarised; the product image hidden from screen readers with a description beside it. `tests/marketing/a11y.spec.ts`:
+axe at 390, 768, 1024 and 1440 px, and the form's error and Other states.
 
 ## 14. Tests
-- `npm run test:marketing`: three servers, all production builds. Flags off (`playwright.marketing.config.ts`), every
-  flag on (`playwright.marketing-flags.config.ts`, `*.flags.spec.ts`), and a staging deployment with made-up settings
-  (`playwright.marketing-staging.config.ts`, `*.staging.spec.ts`). Hero, benefit tiles, ticker, features grid (crop
-  checks), features (14 px, no overlap or overflow at the start, middle and end of each loop at four widths, no layout
-  shift, paused out of view, the one control, the finished state for reduced motion and without JavaScript), page order,
-  privacy, form and protections, cookies, axe.
-- Unit: copy rules, flags, the production check and staging notes, the deployment guard, lead validation and tokens.
-- pgTAP for `marketing.leads`; the app's end-to-end suite still passes.
+- `npm run test:marketing`: three servers, all production builds. Flags off (`playwright.marketing.config.ts`), the
+  company-fact flags on (`*.flags.spec.ts`), and a staging deployment with made-up settings (`*.staging.spec.ts`).
+  `landing.spec.ts`: the words and order, one job and no side paths, the first screen at 1440 x 900 and 390 x 844, no
+  horizontal scroll from 360 to 1440 px, the palette, type, and that nothing moves. Also the product image (crops, 14
+  px, inert, no requests), the form and its protections, cookies, privacy, axe.
+- Unit: copy rules, flags and the optional blocks, the production check and staging notes, the deployment guard, lead
+  validation and tokens, the lead alert.
 
 ## 15. Environment variables
 Names only; see sections 8 and 9 for the rules, `docs/deployment-checklist.md` for where to set them.
@@ -215,13 +200,17 @@ Names only; see sections 8 and 9 for the rules, `docs/deployment-checklist.md` f
 | Name | Staging | Production |
 |---|---|---|
 | `MARKETING_PUBLISHED` | `true` to show the site | required, `true` or `false` |
-| `MARKETING_LIVE_INTAKE` | optional (off if unset) | required, `true` or `false` |
+| `MARKETING_CLAIMS_VERIFIED` | ignored | required, **must be `true`** |
+| `MARKETING_LIVE_INTAKE` | optional (off if unset) | required, `true` or `false` (changes nothing on the page) |
 | `MARKETING_ICO_REGISTERED` | optional | required, `true` or `false` |
 | `MARKETING_PI_INSURANCE` | optional | required, `true` or `false` |
+| `MARKETING_PROOF_QUOTE_ENABLED` | optional (off) | optional; `true` needs `PROOF_QUOTE` filled in |
+| `MARKETING_GUARANTEE_ENABLED` | optional (off) | optional; `true` needs `GUARANTEE_TEXT` written |
+| `LEAD_ALERT_ENABLED`, `LEAD_ALERT_TO`, `LEAD_ALERT_LINK` | optional (off) | optional; refused if on until a transport exists |
 | `MARKETING_LEAD_SECRET` | needed for the form to send | required, 32+ random characters |
-| `NEXT_PUBLIC_SITE_URL` | recommended (canonical links) | required, https, no path |
+| `NEXT_PUBLIC_SITE_URL` | recommended | required, https, no path |
 | `CLEARPOST_ENV` | `staging` (already set) | `production` |
 
 ## 16. Out of scope
-Video, a blog, pricing, case studies, logos, a chatbot, a cookie banner, analytics, a CMS, other languages, pages
-for modules that don't exist, and product feature work.
+Video, a blog, pricing, case studies, logos, a chatbot, a cookie banner, analytics, a CMS, other languages, navigation,
+pages for modules that don't exist, and product feature work.

@@ -12,7 +12,7 @@ async function scan(page: Page, label: string) {
   return summary;
 }
 
-for (const width of [390, 768, 1280]) {
+for (const width of [390, 768, 1024, 1440]) {
   test(`axe: the landing page and the privacy policy at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
@@ -26,7 +26,7 @@ for (const width of [390, 768, 1280]) {
 test("axe: the form showing its errors, and with Other chosen", async ({ page }) => {
   await page.goto("/");
   const form = page.locator("#walkthrough");
-  await form.getByRole("button", { name: "Request a walkthrough" }).click();
+  await form.getByRole("button", { name: "Book my 20-minute walkthrough" }).click();
   await expect(form.getByRole("alert")).toBeVisible();
   await scan(page, "form errors");
   await page.getByLabel("Accounting system").selectOption("Other");

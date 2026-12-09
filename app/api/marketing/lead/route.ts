@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { validateLead } from "@/lib/marketing/lead";
+import { sendLeadAlert } from "@/lib/marketing/leadAlert";
 import { leadLog, writeLeadLog, type LeadStage } from "@/lib/marketing/leadLog";
 import { checkFormToken, clientIp, hashIp, leadSecret } from "@/lib/marketing/leadServer";
 import { reportServerError } from "@/lib/observability/sentryServer";
@@ -16,7 +17,8 @@ export const dynamic = "force-dynamic";
     3. a signed timestamp issued when the form was rendered: refused if the form was filled in under 3 seconds or
        is more than 2 hours old;
     4. at most 5 requests per hour per IP, counted in the database by a keyed hash of the address (never the address);
-    5. the insert goes through one database function that only the service role can run.
+    5. the insert goes through one database function that only the service role can run;
+    6. after a save, an optional alert to the owner (lib/marketing/leadAlert.ts: off by default, inactive today).
   No cookies, no analytics. Every refusal and failure is logged on the server with the stage it happened at (and for
   the database, the error's code, message and hint), never the visitor's fields, IP or the error's details
   (lib/marketing/leadLog.ts). The visitor only ever sees the generic text.
@@ -38,7 +40,7 @@ function page(title: string, message: string, status: number): NextResponse {
 
 function respond(req: NextRequest, status: number, body: { ok: boolean; error?: string; errors?: Record<string, string> }, pageMessage?: string): NextResponse {
   if (wantsPage(req)) {
-    if (body.ok) return page("Thanks, we have your request.", "We will reply to the email address you gave within one working day.", 200);
+    if (body.ok) return page("Thanks, we have your request.", "We will reply to the email address you gave within 24 hours.", 200);
     const detail = body.errors ? Object.values(body.errors).join(" ") : (pageMessage ?? body.error ?? "Please try again.");
     return page("Your request was not sent", `${detail} Go back and try again.`, status);
   }
@@ -108,6 +110,10 @@ export async function POST(req: NextRequest) {
       return stop(req, "database_insert", 500, notSent, { db: error });
     }
     if (data === "rate_limited") return stop(req, "rate_limit", 429, { ok: false, error: "Too many requests from your network. Please try again in an hour." });
+    // Optional alert to the owner (off by default, and inactive until an email transport exists). It carries the
+    // accounting system only, never changes the visitor's answer, and is logged without any personal detail.
+    const alert = await sendLeadAlert({ erp }).catch(() => "failed" as const);
+    if (alert === "misconfigured" || alert === "failed" || alert === "no_transport") writeLeadLog(leadLog("alert", 200, { reason: `lead alert: ${alert}` }));
     return respond(req, 200, { ok: true });
   } catch (e) {
     reportServerError(new Error("marketing lead: insert threw"));

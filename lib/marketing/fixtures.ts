@@ -53,22 +53,4 @@ export const FLAGGED_INVOICE = {
   checks: flaggedChecks.checks,
   // The display the app stores for bank details read from an invoice (lib/crypto/bank.ts).
   fields: extractedFields(flaggedRow, "Sort code 20-41-77, account ending 4409"),
-  /** What the document shows: the supplier's own invoice. */
-  document: {
-    supplier: "Ashgrove Facilities Management",
-    address: ["Unit 4, Ashgrove Park", "Leeds LS12 1AB"],
-    number: "AFM-0198",
-    date: "2 December 2026",
-    due: "12 December 2026",
-    billTo: ["Hartley & Webb Ltd", "14 Canal Street", "Manchester M1 3HE"],
-    lines: [
-      { description: "Office cleaning, November", amount: "2,400.00" },
-      { description: "Window cleaning, quarterly", amount: "750.00" },
-      { description: "Washroom supplies", amount: "450.00" },
-    ],
-    net: "3,600.00",
-    vat: "720.00",
-    total: "4,320.00",
-    bank: { name: "Ashgrove Facilities Management", sortCode: "20-41-77", account: "8312 4409" },
-  },
 } as const;

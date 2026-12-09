@@ -7,7 +7,7 @@ for (const path of ["/", "/privacy"]) {
   test(`staging, draft content: the notice on ${path}, and noindex`, async ({ page }) => {
     await page.goto(path);
     const notice = page.getByRole("note", { name: "Staging" });
-    await expect(notice).toContainText("Staging, draft content.");
+    await expect(notice).toContainText("Staging, draft content, unreleased claims.");
     await expect(notice).toContainText("company details are placeholders");
     await expect(notice).toContainText("the privacy policy is a draft");
     await expect(notice).toContainText("MARKETING_LEAD_SECRET");

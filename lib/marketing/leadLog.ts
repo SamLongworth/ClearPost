@@ -12,7 +12,8 @@ export type LeadStage =
   | "timestamp" // the signed timestamp was missing, forged, too fast or expired
   | "client" // the database client could not be created (settings)
   | "database_insert" // marketing_submit_lead returned an error
-  | "rate_limit"; // 5 an hour from this IP hash
+  | "rate_limit" // 5 an hour from this IP hash
+  | "alert"; // the optional alert to the owner could not be sent (the visitor still saw success)
 
 export type DbError = { code?: string | null; message?: string | null; hint?: string | null; details?: string | null };
 
@@ -40,7 +41,7 @@ export function scrub(text: string | null | undefined): string | null {
 
 /** The log record for one refused or failed request. */
 export function leadLog(stage: LeadStage, status: number, extra: { reason?: string; fields?: string[]; db?: DbError | null; error?: unknown } = {}): LeadLog {
-  const failed = stage === "secret" || stage === "client" || stage === "database_insert";
+  const failed = stage === "secret" || stage === "client" || stage === "database_insert" || stage === "alert";
   const record: LeadLog = { event: "marketing_lead", stage, outcome: failed ? "failed" : "refused", status };
   if (extra.reason) record.reason = scrub(extra.reason) ?? undefined;
   if (extra.fields?.length) record.fields = extra.fields;

@@ -23,7 +23,7 @@ export default function PrivacyPage() {
   if (!marketingPublished()) return <HoldingPage />;
   return (
     <MarketingFrame>
-      <section className="mk-section">
+      <section>
         <div className="mk-container">
           <PrivacyPolicy />
         </div>
