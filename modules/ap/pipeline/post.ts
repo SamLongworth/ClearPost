@@ -1,4 +1,5 @@
 import "server-only";
+import { queueNotification } from "@/modules/notifications/notify";
 import { isProduction } from "@/lib/env/appEnv";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
@@ -134,6 +135,12 @@ export async function failPosting(
     type: "invoice.posting_failed",
     detail: { summary: `Posting to Xero failed: ${failure.reason}`.slice(0, 300), code: failure.code, xero_message: !!failure.xeroMessage },
   });
+  // Tell admins and approvers (stage D). Never Xero's own text: the email only points at the invoice.
+  try {
+    await queueNotification(service, { tenantId: inv.tenant_id, kind: "posting_failed", key: `${inv.id}:${Date.now()}`, payload: { invoiceId: inv.id } });
+  } catch {
+    console.error("could not queue the posting-failed email");
+  }
 }
 
 /** Waits for a person without using an attempt; the reason shows on the invoice meanwhile. */

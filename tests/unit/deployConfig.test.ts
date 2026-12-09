@@ -56,6 +56,10 @@ const prodEnv = (over: Record<string, string | undefined> = {}) =>
     MARKETING_CLAIMS_VERIFIED: "true",
     MARKETING_LEAD_SECRET: "m".repeat(40),
     NEXT_PUBLIC_SITE_URL: "https://www.example.test",
+    // Sending email (required in production).
+    EMAIL_TRANSPORT: "postmark",
+    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-0000000000aa",
+    POSTMARK_FROM_ADDRESS: "notifications@clearpost.co.uk",
     // Email intake (required in production).
     POSTMARK_INBOUND_USER: "postmark",
     POSTMARK_INBOUND_PASSWORD: randomBytes(24).toString("hex"),
@@ -193,7 +197,7 @@ describe("deployment guard", () => {
     one({ AI_PROVIDER: "fixture" }, "AI_PROVIDER must be live");
     one({ AI_TENANT_SPEND_CAP_USD: "30" }, "must not be more than AI_SPEND_CAP_USD");
     one({ USD_GBP_RATE: "" }, "USD_GBP_RATE");
-    one({ EMAIL_TRANSPORT: "postmark" }, "EMAIL_TRANSPORT");
+    one({ EMAIL_TRANSPORT: "smtp" }, "EMAIL_TRANSPORT");
     one({ POSTMARK_INBOUND_USER: "postmark" }, "set together");
     one({ POSTMARK_INBOUND_USER: "postmark", POSTMARK_INBOUND_PASSWORD: randomBytes(24).toString("hex") }, "set together");
     one({ RETENTION_MODE: "yes" }, "RETENTION_MODE");
@@ -298,5 +302,33 @@ describe("email intake settings (stage C)", () => {
   it("the inbound password must differ from every other secret", () => {
     const shared = randomBytes(24).toString("hex");
     expect(errorsFor(stagingEnv(inbound({ CRON_SECRET: shared, POSTMARK_INBOUND_PASSWORD: shared }))).join()).toContain("Each secret must be different");
+  });
+});
+
+describe("sending email settings (stage D)", () => {
+  const sending = (over: Record<string, string | undefined> = {}) => ({
+    EMAIL_TRANSPORT: "postmark",
+    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-0000000000bb",
+    POSTMARK_FROM_ADDRESS: "notifications@getclearpost.co.uk",
+    ...over,
+  });
+  it("staging may keep the outbox, or send through Postmark with a token and a sender", () => {
+    expect(errorsFor(stagingEnv())).toEqual([]);
+    expect(errorsFor(stagingEnv(sending()))).toEqual([]);
+  });
+  it("production must send", () => {
+    expect(errorsFor(prodEnv({ EMAIL_TRANSPORT: "outbox" })).join()).toContain('EMAIL_TRANSPORT must be "postmark" in production');
+  });
+  it("postmark needs a real token and a real sender, and never shows the token", () => {
+    const token = "not a token!";
+    const bad = errorsFor(stagingEnv(sending({ POSTMARK_SERVER_TOKEN: token })));
+    expect(bad.join()).toContain("POSTMARK_SERVER_TOKEN must be");
+    expect(bad.join()).not.toContain(token);
+    expect(errorsFor(stagingEnv(sending({ POSTMARK_FROM_ADDRESS: "Clearpost <n@getclearpost.co.uk>" }))).join()).toContain("POSTMARK_FROM_ADDRESS must be a plain email address");
+    expect(errorsFor(stagingEnv(sending({ POSTMARK_FROM_ADDRESS: "n@example.com" }))).join()).toContain("not a reserved test domain");
+  });
+  it("the server token must differ from every other secret", () => {
+    const shared = "00000000-0000-4000-8000-0000000000cc";
+    expect(errorsFor(stagingEnv(sending({ POSTMARK_SERVER_TOKEN: shared, XERO_CLIENT_SECRET: shared }))).join()).toContain("Each secret must be different");
   });
 });

@@ -8,6 +8,7 @@ import { AiConfigError, AiRequestError, AiTransientError, SpendCapError } from "
 import { PersistenceError } from "@/lib/jobs/errors";
 import { EmailConfigError } from "@/lib/email/links";
 import { EmailContentError } from "@/lib/email/templates";
+import { EmailDeliveryError } from "@/lib/email/postmark";
 import { XeroApi } from "./api";
 import { xeroConfigFromEnv } from "./config";
 import { RateLimitError, ReauthRequiredError, TransientXeroError, XeroRequestError, XeroValidationError, XeroWaitError } from "./errors";
@@ -32,7 +33,8 @@ export function safeErrorMessage(err: unknown): string {
     err instanceof AiConfigError ||
     err instanceof PersistenceError ||
     err instanceof EmailConfigError ||
-    err instanceof EmailContentError
+    err instanceof EmailContentError ||
+    err instanceof EmailDeliveryError
   ) {
     return err.message;
   }

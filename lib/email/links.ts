@@ -56,8 +56,19 @@ export function isInvitationLink(value: string, base: string): boolean {
   return new RegExp(`^${escaped}/auth/accept\\?token_hash=[0-9a-f]{40,128}&type=(invite|magiclink)$`).test(value);
 }
 
-/** True only for a link this module builds: an id-only page path, nothing else. */
+/** Whole pages an email may open (stage D): the queue, the suppliers list, and the Xero connection page. */
+export const PAGE_PATHS = ["review-queue", "suppliers", "connections/xero"] as const;
+export type PagePath = (typeof PAGE_PATHS)[number];
+
+/** A link to one of PAGE_PATHS: no id, no query, nothing else. */
+export function pageLink(base: string, path: PagePath): string {
+  if (!PAGE_PATHS.includes(path)) throw new EmailConfigError("An email may only link to a fixed Clearpost page.");
+  return `${base}/${path}`;
+}
+
+/** True only for a link this module builds: an id-only page path, or one of the fixed pages; nothing else. */
 export function isOpenOnlyLink(value: string, base: string): boolean {
   const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (PAGE_PATHS.some((p) => value === `${base}/${p}`)) return true;
   return new RegExp(`^${escaped}/(portal|review-queue)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`).test(value);
 }

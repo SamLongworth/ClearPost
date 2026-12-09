@@ -125,8 +125,8 @@ export function checkDeployConfig(env: Env = process.env, phase: "build" | "runt
   }
   if (base64Bytes(env.BANK_HASH_KEY) !== 32) err("BANK_HASH_KEY must be 32 random bytes, base64.");
   if ((env.CRON_SECRET?.trim().length ?? 0) < 32) err("CRON_SECRET must be at least 32 random characters.");
-  const secrets = [env.CRON_SECRET, env.BANK_HASH_KEY, env.XERO_CLIENT_SECRET, env.POSTMARK_INBOUND_PASSWORD].map((s) => s?.trim()).filter(Boolean);
-  if (new Set(secrets).size !== secrets.length) err("Each secret must be different: CRON_SECRET, BANK_HASH_KEY, XERO_CLIENT_SECRET and POSTMARK_INBOUND_PASSWORD share a value.");
+  const secrets = [env.CRON_SECRET, env.BANK_HASH_KEY, env.XERO_CLIENT_SECRET, env.POSTMARK_INBOUND_PASSWORD, env.POSTMARK_SERVER_TOKEN].map((s) => s?.trim()).filter(Boolean);
+  if (new Set(secrets).size !== secrets.length) err("Each secret must be different: two of CRON_SECRET, BANK_HASH_KEY, XERO_CLIENT_SECRET, POSTMARK_INBOUND_PASSWORD and POSTMARK_SERVER_TOKEN share a value.");
 
   // ---------------------------------------------------------------- Xero
   if (!env.XERO_CLIENT_ID?.trim() || !env.XERO_CLIENT_SECRET?.trim()) err("XERO_CLIENT_ID and XERO_CLIENT_SECRET must be set (this environment's own Xero app).");
@@ -152,7 +152,7 @@ export function checkDeployConfig(env: Env = process.env, phase: "build" | "runt
   if (!(rate > 0 && rate <= 5)) err("USD_GBP_RATE must be set (for example 0.79).");
 
   // ---------------------------------------------------------------- email, retention, monitoring
-  if ((env.EMAIL_TRANSPORT ?? "outbox").trim() !== "outbox") err('EMAIL_TRANSPORT must be "outbox" until real sending is built (stage D).');
+  for (const p of emailEnvProblems(env, target)) err(p);
   for (const p of inboundEnvProblems(env, target)) err(p);
   const retention = env.RETENTION_MODE?.trim();
   if (retention && retention !== "dry-run" && retention !== "delete") err('RETENTION_MODE must be "dry-run" or "delete".');
@@ -208,6 +208,26 @@ export function inboundEnvProblems(env: Env, target: "staging" | "production" | 
   if (env.INBOUND_LIMIT_PER_ADDRESS_PER_HOUR !== undefined && env.INBOUND_LIMIT_PER_ADDRESS_PER_HOUR.trim() !== "") {
     const n = Number(env.INBOUND_LIMIT_PER_ADDRESS_PER_HOUR);
     if (!Number.isInteger(n) || n < 1 || n > 1000) out.push("INBOUND_LIMIT_PER_ADDRESS_PER_HOUR must be a whole number from 1 to 1000.");
+  }
+  return out;
+}
+
+/**
+ * Sending email (stage D; docs/notifications.md). "outbox" records emails and sends nothing; "postmark" sends
+ * them, and needs the server token and the sender address (on a domain confirmed in Postmark). Production must
+ * send: approvers are told about invoices by email. Also used by the setup script.
+ */
+export function emailEnvProblems(env: Env, target: "staging" | "production" | null): string[] {
+  const out: string[] = [];
+  const transport = (env.EMAIL_TRANSPORT ?? "outbox").trim() || "outbox";
+  if (transport !== "outbox" && transport !== "postmark") out.push('EMAIL_TRANSPORT must be "outbox" or "postmark".');
+  if (target === "production" && transport !== "postmark") out.push('EMAIL_TRANSPORT must be "postmark" in production (notification emails are required).');
+  const token = env.POSTMARK_SERVER_TOKEN?.trim() ?? "";
+  const from = env.POSTMARK_FROM_ADDRESS?.trim() ?? "";
+  if (transport === "postmark") {
+    if (!/^[A-Za-z0-9-]{20,100}$/.test(token)) out.push("POSTMARK_SERVER_TOKEN must be the Postmark server's API token (Server > API Tokens).");
+    if (!/^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(from) || from.length > 320) out.push("POSTMARK_FROM_ADDRESS must be a plain email address on your confirmed sending domain, for example notifications@example.com.");
+    else if (/@(?:[^@]*\.)?(example\.(com|net|org)|test|invalid|localhost)$/i.test(from)) out.push("POSTMARK_FROM_ADDRESS must be on your real sending domain, not a reserved test domain.");
   }
   return out;
 }

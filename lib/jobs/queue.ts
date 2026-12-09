@@ -10,6 +10,9 @@ import { recheckSupplierInvoices } from "@/modules/ap/pipeline/recheck";
 import { defaultEmailJobDeps, runEmailSend } from "@/modules/ap/pipeline/emailSend";
 import { retentionModeFromEnv, runRetention } from "@/modules/ap/pipeline/retention";
 import { runInboundRetention } from "@/lib/inbound/retention";
+import { defaultDeliverDeps, failExhaustedEmail, runDeliver } from "@/lib/email/deliver";
+import { londonToday } from "@/lib/format";
+import { defaultNotifyDeps, queueNotification, runNotify } from "@/modules/notifications/notify";
 import { recordSystemEvent } from "@/lib/audit";
 import { enqueueJob } from "./enqueue";
 import { describeUnexpected } from "./errors";
@@ -44,6 +47,8 @@ const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<vo
     console.info(`inbound retention for tenant ${job.tenant_id}: ${inbound.sendersCleared} sender addresses cleared, ${inbound.codesDeleted} forwarding codes deleted`);
   },
   "email.send": (service, job) => runEmailSend(service, job.payload, job.tenant_id, defaultEmailJobDeps(service)).then(() => undefined),
+  "email.deliver": (service, job) => runDeliver(service, String(job.payload.emailId), job.tenant_id, defaultDeliverDeps()).then(() => undefined),
+  "notify.send": (service, job) => runNotify(service, job.payload, job.tenant_id, defaultNotifyDeps(service)).then(() => undefined),
   "supplier.bank_recheck": (service, job) =>
     recheckSupplierInvoices(service, job.tenant_id, String(job.payload.supplierId), String(job.payload.cause ?? "recheck"), typeof job.payload.excludeInvoiceId === "string" ? job.payload.excludeInvoiceId : null).then(() => undefined),
   "invoice.bank_verify": (service, job) => runBankVerify(service, String(job.payload.verificationId), job.tenant_id, defaultBankVerifyDeps()),
@@ -75,6 +80,14 @@ async function finish(service: SupabaseClient, job: Job, err: unknown | null) {
       await failExhaustedPosting(service, String(job.payload.invoiceId), job.tenant_id);
     } catch {
       console.error(`job ${job.id} (invoice.post): could not mark the invoice failed after its last attempt`);
+    }
+  }
+  // An email that could not be delivered after its last attempt is marked failed (shown on the Errors page).
+  if (decision.status === "dead" && job.type === "email.deliver") {
+    try {
+      await failExhaustedEmail(service, String(job.payload.emailId), job.tenant_id);
+    } catch {
+      console.error(`job ${job.id} (email.deliver): could not mark the email failed after its last attempt`);
     }
   }
   // A bank verification that could not be applied is marked failed, and the checks run anyway.
@@ -173,6 +186,10 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
   const retentionDay = Math.floor(now.getTime() / 86_400_000);
   for (const t of tenants ?? []) {
     await enqueueJob(service, { tenantId: t.id as string, type: "invoice.retention", payload: {}, idempotencyKey: `invoice.retention:${t.id}:${retentionDay}` });
+    // The morning digest of invoices waiting for approval (stage D), once per London day. The job sends
+    // nothing when nothing is waiting, or to anyone who turned it off.
+    const day = londonToday(now);
+    await queueNotification(service, { tenantId: t.id as string, kind: "approval_digest", key: day });
   }
 
   const staleBefore = new Date(now.getTime() - KEEPALIVE_AFTER_MS).toISOString();

@@ -2,6 +2,7 @@
 //
 //   npm run vercel:env:staging     everything (first setup only: it makes NEW encryption keys)
 //   npm run vercel:env:inbound     only the three email intake settings (stage C), nothing else changes
+//   npm run vercel:env:email       only the email sending settings (stage D), nothing else changes
 //
 // You must already be signed in and the folder linked to the staging project:
 //   npx vercel@68.6.0 login
@@ -13,9 +14,9 @@
 // sets each variable for Production and Preview. It does NOT deploy, and it never prints a value.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { checkDeployConfig, inboundEnvProblems } from "../lib/env/deployConfig.ts";
+import { checkDeployConfig, emailEnvProblems, inboundEnvProblems } from "../lib/env/deployConfig.ts";
 import { supabaseKeyProblem } from "../lib/env/supabaseKeys.ts";
-import { fixedValues, generatedSecrets, INBOUND_PROMPTED, inboundWebhookUrl, normaliseBaseUrl, PROMPTED, sendAll, specsFor } from "../lib/env/vercelEnvSetup.ts";
+import { EMAIL_PROMPTED, fixedValues, generatedSecrets, INBOUND_PROMPTED, inboundWebhookUrl, normaliseBaseUrl, PROMPTED, sendAll, specsFor } from "../lib/env/vercelEnvSetup.ts";
 
 const CLI = process.env.VERCEL_CLI?.trim() || "npx vercel@68.6.0";
 
@@ -122,6 +123,34 @@ async function inboundOnly(base: string) {
   console.log("\n(replace <your webhook password> with the password you just entered; it is not shown here).");
 }
 
+/** `--email`: only the email sending settings (stage D), for a staging project that is already set up. */
+async function emailOnly() {
+  const values: Record<string, string> = { EMAIL_TRANSPORT: "postmark" };
+  for (const p of EMAIL_PROMPTED) {
+    const v = await ask(`${p.label}${p.hidden ? " (hidden)" : ""}`, p.hidden);
+    if (!v) throw new Error(`${p.name} is needed. Run the script again when you have it.`);
+    values[p.name] = v;
+  }
+  const problems = emailEnvProblems(values, "staging");
+  if (problems.length) {
+    console.error("\nThe deployment guard would refuse these settings. Nothing was sent:\n");
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log("\nThe deployment guard accepts these settings. Names to be set, for Production and Preview:\n");
+  for (const s of specsFor(values)) console.log(`  ${s.name}${s.sensitive ? "  (secret)" : ""}`);
+  const answer = await ask('\nType "yes" to set these on the linked project (nothing is deployed)', false);
+  if (answer.toLowerCase() !== "yes") throw new Error("Stopped. Nothing was sent.");
+  const result = sendAll(values, (args, stdin) => cli(args, stdin));
+  if (result.failed) {
+    console.error(`\nStopped at ${result.failed.name}: ${result.failed.why}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`\nSet ${result.set.length} variables. Redeploy for them to take effect.`);
+}
+
 async function main() {
   // 1. Signed in, and linked to a project.
   console.log("Checking your Vercel sign-in (the first run downloads the Vercel tool and can take up to a minute)...");
@@ -138,6 +167,7 @@ async function main() {
   if (!base) throw new Error("The address must start with https:// and have nothing after the host name.");
 
   if (process.argv.includes("--inbound")) return inboundOnly(base);
+  if (process.argv.includes("--email")) return emailOnly();
 
   // 3. The values only you have.
   const values: Record<string, string> = { ...fixedValues(base) };

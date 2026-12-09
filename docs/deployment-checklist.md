@@ -454,3 +454,48 @@ become pending invoices. Design and rules: `docs/inbound-email.md`. Postmark's f
 
 Only after this passes do you switch `MARKETING_LIVE_INTAKE` to `true` (the marketing claim), and that is
 your decision.
+
+---
+
+## Part 8. Notification emails (stage D) 🟢
+
+Clearpost's own emails (approval requests, assigned to you, posting failed, the daily digest, Xero alerts) go
+out through Postmark from `notifications@getclearpost.co.uk`. What is sent and why: `docs/notifications.md`.
+
+### 8.1 The sending domain (Postmark and Cloudflare)
+1. In Postmark, **Sender Signatures > Add Domain**: `getclearpost.co.uk`.
+2. Postmark shows two DNS records. In Cloudflare (getclearpost.co.uk > DNS > Records > Add record), add both
+   exactly as shown, with the proxy **off** (grey cloud):
+   - **TXT** for DKIM: a name like `20261209xxxxxx._domainkey`, content starting `k=rsa; p=...`;
+   - **CNAME** for Return-Path: name `pm-bounces`, target `pm.mtasv.net`.
+3. Back in Postmark, press **Verify** next to each. Both must show as verified.
+4. The DMARC record from Part 7 already covers this domain.
+5. Account approval (requested earlier): until Postmark approves it, emails only reach addresses on your own
+   domain. That is fine for a first test to an `@getclearpost.co.uk` address.
+
+### 8.2 Vercel
+1. In Postmark, open **Clearpost Staging > API Tokens** and copy the **Server API token**.
+2. Run `npm run vercel:env:email`. It asks for the staging address, the sender address
+   (`notifications@getclearpost.co.uk`) and the token (hidden), checks them, and sets only
+   `EMAIL_TRANSPORT=postmark`, `POSTMARK_FROM_ADDRESS` and `POSTMARK_SERVER_TOKEN`.
+3. **Redeploy**.
+
+### 8.3 Sign-in emails through Postmark (Supabase)
+In the staging Supabase project, **Authentication > Emails > SMTP Settings**, turn on custom SMTP:
+- Sender email `notifications@getclearpost.co.uk`, sender name `Clearpost`;
+- Host `smtp.postmarkapp.com`, port `587`;
+- Username **and** password: the same Server API token.
+Then send yourself a password reset from the staging sign-in page and check it arrives from your domain.
+
+### 8.4 The test (fake data only)
+1. As the admin, **Settings > Notifications**: every switch is On.
+2. Assign an invoice to the approver account. If that account's address is `@example.com`, the email is
+   recorded as suppressed (never sent): use an address on your own domain for a real check, or assign it to
+   yourself from the approver account.
+3. Wait for the worker (or press **Run** on the cron in Vercel) and check the email arrives, plain text, with a
+   link that opens the invoice after sign-in.
+4. Turn "Assigned to you" off, assign again: nothing arrives.
+5. **Settings > Errors > Emails that could not be sent** lists anything Postmark refused, with the reason.
+
+Production later: a separate Postmark server (**Clearpost Production**) and its own token; the deployment guard
+refuses production unless `EMAIL_TRANSPORT=postmark`.

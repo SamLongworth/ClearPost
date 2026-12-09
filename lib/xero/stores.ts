@@ -4,6 +4,7 @@ import { recordSystemEvent } from "@/lib/audit";
 import type { AccountRow, ReferenceStore, SupplierRow, SyncCursors, TaxRateRow, TrackingRow } from "./sync";
 import type { SecretStore } from "./tokens";
 import { applyXeroBankDetails, type BankCrypto, type ContactBank } from "./bankSync";
+import { queueNotification } from "@/modules/notifications/notify";
 
 const CHUNK = 500;
 
@@ -70,6 +71,12 @@ export function supabaseSecretStore(service: SupabaseClient): SecretStore {
           type: "xero.needs_reauth",
           detail: { summary: "Xero connection needs reconnecting" },
         });
+        // Tell the organisation's admins (stage D), at most once a day per connection.
+        try {
+          await queueNotification(service, { tenantId, kind: "xero_reconnect", key: `${connectionId}:${new Date().toISOString().slice(0, 10)}` });
+        } catch {
+          console.error("could not queue the Xero reconnection email");
+        }
       }
     },
   };

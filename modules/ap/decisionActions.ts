@@ -6,6 +6,7 @@ import { runWorker } from "@/lib/jobs/queue";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
 import { getShellContext } from "@/lib/tenancy/context";
+import { queueNotification } from "@/modules/notifications/notify";
 
 export type DecisionState = { ok?: string; error?: string };
 
@@ -26,7 +27,7 @@ const DONE: Record<string, string> = {
 };
 
 /** Decisions that leave work queued which should run straight away (see the end of decide). */
-const WORKS_NOW: ReadonlySet<string> = new Set(["approve", "retry", "verify_bank", "ack_xero_bank"]);
+const WORKS_NOW: ReadonlySet<string> = new Set(["approve", "retry", "verify_bank", "ack_xero_bank", "assign"]);
 
 /**
  * Every decision on an invoice: approve (and post), reject, send back, hold, release, assign, retry posting,
@@ -36,7 +37,7 @@ const WORKS_NOW: ReadonlySet<string> = new Set(["approve", "retry", "verify_bank
  * Nothing here decides anything; it only passes the request on and shows the database's answer.
  */
 export async function decide(_prev: DecisionState, form: FormData): Promise<DecisionState> {
-  await getShellContext(); // signed in, with a tenant and two-step verification, or redirected
+  const ctx = await getShellContext(); // signed in, with a tenant and two-step verification, or redirected
   const action = String(form.get("action") ?? "");
   const invoiceId = String(form.get("invoiceId") ?? "");
   const text = String(form.get("text") ?? "").trim();
@@ -76,6 +77,16 @@ export async function decide(_prev: DecisionState, form: FormData): Promise<Deci
     }
   }
   if (res.error) return { error: res.error.code && OUR_CODES.has(res.error.code) ? res.error.message : "Could not save the decision. Try again." };
+  // Assigned to someone else: tell them by email (stage D), unless they have turned that off. The decision is
+  // already saved, so a failure here only loses the email, never the assignment.
+  const assignee = action === "assign" ? String(form.get("assignee") ?? "") : "";
+  if (assignee && assignee !== ctx.user.id) {
+    try {
+      await queueNotification(createServiceClient(), { tenantId: ctx.tenant.id, kind: "invoice_assigned", key: `${invoiceId}:${assignee}:${Math.floor(Date.now() / 60_000)}`, payload: { invoiceId, assigneeId: assignee, actorId: ctx.user.id } });
+    } catch {
+      console.error("could not queue the assignment email");
+    }
+  }
   // Do the follow-up work now, rather than waiting for the scheduled worker (every ten minutes in production,
   // once a day on the free plan): re-run the checks after a bank verification or acknowledgement, and post an
   // approved invoice (or a retry) to Xero. Posting still obeys every rule in the posting job itself (the

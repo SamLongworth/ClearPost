@@ -38,8 +38,8 @@ select is(public.marketing_submit_lead('b@example.test', 'Other', 'Pastel', 'Hel
 select is(public.marketing_submit_lead('p@example.test', 'Xero', null, null, repeat('f', 64), '07700 900123'), 'ok', 'a lead with a phone number is stored');
 select is((select phone from marketing.leads where email = 'p@example.test'), '07700 900123', 'the phone number is in its own column');
 select is((select phone from marketing.leads where email = 'a@example.test'), null, 'a lead without one has a null phone');
-select throws_ok($select public.marketing_submit_lead('c@example.test', 'Xero', null, null, repeat('c', 64), '123')$, '23514', null, 'a phone number under 7 characters is rejected');
-select throws_ok($select public.marketing_submit_lead('c@example.test', 'Xero', null, null, repeat('c', 64), repeat('1', 31))$, '23514', null, 'a phone number over 30 characters is rejected');
+select throws_ok($$select public.marketing_submit_lead('c@example.test', 'Xero', null, null, repeat('c', 64), '123')$$, '23514', null, 'a phone number under 7 characters is rejected');
+select throws_ok($$select public.marketing_submit_lead('c@example.test', 'Xero', null, null, repeat('c', 64), repeat('1', 31))$$, '23514', null, 'a phone number over 30 characters is rejected');
 
 -- Constraints reject bad values.
 select throws_ok($$select public.marketing_submit_lead('c@example.test', 'Pastel', null, null, repeat('c', 64))$$, '23514', null, 'an accounting system outside the six is rejected');

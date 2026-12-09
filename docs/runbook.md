@@ -95,3 +95,16 @@ Design and rules: `docs/inbound-email.md`. Setup: `docs/deployment-checklist.md`
   deleted after 7, by the daily retention job (whatever `RETENTION_MODE` says; it removes no invoice and no audit
   line).
 
+
+## Notification emails (stage D)
+
+Design: `docs/notifications.md`. Setup: `docs/deployment-checklist.md`, Part 8.
+
+- **Emails not arriving.** Check **Settings > Errors > Emails that could not be sent** (our reason and Postmark's
+  error code), then Postmark's **Activity** for the message. 412: the account is still waiting for approval.
+  406: Postmark suppressed the recipient after a bounce or spam complaint; reactivate them in Postmark if
+  appropriate. A token error: rerun `npm run vercel:env:email` and redeploy.
+- **Postmark down.** Deliveries retry with backoff and are marked failed after the last attempt; nothing else is
+  affected (decisions and postings never wait for an email).
+- **Turning sending off quickly.** Set `EMAIL_TRANSPORT=outbox` and redeploy: emails are then recorded and not sent.
+- **Reserved test addresses** (`@example.com`, `.test`) are never sent to; they show as suppressed in the outbox.

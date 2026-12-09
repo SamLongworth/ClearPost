@@ -113,7 +113,7 @@ describe("sendEmail", () => {
   it("records the rendered email in the outbox and sends nothing; no attachment field exists", async () => {
     const { service, rows } = fakeService();
     expect(await sendEmail(service, { ...base, template: "approval_requested", data }, "outbox")).toBe("row-1");
-    expect(Object.keys(rows[0]).sort()).toEqual(["body_text", "invoice_id", "link", "request_id", "state", "subject", "template", "tenant_id", "to_address", "to_user_id"]);
+    expect(Object.keys(rows[0]).sort()).toEqual(["body_text", "dedupe_key", "error", "invoice_id", "link", "request_id", "state", "subject", "template", "tenant_id", "to_address", "to_user_id"]);
     expect(rows[0]).toMatchObject({ state: "outbox", template: "approval_requested", to_address: "holly@example.test", link: `${BASE}/portal/${REQ}` });
   });
 
@@ -128,10 +128,12 @@ describe("sendEmail", () => {
     await expect(sendEmail(service, { ...base, to: { userId: "u1", address: "Holly <holly@example.test>" }, template: "approval_requested", data }, "outbox")).rejects.toThrow(EmailConfigError);
   });
 
-  it("only the outbox transport exists until stage D; anything else is a configuration error, never a silent drop", () => {
+  it("outbox by default; postmark only with its token and sender; anything else is a configuration error, never a silent drop", () => {
     expect(transportFromEnv({})).toBe("outbox");
     expect(transportFromEnv({ EMAIL_TRANSPORT: "outbox" })).toBe("outbox");
     expect(() => transportFromEnv({ EMAIL_TRANSPORT: "postmark" })).toThrow(EmailConfigError);
+    expect(transportFromEnv({ EMAIL_TRANSPORT: "postmark", POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000", POSTMARK_FROM_ADDRESS: "notifications@clearpost.example" })).toBe("postmark");
+    expect(() => transportFromEnv({ EMAIL_TRANSPORT: "smtp" })).toThrow(EmailConfigError);
   });
 });
 

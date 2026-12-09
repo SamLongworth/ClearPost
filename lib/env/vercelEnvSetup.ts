@@ -59,6 +59,15 @@ export const INBOUND_PROMPTED: { name: string; label: string; hidden: boolean; s
   { name: "POSTMARK_INBOUND_PASSWORD", label: "Webhook password (32+ random letters and digits; the same one you will put in Postmark)", hidden: true, sensitive: true },
 ];
 
+/**
+ * Sending email (stage D), set on their own with `npm run vercel:env:email`. EMAIL_TRANSPORT becomes postmark;
+ * the server token is typed or pasted (hidden) and sent as a secret.
+ */
+export const EMAIL_PROMPTED: { name: string; label: string; hidden: boolean; sensitive: boolean }[] = [
+  { name: "POSTMARK_FROM_ADDRESS", label: "Sender address (on your confirmed Postmark domain, for example notifications@getclearpost.co.uk)", hidden: false, sensitive: false },
+  { name: "POSTMARK_SERVER_TOKEN", label: "Postmark server API token (Clearpost Staging > API Tokens)", hidden: true, sensitive: true },
+];
+
 /** The webhook URL to give Postmark, with the password left as a placeholder (it is never printed). */
 export function inboundWebhookUrl(baseUrl: string, user: string): string {
   const u = new URL("/api/intake/postmark", baseUrl);
@@ -73,7 +82,7 @@ export function generatedSecrets(random: (n: number) => Buffer = randomBytes): R
 
 /** What each name is sent as: secrets are Sensitive (unreadable afterwards), plain settings are not. */
 export function specsFor(values: Record<string, string>): Spec[] {
-  const secretNames = new Set(["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "XERO_CLIENT_SECRET", "ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET", "MARKETING_LEAD_SECRET", "POSTMARK_INBOUND_PASSWORD"]);
+  const secretNames = new Set(["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "XERO_CLIENT_SECRET", "ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET", "MARKETING_LEAD_SECRET", "POSTMARK_INBOUND_PASSWORD", "POSTMARK_SERVER_TOKEN"]);
   return Object.keys(values).map((name) => ({ name, sensitive: secretNames.has(name) }));
 }
 

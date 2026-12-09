@@ -6,6 +6,7 @@ import { seal, type Keyring } from "@/lib/crypto/secretBox";
 import { enqueueJob } from "@/lib/jobs/enqueue";
 import { PersistenceError } from "@/lib/jobs/errors";
 import type { XeroBank } from "./bankDetails";
+import { queueNotification } from "@/modules/notifications/notify";
 
 /*
   Applies the bank details Xero holds for each synced contact (parsed strictly by bankDetails.ts) to the
@@ -132,6 +133,12 @@ async function applyOne(service: SupabaseClient, tenantId: string, sup: Supplier
         display,
       },
     });
+    // Tell the organisation's admins (stage D): the supplier's name only, never the bank details.
+    try {
+      await queueNotification(service, { tenantId, kind: "xero_bank_change", key: `${sup.id}:${now.getTime()}`, payload: { supplierId: sup.id } });
+    } catch {
+      console.error("could not queue the bank change email");
+    }
   }
   await enqueueJob(service, {
     tenantId,

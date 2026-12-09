@@ -10,8 +10,11 @@ export default async function Page() {
     <div className="flex flex-col gap-1 px-8 py-6">
       <h1 className="m-0 text-[22px] font-semibold tracking-[-0.015em]">Settings</h1>
       <p className="m-0 text-muted">Organisation settings will appear here.</p>
+      <p className="m-0 mt-3">
+        <Link href="/settings/notifications">Notifications</Link>: which emails you get from Clearpost.
+      </p>
       {ctx.role === "admin" && (
-        <p className="m-0 mt-3">
+        <p className="m-0 mt-1">
           <Link href="/settings/errors">Errors</Link>: invoices that could not be posted to Xero, and background jobs that stopped.
         </p>
       )}

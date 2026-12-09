@@ -15,7 +15,24 @@ const JOB_LABEL: Record<string, string> = {
   "invoice.post": "Posting to Xero",
   "xero.sync": "Syncing from Xero",
   "xero.keepalive": "Keeping the Xero connection alive",
+  "email.send": "Preparing an approval email",
+  "email.deliver": "Sending an email",
+  "notify.send": "Preparing a notification email",
 };
+
+const EMAIL_LABEL: Record<string, string> = {
+  approval_requested: "Approval request",
+  approval_cancelled: "Approval request cancelled",
+  approval_decided: "Approval decision",
+  budget_holder_invitation: "Budget holder invitation",
+  invoice_assigned: "Assigned to you",
+  posting_failed: "Posting to Xero failed",
+  approval_digest: "Daily digest",
+  xero_reconnect: "Reconnect Xero",
+  xero_bank_change: "Bank details changed in Xero",
+};
+
+type FailedEmail = { id: string; template: string; to_address: string; error: string | null; created_at: string; invoice_id: string | null };
 
 type DeadJob = { id: string; type: string; payload: { invoiceId?: unknown } | null; attempts: number; last_error: string | null; finished_at: string | null };
 type FailedInvoice = { id: string; supplier_name_raw: string | null; invoice_number: string | null; error: string | null; updated_at: string };
@@ -29,7 +46,7 @@ export default async function ErrorsPage() {
   const ctx = await getShellContext();
   if (ctx.role !== "admin") notFound();
   const supabase = await createClient();
-  const [failed, dead] = await Promise.all([
+  const [failed, dead, emails] = await Promise.all([
     supabase.from("invoices").select("id, supplier_name_raw, invoice_number, error, updated_at").eq("tenant_id", ctx.tenant.id).eq("status", "failed").order("updated_at", { ascending: false }).limit(100),
     createServiceClient()
       .from("jobs")
@@ -38,7 +55,16 @@ export default async function ErrorsPage() {
       .eq("status", "dead")
       .order("finished_at", { ascending: false })
       .limit(100),
+    // The outbox is server only: read with the service role, this tenant only, after the admin check above.
+    createServiceClient()
+      .from("email_outbox")
+      .select("id, template, to_address, error, created_at, invoice_id")
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("state", "failed")
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
+  const emailRows = (emails.data ?? []) as FailedEmail[];
   const failedRows = (failed.data ?? []) as FailedInvoice[];
   const deadRows = (dead.data ?? []) as DeadJob[];
 
@@ -88,6 +114,27 @@ export default async function ErrorsPage() {
                 </li>
               );
             })}
+          </ul>
+        )}
+      </section>
+
+      <section aria-label="Emails not sent" className="rounded-panel border border-line bg-surface">
+        <h2 className="m-0 border-b border-line px-4 py-3 text-[13px] font-semibold">Emails that could not be sent</h2>
+        {emailRows.length === 0 ? (
+          <p className="m-0 px-4 py-3 text-muted">None.</p>
+        ) : (
+          <ul className="m-0 list-none p-0">
+            {emailRows.map((e) => (
+              <li key={e.id} className="flex flex-col gap-0.5 border-t border-divider px-4 py-2 first:border-t-0">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="font-medium">{EMAIL_LABEL[e.template] ?? e.template}</span>
+                  <span className="[overflow-wrap:anywhere]">to {e.to_address}</span>
+                  {e.invoice_id && <Link href={`/review-queue/${e.invoice_id}`}>Open invoice</Link>}
+                  <span className="ml-auto text-[12px] tabular-nums text-muted">{formatDateTime(e.created_at)}</span>
+                </div>
+                <span className="text-[12px] leading-normal text-muted">{e.error ?? "No reason recorded."}</span>
+              </li>
+            ))}
           </ul>
         )}
       </section>
