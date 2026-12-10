@@ -310,3 +310,14 @@ describe("invoice.post job", () => {
     expect((await state(id)).inv.status).toBe("needs_review");
   });
 });
+
+describe("review Tier 2 (T2.9)", () => {
+  it("an approved invoice with no currency stops with a plain reason instead of crashing the job", async () => {
+    const id = await approvedInvoice({ currency: null });
+    await runPost(service, id, TENANT, deps());
+    const { inv, post } = await state(id);
+    expect(inv.status).toBe("failed");
+    expect(post.failure_code).toBe("incomplete");
+    expect(post.failure_reason).toContain("currency");
+  });
+});

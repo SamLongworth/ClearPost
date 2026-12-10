@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PersistenceError } from "@/lib/jobs/errors";
+import { tenantHasModule } from "@/lib/tenancy/tenantHasModule";
 import { deliverViaPostmark, EmailDeliveryError, postmarkConfigFromEnv, type PostmarkConfig } from "./postmark";
 
 /*
@@ -26,6 +27,11 @@ export async function runDeliver(service: SupabaseClient, emailId: string, tenan
     .maybeSingle();
   if (error) throw new PersistenceError("the email", error.code, "load");
   if (!row || row.state !== "queued") return "skipped";
+  // An accounts payable email for an organisation whose module is now off is not sent (review Tier 2, T2.3).
+  if (!["staff_invitation", "password_reset"].includes(row.template as string) && !(await tenantHasModule(service, tenantId, "ap"))) {
+    await service.from("email_outbox").update({ state: "suppressed", error: "Not sent: accounts payable was suspended or ended." }).eq("id", row.id).eq("tenant_id", tenantId).eq("state", "queued");
+    return "skipped";
+  }
   if (!deps.config) throw new EmailDeliveryError("Email sending is not configured: POSTMARK_SERVER_TOKEN or POSTMARK_FROM_ADDRESS is missing.");
 
   const outcome = await deliverViaPostmark(deps.config, { to: row.to_address, subject: row.subject, text: row.body_text, tag: row.template }, deps.fetchImpl);

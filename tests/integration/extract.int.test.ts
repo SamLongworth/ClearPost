@@ -224,14 +224,15 @@ describe("the spending limit", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("still records the first call's cost when the retry is blocked", async () => {
+  it("when the retry is blocked, keeps the first (paid) reading and sends the invoice to review", async () => {
+    // Review Tier 2 (T2.11): before, the job waited and the first read was paid for again on every retry.
     const id = await waiting("clean-02-calder");
     const misread: FixtureOptions["transform"] = (c, raw) => (c.model === "claude-haiku-5-5" ? { ...raw, gross: Number(raw.gross) + 10 } : raw);
-    await expect(runExtract(service, id, TENANT, deps({ transform: misread }, new RunSpendGuard(0.02)))).rejects.toBeInstanceOf(SpendCapError);
+    await runExtract(service, id, TENANT, deps({ transform: misread }, new RunSpendGuard(0.02)));
     const { inv, calls } = await load(id);
     expect(calls).toHaveLength(1);
     expect(calls[0].model).toBe("claude-haiku-5-5");
-    expect(inv.status).toBe("extracting"); // not decided; the job will be retried after the limit clears
+    expect(inv.status).toBe("needs_review"); // the reading has problems, so a person reviews it
   });
 });
 

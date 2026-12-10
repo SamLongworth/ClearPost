@@ -180,12 +180,16 @@ describe("the spending limit stops calls before they are made", () => {
     // Enough for a Haiku call, not for a Sonnet one.
     const guard = new RunSpendGuard(0.02);
     const misread: FixtureOptions["transform"] = (c, raw) => (c.model === "claude-haiku-5-5" ? { ...raw, gross: Number(raw.gross) + 10 } : raw);
-    const err = await extractDocument(input("clean-02-calder"), { ...deps({ transform: misread, usage }), guard }).catch((e) => e);
-    expect(err).toBeInstanceOf(ExtractionInterrupted);
-    expect(err.reason).toBeInstanceOf(SpendCapError);
-    expect(err.calls).toHaveLength(1);
-    expect(err.calls[0].model).toBe("claude-haiku-5-5");
-    expect(guard.spentUsd).toBeCloseTo(err.calls[0].costUsd, 8);
+    // Review Tier 2 (T2.11): the paid first reading is kept, problems and all (so the invoice goes to review),
+    // instead of being thrown away and paid for again on every retry.
+    const out = await extractDocument(input("clean-02-calder"), { ...deps({ transform: misread, usage }), guard });
+    expect(out.escalationInterrupted).toBe(true);
+    expect(out.calls).toHaveLength(1);
+    expect(out.calls[0].model).toBe("claude-haiku-5-5");
+    expect(out.finalModel).toBe("claude-haiku-5-5");
+    expect(out.extraction).not.toBeNull();
+    expect(out.problems.length).toBeGreaterThan(0);
+    expect(guard.spentUsd).toBeCloseTo(out.calls[0].costUsd, 8);
   });
 
   it("keeps the first call's cost when the second call fails outright", async () => {
@@ -197,9 +201,23 @@ describe("the spending limit stops calls before they are made", () => {
         return createFixtureProvider(() => loadFixtureIndex(join(dir, "index.json")), { usage, transform: (_c, raw) => ({ ...raw, gross: Number(raw.gross) + 10 }) }).extract(call);
       },
     };
+    const out = await extractDocument(input("clean-02-calder"), { provider: flaky, guard: new NoSpendGuard() });
+    expect(out.escalationInterrupted).toBe(true);
+    expect(out.calls).toHaveLength(1); // the failed call was not billed (the fixture provider never bills a throw)
+    expect(out.problems.length).toBeGreaterThan(0);
+  });
+
+  it("with no usable first reading, an interrupted second pass still stops the job (nothing to keep)", async () => {
+    let n = 0;
+    const flaky: ExtractionProvider = {
+      name: "fixture",
+      async extract(call) {
+        if (++n === 2) throw new Error("network down");
+        return { rawJson: { doc_type: "invoice" }, stopReason: "max_tokens", usage: usage(call), latencyMs: 1 };
+      },
+    };
     const err = await extractDocument(input("clean-02-calder"), { provider: flaky, guard: new NoSpendGuard() }).catch((e) => e);
     expect(err).toBeInstanceOf(ExtractionInterrupted);
-    expect(err.calls).toHaveLength(1);
     expect(String(err.reason)).toContain("network down");
   });
 });

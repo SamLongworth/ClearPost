@@ -65,9 +65,14 @@ export async function removeMember(_prev: TeamState, form: FormData): Promise<Te
   if (!UUID.test(userId)) return { error: "Invalid request." };
   const { error } = await (await createClient()).rpc("remove_member", { p_tenant: ctx.tenant.id, p_user: userId });
   if (error) return { error: say(error, "Could not remove them. Try again.") };
+  // Blocked from signing in only when they belong to no other organisation, and only if that is known for certain:
+  // a failed lookup must never lock someone out of their other organisations (review Tier 2, T2.12).
   const service = createServiceClient();
-  const { data: others } = await service.from("memberships").select("tenant_id").eq("user_id", userId).limit(1);
-  if (!others?.length) await service.auth.admin.updateUserById(userId, { ban_duration: BAN_DURATION });
   revalidatePath("/settings/team");
-  return { ok: "Removed. They can no longer sign in to this organisation." };
+  const { data: others, error: lookupError } = await service.from("memberships").select("tenant_id").eq("user_id", userId).limit(1);
+  if (lookupError) return { ok: "Removed from this organisation. Clearpost could not check their other organisations, so their sign-in was left as it is." };
+  if (others?.length) return { ok: "Removed. They belong to another organisation, so they can still sign in there." };
+  const { error: banError } = await service.auth.admin.updateUserById(userId, { ban_duration: BAN_DURATION });
+  if (banError) return { ok: "Removed from this organisation, but Clearpost could not block their sign-in. They can no longer see anything here." };
+  return { ok: "Removed. They can no longer sign in." };
 }

@@ -242,3 +242,24 @@ describe("storage and signed uploads", () => {
     expect(signed.error).not.toBeNull();
   });
 });
+
+describe("review Tier 2 (T2.7, T2.8)", () => {
+  it("a retry after a failure that left only the hash finishes the intake (it used to stay 'received' for good)", async () => {
+    const bytes = await uniquePdf();
+    const id = await ingest(bytes);
+    // As a failure straight after recording the hash leaves it.
+    expect((await service.from("invoices").update({ file_sha256: "0".repeat(64) }).eq("id", id)).error).toBeNull();
+    await runIntake(service, id, TENANT);
+    expect((await load(id)).inv.status).toBe("extracting");
+  });
+
+  it("the same file as a rejected invoice can be sent again and is read", async () => {
+    const bytes = await uniquePdf();
+    const first = await ingest(bytes);
+    await runIntake(service, first, TENANT);
+    expect((await service.from("invoices").update({ status: "rejected" }).eq("id", first)).error).toBeNull();
+    const again = await ingest(bytes);
+    await runIntake(service, again, TENANT);
+    expect((await load(again)).inv.status).toBe("extracting");
+  });
+});

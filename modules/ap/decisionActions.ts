@@ -7,6 +7,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
 import { requireModule } from "@/lib/tenancy/entitlements";
 import { queueNotification } from "@/modules/notifications/notify";
+import { ACTION_MAX_DURATION_S, functionEndsAt } from "@/lib/jobs/durations";
 
 export type DecisionState = { ok?: string; error?: string };
 
@@ -37,6 +38,7 @@ const WORKS_NOW: ReadonlySet<string> = new Set(["approve", "retry", "verify_bank
  * Nothing here decides anything; it only passes the request on and shows the database's answer.
  */
 export async function decide(_prev: DecisionState, form: FormData): Promise<DecisionState> {
+  const startedAt = Date.now();
   const ctx = await requireModule("ap"); // signed in, with a tenant and two-step verification, or redirected
   const action = String(form.get("action") ?? "");
   const invoiceId = String(form.get("invoiceId") ?? "");
@@ -91,7 +93,7 @@ export async function decide(_prev: DecisionState, form: FormData): Promise<Deci
   // once a day on the free plan): re-run the checks after a bank verification or acknowledgement, and post an
   // approved invoice (or a retry) to Xero. Posting still obeys every rule in the posting job itself (the
   // server's posting switch, the demo-company rule, the tenant's live-posting switch); this only starts it sooner.
-  if (WORKS_NOW.has(action)) after(() => runWorker(createServiceClient(), { workerId: `after-${action}`, budgetMs: 50_000 }).then(() => undefined));
+  if (WORKS_NOW.has(action)) after(() => runWorker(createServiceClient(), { workerId: `after-${action}`, budgetMs: 50_000, endsAt: functionEndsAt(startedAt, ACTION_MAX_DURATION_S) }).then(() => undefined));
   revalidatePath(`/review-queue/${invoiceId}`);
   revalidatePath("/review-queue");
   return { ok: DONE[action] };

@@ -52,6 +52,8 @@ export type ExtractionOutcome = {
   unknownKeys: string[];
   /** The first pass's reading when it was not accepted (for evals and diagnosis); null otherwise. Never stored. */
   firstPassExtraction: Extraction | null;
+  /** The second pass was interrupted, so the first pass's (already paid) reading is used, problems and all. */
+  escalationInterrupted?: boolean;
 };
 
 /** Thrown when a call could not be made or failed, carrying the calls already made so their cost is recorded. */
@@ -133,7 +135,27 @@ export async function extractDocument(input: ExtractInput, deps: ExtractDeps): P
     return { extraction: first.extraction, problems: [], calls, escalated: false, firstPassProblems: [], finalModel: FIRST_PASS.model, declined: false, unknownKeys: [...unknown], firstPassExtraction: null };
   }
 
-  const second = await attempt(SECOND_PASS, "extract_escalated");
+  // If the second pass is interrupted (provider overloaded, spending cap, timeout) the first pass's reading, already
+  // paid for, is kept: its problems send the invoice to review. Before, the whole read was retried and the first
+  // pass paid for again on every retry (review Tier 2, T2.11). With no usable first reading there is nothing to keep.
+  let second: Awaited<ReturnType<typeof attempt>>;
+  try {
+    second = await attempt(SECOND_PASS, "extract_escalated");
+  } catch (err) {
+    if (!(err instanceof ExtractionInterrupted) || !first.extraction) throw err;
+    return {
+      extraction: first.extraction,
+      problems: first.problems,
+      calls,
+      escalated: true,
+      firstPassProblems: first.problems,
+      finalModel: FIRST_PASS.model,
+      declined: false,
+      unknownKeys: [...unknown],
+      firstPassExtraction: first.extraction,
+      escalationInterrupted: true,
+    };
+  }
   const useSecond = second.extraction !== null;
   const extraction = useSecond ? second.extraction : first.extraction;
   const problems = useSecond ? second.problems : first.problems;

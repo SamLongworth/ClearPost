@@ -6,6 +6,9 @@ import { DecisionForm } from "@/modules/portal/components/DecisionForm";
 import { PortalChecks, PortalDecision, PortalDetails, PortalDocument, PortalHeaderBand, PortalInvoiceLayout, PortalLines, PortalNote } from "@/modules/portal/components/PortalInvoice";
 import { requestState, type PortalInvoice } from "@/modules/portal/view";
 
+// Its server actions start a worker afterwards; see lib/jobs/durations.ts, ACTION_MAX_DURATION_S.
+export const maxDuration = 300;
+
 export const metadata: Metadata = { title: "Invoice" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

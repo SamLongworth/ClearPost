@@ -21,8 +21,9 @@ import { XeroApi } from "@/lib/xero/api";
 import { mustRefuseNonDemo } from "@/lib/xero/demoOnly";
 import { supabaseSecretStore } from "@/lib/xero/stores";
 import { sealTokens } from "@/lib/xero/tokens";
+import { functionEndsAt } from "@/lib/jobs/durations";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 async function revokeQuietly(config: XeroConfig, tokens: TokenSet) {
   try {
@@ -33,6 +34,7 @@ async function revokeQuietly(config: XeroConfig, tokens: TokenSet) {
 }
 
 export async function GET(req: NextRequest) {
+  const startedAt = Date.now();
   const done = (path: string) => {
     const res = redirectTo(req, path);
     res.cookies.set(FLOW_COOKIE, "", { path: "/api/xero", maxAge: 0 });
@@ -126,7 +128,7 @@ export async function GET(req: NextRequest) {
       idempotencyKey: `xero.sync:${conn.id}:connect:${Date.now()}`,
     });
     // Start the first sync straight away rather than waiting for the cron.
-    after(() => runWorker(createServiceClient(), { workerId: "after-connect", budgetMs: 50_000 }).then(() => undefined));
+    after(() => runWorker(createServiceClient(), { workerId: "after-connect", budgetMs: 240_000, endsAt: functionEndsAt(startedAt, maxDuration) }).then(() => undefined));
 
     return done("/connections/xero?status=connected");
   } catch (err) {

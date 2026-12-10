@@ -84,7 +84,8 @@ type InvoiceRow = {
   invoice_number: string | null;
   invoice_date: string | null;
   due_date: string | null;
-  currency: string;
+  // Null when no currency was read (migration 0021 allows it): posting stops with a plain reason (review Tier 2, T2.9).
+  currency: string | null;
   net: number | string | null;
   vat: number | string | null;
   gross: number | string | null;
@@ -192,7 +193,7 @@ export async function runPost(service: SupabaseClient, invoiceId: string, tenant
     ? await service.from("suppliers").select("xero_contact_id").eq("id", inv.supplier_id).eq("tenant_id", inv.tenant_id).maybeSingle()
     : { data: null };
   const contactId = (supplier as { xero_contact_id: string | null } | null)?.xero_contact_id ?? null;
-  if (!inv.supplier_id || !inv.invoice_date || !inv.nominal_suggested || inv.gross === null || !inv.file_path) {
+  if (!inv.supplier_id || !inv.invoice_date || !inv.nominal_suggested || inv.gross === null || !inv.file_path || !inv.currency?.trim()) {
     return failPosting(service, inv, { code: "incomplete", reason: FAILURE_REASON.incomplete() });
   }
   if (!contactId) return failPosting(service, inv, { code: "contact_missing", reason: FAILURE_REASON.contact_missing() });
@@ -220,7 +221,7 @@ export async function runPost(service: SupabaseClient, invoiceId: string, tenant
     invoiceNumber: inv.invoice_number,
     invoiceDate: inv.invoice_date,
     dueDate: inv.due_date,
-    currency: inv.currency.trim(),
+    currency: (inv.currency ?? "").trim(),
     net: num(inv.net) ?? 0,
     vat: num(inv.vat) ?? 0,
     gross: num(inv.gross) as number,

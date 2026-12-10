@@ -330,3 +330,18 @@ describe("M3: the model's document type and confidence never decide the status",
     expect(calls).toBe(0);
   });
 });
+
+describe("VAT-inclusive lines (review Tier 2, T2.10)", () => {
+  it("five lines of £10.00 including 20% VAT reconcile (each converted net rounds to £8.33)", () => {
+    const lines = Array.from({ length: 5 }, () => ({ net: 8.33, vatRate: 20, vat: 1.67 }));
+    expect(one(facts({ net: 41.67, vat: 8.33, gross: 50, lines }), "totals").result).toBe("pass");
+  });
+  it("lines whose rate was not printed keep their VAT-inclusive amount and reconcile against the total", () => {
+    const lines = [{ net: 30, vatRate: null, vat: null }, { net: 20, vatRate: null, vat: null }];
+    expect(one(facts({ net: 41.67, vat: 8.33, gross: 50, lines }), "totals").result).toBe("pass");
+  });
+  it("lines that really differ still fail", () => {
+    const lines = [{ net: 30, vatRate: 20, vat: 6 }, { net: 5, vatRate: 20, vat: 1 }];
+    expect(one(facts({ net: 41.67, vat: 8.33, gross: 50, lines }), "totals")).toMatchObject({ result: "fail", label: "Lines differ" });
+  });
+});

@@ -12,6 +12,8 @@ import { handleInboundEmail } from "@/lib/inbound/handler";
 import { reconcileUndelivered } from "@/lib/inbound/reconcile";
 import { supabaseInboundDeps } from "@/lib/inbound/supabaseDeps";
 import { tenantHasModule } from "@/lib/tenancy/tenantHasModule";
+import { scheduleDueWork } from "@/lib/jobs/queue";
+import { runDeliver } from "@/lib/email/deliver";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -115,5 +117,38 @@ describe("the operator function and the end date", () => {
     expect(await tenantHasModule(service, t.id, "ap")).toBe(false);
     const { data: trail } = await service.from("invoice_events").select("detail").eq("tenant_id", t.id).eq("event_type", "module.entitlement_changed").order("id");
     expect(trail!.map((e) => (e.detail as { operator: string }).operator)).toEqual(["integration test", "unknown (direct database change)", "Clearpost (end date reached)"]);
+  });
+});
+
+describe("review Tier 2 (T2.3)", () => {
+  it("the scheduler queues no accounts payable work for an organisation without it, but still keeps file retention", async () => {
+    const t = await newTenant("sched", "suspended");
+    await scheduleDueWork(service);
+    const { data: jobs } = await service.from("jobs").select("type").eq("tenant_id", t.id);
+    const types = (jobs ?? []).map((j) => j.type);
+    expect(types).toContain("invoice.retention");
+    expect(types).not.toContain("notify.send");
+  });
+
+  it("an accounts payable email already queued is not sent once the module is off; a password reset still is", async () => {
+    const t = await newTenant("deliver", "suspended");
+    const rows = [
+      { tenant_id: t.id, template: "invoice_assigned", to_address: "a@example.test", subject: "s", body_text: "b", state: "queued" },
+      { tenant_id: t.id, template: "password_reset", to_address: "b@example.test", subject: "s", body_text: "b", state: "queued" },
+    ];
+    const { data: inserted, error } = await service.from("email_outbox").insert(rows).select("id, template");
+    expect(error).toBeNull();
+    const ap = inserted!.find((r) => r.template === "invoice_assigned")!;
+    const reset = inserted!.find((r) => r.template === "password_reset")!;
+    const sent: string[] = [];
+    const fake = (async (_u: string | URL | Request, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)).To);
+      return new Response(JSON.stringify({ ErrorCode: 0, MessageID: randomUUID() }), { status: 200 });
+    }) as typeof fetch;
+    const config = { token: "00000000-0000-4000-8000-0000000000fa", from: "notifications@example.test", stream: "outbound" };
+    expect(await runDeliver(service, ap.id, t.id, { config, fetchImpl: fake })).toBe("skipped");
+    expect((await service.from("email_outbox").select("state").eq("id", ap.id).single()).data!.state).toBe("suppressed");
+    expect(await runDeliver(service, reset.id, t.id, { config, fetchImpl: fake })).toBe("sent");
+    expect(sent).toEqual(["b@example.test"]);
   });
 });

@@ -14,6 +14,9 @@ import { loadCommentSources } from "@/modules/ap/auditExportData";
 import { CODING_EDITABLE, approvalState, arrivalText, auditLine, detailChecks, extractedFields, queuePosition, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
 import { OPEN_STATUSES, STATUS_DISPLAY, type InvoiceStatus } from "@/modules/ap/status";
 
+// Its server actions start a worker afterwards; see lib/jobs/durations.ts, ACTION_MAX_DURATION_S.
+export const maxDuration = 300;
+
 export const metadata: Metadata = { title: "Invoice" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

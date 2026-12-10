@@ -118,6 +118,28 @@ named in the status column. Tiers 2 and 3 are listed in the plan and still open.
 | T1.6 | Medium | **Automatic re-checks overrode people.** (a) A send-back or a budget holder's rejection could silently return to "ready", reason erased, after a bank or Xero change. (b) A person's coding could be wiped or replaced. | **Fixed:** re-checks skip invoices a person returned; a person's coding is recorded as manual (confidence 100) and kept. Integration tests in `checks.int.test.ts`, database test 330. |
 | T1.7 | Medium | **Duplicates that could be paid twice.** (a) An earlier copy read before its supplier was matched never met a later matched copy. (b) Only the 2,000 most recent invoices were compared. | **Fixed:** invoices are compared on both the matched supplier and the printed name; earlier invoices with the same number, or the same total within the date window, are looked up directly (indexed). Integration and unit tests. |
 
+## End-to-end review: Tier 2 (reliability)
+
+Fixed on branch `fix/review-tier2` with migration 0050 (`20261222000050_review_tier2.sql`). Database test 340,
+integration tests (modules, intake, posting, extract), unit tests (checks, AI extraction, job durations).
+
+| # | Finding | Status |
+| --- | --- | --- |
+| T2.1 | Keeping the Xero connection alive was held with accounts payable, so a suspension of more than a few weeks let the refresh token expire, and postings held to finish on reactivation then failed. | **Fixed:** organisation-level work. |
+| T2.2 | Held jobs made the operator's "queue stuck" alert fire every hour while any organisation was suspended, hiding a real stall. | **Fixed:** the alert reads only work the worker could run (`ops_queue_backlog`). |
+| T2.3 | Held jobs piled up (daily digests, syncs) and all ran at once on reactivation; accounts payable emails already in the outbox were still sent after a suspension. | **Fixed:** the scheduler queues accounts payable work only for organisations that have it; suspending suppresses queued accounts payable emails, and delivery refuses them too (staff invitations and password resets still go). |
+| T2.4 | A job killed with its function was claimed again every 10 minutes for ever, never counting as failed: a slow document could be read and paid for repeatedly. | **Fixed:** a stale job that has used its attempts is stopped with a reason. |
+| T2.5 | Worker time budgets did not fit the functions they ran in (an invoice read can take four minutes). | **Fixed:** a worker claims one job at a time and only kinds that can finish before its function is stopped (`lib/jobs/durations.ts`); the cron worker, Xero routes and decision pages now allow 300 seconds. |
+| T2.6 | The health check stayed green while nothing ran: the heartbeat was written before any work, and the scheduling step could stop the route. | **Fixed:** the heartbeat is written after the jobs run; scheduling can no longer stop them. |
+| T2.7 | An intake that failed after recording the file's hash left the invoice "received" for good, unseen by the safety sweep. | **Fixed:** intake is done only once the status moves on; the sweep includes such invoices; failed status writes retry. |
+| T2.8 | A rejected or dropped file could never be sent again (flagged as a duplicate of itself). | **Fixed:** rejected and dropped invoices are not duplicates. |
+| T2.9 | Posting an approved invoice with no currency crashed the job, which retried for hours and then said only "retries exhausted". | **Fixed:** it stops at once with a plain reason. |
+| T2.10 | Multi-line invoices printed with VAT-inclusive prices were flagged "lines differ" by a penny or two of rounding. | **Fixed:** the same half-penny-per-line allowance as the VAT check; lines with no rate printed reconcile against the total. |
+| T2.11 | When the stronger second AI read was interrupted, the paid first read was thrown away and paid for again on every retry. | **Fixed:** the first reading is kept and the invoice goes to review. |
+| T2.12 | Removing a team member could block them from their other organisations if a lookup failed, and always said they were blocked. | **Fixed:** blocked only when certain, with a message that says what happened. |
+| T2.13 | A retried upload could go ahead without its audit line. | **Fixed:** a retry (of the person's own upload only) writes the line if it is missing. |
+| T2.14 | The hourly upload limit can be beaten by many uploads at the same instant. | **Accepted for now:** each upload is still counted, and the monthly AI spending cap bounds the cost; an atomic limit needs the upload moved into a database function. |
+
 ## Known issues for the end-to-end review
 
 ### Slow queries on the signed-in path: the older row rules run once per row (found 10 December 2026)

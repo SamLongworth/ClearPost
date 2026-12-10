@@ -142,7 +142,14 @@ function totalsCheck(f: CheckFacts): CheckResult {
   if (f.lines.length > 0) {
     if (f.lines.some((l) => l.net === null)) return r("totals", "warn", "Check lines", "Some line amounts could not be read, so the lines were not reconciled.");
     const lineNet = f.lines.reduce((t, l) => t + (l.net as number), 0);
-    if (Math.abs(lineNet - f.net) > PENNY) return r("totals", "fail", "Lines differ", `The lines add up to ${money(lineNet)}, but the net total is ${money(f.net)}.`);
+    // VAT-inclusive lines are converted to net one by one, each rounded to the penny, so their sum can be a few
+    // pence off the printed net: the same half a penny per line as the VAT check allows. Lines whose rate was not
+    // printed keep their VAT-inclusive amount, so they are reconciled against the total instead (review Tier 2, T2.10).
+    const tolerance = Math.max(PENNY, 0.005 * f.lines.length);
+    const lineGross = f.lines.reduce((t, l) => t + (l.net as number) + (l.vat ?? 0), 0);
+    if (Math.abs(lineNet - f.net) > tolerance && Math.abs(lineGross - f.gross) > tolerance) {
+      return r("totals", "fail", "Lines differ", `The lines add up to ${money(lineNet)}, but the net total is ${money(f.net)}.`);
+    }
     if (f.lines.every((l) => l.vat !== null)) {
       const lineVat = f.lines.reduce((t, l) => t + (l.vat as number), 0);
       if (Math.abs(lineVat - vat) > Math.max(PENNY, 0.005 * f.lines.length)) return r("totals", "fail", "VAT differs", `The VAT on the lines is ${money(lineVat)}, but the VAT total is ${money(vat)}.`);

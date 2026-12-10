@@ -14,6 +14,7 @@ import { defaultDeliverDeps, failExhaustedEmail, runDeliver } from "@/lib/email/
 import { londonToday } from "@/lib/format";
 import { defaultNotifyDeps, queueNotification, runNotify } from "@/modules/notifications/notify";
 import { recordSystemEvent } from "@/lib/audit";
+import { typesThatFit } from "./durations";
 import { enqueueJob } from "./enqueue";
 import { describeUnexpected } from "./errors";
 import { decideFailure } from "./policy";
@@ -102,15 +103,26 @@ async function finish(service: SupabaseClient, job: Job, err: unknown | null) {
   }
 }
 
-/** Claims and runs due jobs one at a time until none are left or the time budget is spent. */
+/**
+ * Claims and runs due jobs until none are left or the time budget is spent. With `endsAt` (when the function
+ * running it is stopped), it claims one job at a time and only kinds of job that can finish before then
+ * (lib/jobs/durations.ts), so no job is killed halfway.
+ */
 export async function runWorker(
   service: SupabaseClient,
-  options: { workerId: string; budgetMs: number; batch?: number },
+  options: { workerId: string; budgetMs: number; batch?: number; endsAt?: number },
 ): Promise<{ processed: number }> {
   const deadline = Date.now() + options.budgetMs;
+  const allTypes = Object.keys(handlers);
   let processed = 0;
   while (Date.now() < deadline) {
-    const { data, error } = await service.rpc("claim_jobs", { p_worker: options.workerId, p_limit: options.batch ?? 3 });
+    const types = options.endsAt === undefined ? null : typesThatFit(options.endsAt - Date.now(), allTypes);
+    if (types !== null && types.length === 0) break;
+    const { data, error } = await service.rpc("claim_jobs", {
+      p_worker: options.workerId,
+      p_limit: options.endsAt === undefined ? (options.batch ?? 3) : 1,
+      ...(types === null ? {} : { p_types: types }),
+    });
     if (error) throw new Error("Could not claim jobs.");
     const jobs = (data ?? []) as Job[];
     if (jobs.length === 0) break;
@@ -137,9 +149,15 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
     .eq("provider", "xero")
     .eq("status", "connected");
   if (error) throw new Error("Could not list connections.");
+  // Accounts payable work is queued only for organisations that have the module today; for the others it would
+  // be held and pile up, then all run at once on reactivation (review Tier 2, T2.3).
+  const { data: live, error: liveError } = await service.rpc("live_module_tenants", { p_module: "ap" });
+  if (liveError) throw new Error("Could not list the organisations with accounts payable.");
+  const hasAp = new Set(((live ?? []) as string[]).map(String));
 
   const bucket = Math.floor(now.getTime() / SYNC_INTERVAL_MS);
   for (const c of connections ?? []) {
+    if (!hasAp.has(c.tenant_id as string)) continue;
     const last = c.last_synced_at ? new Date(c.last_synced_at).getTime() : 0;
     if (now.getTime() - last < SYNC_INTERVAL_MS) continue;
     const pausedUntil = c.rate_limited_until ? new Date(c.rate_limited_until) : null;
@@ -162,7 +180,7 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
       .from("invoices")
       .select("id, tenant_id")
       .eq("status", "received")
-      .is("file_sha256", null)
+      // With or without a hash: intake can fail after recording it (review Tier 2, T2.7).
       .not("file_path", "is", null)
       .lt("created_at", stuckBefore)
       .order("created_at")
@@ -173,6 +191,7 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
     if (data.length < 100) break;
   }
   for (const inv of stuck) {
+    if (!hasAp.has(inv.tenant_id)) continue;
     await enqueueJob(service, {
       tenantId: inv.tenant_id,
       type: "invoice.intake",
@@ -189,7 +208,8 @@ export async function scheduleDueWork(service: SupabaseClient, now: Date = new D
   for (const t of tenants ?? []) {
     await enqueueJob(service, { tenantId: t.id as string, type: "invoice.retention", payload: {}, idempotencyKey: `invoice.retention:${t.id}:${retentionDay}` });
     // The morning digest of invoices waiting for approval (stage D), once per London day. The job sends
-    // nothing when nothing is waiting, or to anyone who turned it off.
+    // nothing when nothing is waiting, or to anyone who turned it off. Accounts payable only.
+    if (!hasAp.has(t.id as string)) continue;
     const day = londonToday(now);
     await queueNotification(service, { tenantId: t.id as string, kind: "approval_digest", key: day });
   }

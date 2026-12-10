@@ -6,6 +6,7 @@ import { runWorker } from "@/lib/jobs/queue";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
 import { getPortalContext } from "@/lib/tenancy/portalContext";
+import { ACTION_MAX_DURATION_S, functionEndsAt } from "@/lib/jobs/durations";
 
 export type DecisionState = { ok?: string; error?: string };
 
@@ -19,6 +20,7 @@ const OUR_CODES = new Set(["42501", "22023", "22001", "28000"]);
  * records and audits it. This is the only way to decide: never a link.
  */
 export async function decideRequest(_prev: DecisionState, form: FormData): Promise<DecisionState> {
+  const startedAt = Date.now();
   await getPortalContext();
   const requestId = String(form.get("requestId") ?? "");
   const decision = String(form.get("decision") ?? "");
@@ -33,7 +35,7 @@ export async function decideRequest(_prev: DecisionState, form: FormData): Promi
       : await supabase.rpc("department_reject", { p_request: requestId, p_comment: comment });
   if (res.error) return { error: res.error.code && OUR_CODES.has(res.error.code) ? res.error.message : "Could not save your decision. Try again." };
   // Send the decision email now, rather than waiting for the scheduled worker.
-  after(() => runWorker(createServiceClient(), { workerId: "after-portal-decision", budgetMs: 30_000 }).then(() => undefined));
+  after(() => runWorker(createServiceClient(), { workerId: "after-portal-decision", budgetMs: 30_000, endsAt: functionEndsAt(startedAt, ACTION_MAX_DURATION_S) }).then(() => undefined));
   revalidatePath(`/portal/${requestId}`);
   revalidatePath("/portal");
   return { ok: decision === "approve" ? "Approved. The accounts team has been told." : "Rejected. The accounts team has been told." };

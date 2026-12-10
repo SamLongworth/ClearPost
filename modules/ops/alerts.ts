@@ -85,13 +85,14 @@ const count = async (q: PromiseLike<{ count: number | null; error: unknown }>) =
 export async function gatherOps(service: SupabaseClient, now: Date, env: Record<string, string | undefined> = process.env): Promise<OpsState> {
   const since = new Date(now.getTime() - 86_400_000).toISOString();
   const head = { count: "exact" as const, head: true };
-  const [dead, conns, calls, failedEmails, waiting, oldest, tenants] = await Promise.all([
+  const [dead, conns, calls, failedEmails, backlog, , tenants] = await Promise.all([
     service.from("jobs").select("type, finished_at").eq("status", "dead").gte("finished_at", since).order("finished_at", { ascending: false }).limit(1000),
     service.from("connections").select("id, tenant_id").eq("status", "needs_reauth"),
     service.from("ai_calls").select("tenant_id, cost_usd").gte("created_at", since).limit(50_000),
     service.from("email_outbox").select("created_at").eq("state", "failed").gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
-    count(service.from("jobs").select("id", head).eq("status", "queued")),
-    service.from("jobs").select("run_after").eq("status", "queued").lte("run_after", now.toISOString()).order("run_after").limit(1).maybeSingle(),
+    // What the worker could run now: held jobs (a module switched off) are not waiting work (review Tier 2, T2.2).
+    service.rpc("ops_queue_backlog"),
+    Promise.resolve(null),
     service.from("tenants").select("id, name").limit(10_000),
   ]);
   const nameOf = new Map(((tenants.data ?? []) as { id: string; name: string }[]).map((t) => [t.id, t.name]));
@@ -122,7 +123,10 @@ export async function gatherOps(service: SupabaseClient, now: Date, env: Record<
       tenants: [...perTenant.entries()].map(([id, v]) => ({ tenant: nameOf.get(id) ?? "an organisation", usd: Math.round(v * 100) / 100 })),
     },
     emailsFailed: { count: (failedEmails.data ?? []).length, latestAt: ((failedEmails.data ?? [])[0] as { created_at?: string } | undefined)?.created_at ?? null },
-    queue: { waiting, oldestDueAt: (oldest.data as { run_after?: string } | null)?.run_after ?? null },
+    queue: (() => {
+      const row = ((backlog.data ?? []) as { waiting: number | string; oldest_due: string | null }[])[0];
+      return { waiting: Number(row?.waiting ?? 0), oldestDueAt: row?.oldest_due ?? null };
+    })(),
     day: { received, posted, postingFailed, emailsIn, emailsDropped, organisations: nameOf.size },
   };
 }
