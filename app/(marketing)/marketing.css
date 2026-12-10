@@ -1,0 +1,552 @@
+/*
+  Marketing site styles (docs/LANDING_PAGE_SPEC.md). Everything is scoped under .mk, so the app's dense styles cannot
+  leak in and these cannot leak out. A plain, static sign-up page:
+    - white; text #14181F, then #3A4350 and #5B6572; 1px #E2E5E9 lines; radius 4. No other colour, no gradients, no
+      shadows, no glow, no blur.
+    - the ink blue #23407A only on the primary button, links and keyboard focus rings (and the logo image).
+    - Inter 400, 500 and 600. Body copy 16 px or more; nothing anywhere under 14 px.
+    - no animation, no transition, no smooth scrolling: nothing here moves.
+  Product fragments (.mk-frag) are the app's own components, shown as the product image: none of the element rules
+  below reach inside them, so they render exactly as in the app (and keep the app's own status colours).
+*/
+.mk {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 26px;
+  font-weight: 400;
+  color: #14181f;
+  background: #fff;
+}
+@media (min-width: 1024px) {
+  .mk {
+    font-size: 17px;
+    line-height: 28px;
+  }
+}
+.mk *,
+.mk *::before,
+.mk *::after {
+  box-sizing: border-box;
+}
+.mk :is(h1, h2, h3, p, ul, ol, figure, blockquote):not(:where(.mk-frag *)) {
+  margin: 0;
+  padding: 0;
+}
+.mk :is(ul, ol):not(:where(.mk-frag *)) {
+  list-style: none;
+}
+.mk a:not(:where(.mk-frag *)) {
+  color: #23407a;
+}
+.mk a:not(:where(.mk-frag *)):hover {
+  text-decoration: underline;
+}
+.mk :focus-visible:not(:where(.mk-frag *)) {
+  outline: 2px solid #23407a;
+  outline-offset: 2px;
+}
+.mk :is(h1, h2):not(:where(.mk-frag *)) {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.mk :is(strong, b):not(:where(.mk-frag *)) {
+  font-weight: 600;
+}
+.mk h2:not(:where(.mk-frag *)) {
+  font-size: 24px;
+  line-height: 30px;
+}
+.mk h3:not(:where(.mk-frag *)) {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+}
+@media (min-width: 1024px) {
+  .mk h2:not(:where(.mk-frag *)) {
+    font-size: 28px;
+    line-height: 34px;
+  }
+}
+
+/* Layout */
+.mk-container {
+  width: 100%;
+  max-width: 1280px; /* 1200 of content, 40 each side */
+  margin: 0 auto;
+  padding: 0 20px;
+}
+@media (min-width: 640px) {
+  .mk-container {
+    padding: 0 32px;
+  }
+}
+@media (min-width: 1024px) {
+  .mk-container {
+    padding: 0 40px;
+  }
+}
+.mk-small {
+  font-size: 14px;
+  line-height: 20px;
+}
+.mk-tertiary {
+  color: #5b6572;
+}
+.mk-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Header: the logo, and nothing else */
+.mk-header {
+  background: #fff;
+  border-bottom: 1px solid #e2e5e9;
+}
+.mk-header-row {
+  display: flex;
+  align-items: center;
+  height: 48px;
+}
+@media (min-width: 640px) {
+  .mk-header-row {
+    height: 64px;
+  }
+}
+.mk-wordmark-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Button */
+.mk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 4px;
+  background: #23407a;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.mk-btn:hover {
+  background: var(--color-accent-hover);
+}
+.mk-btn[disabled] {
+  background: #e2e5e9;
+  color: #5b6572;
+  cursor: not-allowed;
+}
+
+/* The sign-up block: headline, sub-headline, form, bullets, product image */
+.mk-signup {
+  padding: 16px 0 40px;
+}
+@media (min-width: 640px) {
+  .mk-signup {
+    padding: 40px 0 56px;
+  }
+}
+.mk-signup-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 640px) {
+  .mk-signup-grid {
+    gap: 24px;
+  }
+}
+.mk-signup-head {
+  max-width: 1120px;
+}
+.mk .mk-signup-title {
+  font-size: 28px;
+  line-height: 32px;
+  text-wrap: balance;
+}
+.mk .mk-signup-sub {
+  margin-top: 10px;
+  max-width: 760px;
+  font-size: 16px;
+  line-height: 24px;
+  color: #3a4350;
+}
+@media (min-width: 640px) {
+  .mk .mk-signup-title {
+    font-size: 44px;
+    line-height: 48px;
+  }
+  .mk .mk-signup-sub {
+    margin-top: 16px;
+    font-size: 19px;
+    line-height: 28px;
+  }
+}
+@media (min-width: 1024px) {
+  .mk-signup-grid {
+    grid-template-columns: 440px minmax(0, 1fr);
+    grid-template-areas:
+      "head head"
+      "form bullets";
+    column-gap: 72px;
+    row-gap: 32px;
+    align-items: start;
+  }
+  .mk-signup-head {
+    grid-area: head;
+  }
+  .mk-signup-form {
+    grid-area: form;
+  }
+  .mk-bullets {
+    grid-area: bullets;
+  }
+  .mk .mk-signup-title {
+    font-size: 48px;
+    line-height: 54px;
+  }
+  .mk .mk-signup-sub {
+    font-size: 20px;
+    line-height: 30px;
+  }
+}
+
+/* Three bullets: a small ink square each */
+.mk-bullets {
+  display: grid;
+  gap: 12px;
+}
+.mk-bullets li {
+  position: relative;
+  padding-left: 20px;
+  color: #14181f;
+}
+.mk-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  width: 6px;
+  height: 6px;
+  background: #14181f;
+}
+@media (min-width: 1024px) {
+  .mk-bullets li::before {
+    top: 11px;
+  }
+}
+
+/* The form */
+.mk-form {
+  display: grid;
+  gap: 12px;
+}
+.mk-field {
+  display: grid;
+  gap: 6px;
+}
+.mk-field label {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.mk .mk-hint {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #5b6572;
+}
+.mk-optional {
+  font-weight: 400;
+  color: #5b6572;
+}
+.mk-field input,
+.mk-field select,
+.mk-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: #14181f;
+  background: #fff;
+  border: 1px solid #5b6572; /* 3:1 against white, so the box is visible (WCAG 1.4.11); #E2E5E9 is not */
+  border-radius: 4px;
+}
+.mk-field textarea {
+  resize: vertical;
+}
+.mk-field [aria-invalid="true"] {
+  border: 2px solid #14181f;
+}
+.mk .mk-error {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: #14181f;
+}
+.mk .mk-counter {
+  font-size: 14px;
+  line-height: 20px;
+  color: #5b6572;
+}
+.mk-form-summary {
+  padding: 12px 16px;
+  border: 2px solid #14181f;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #14181f;
+}
+.mk-form-summary:focus {
+  outline: none;
+}
+.mk-form-summary ul {
+  margin-top: 4px;
+}
+.mk .mk-form-summary a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px; /* at least 24 px to tap (WCAG 2.5.8) */
+  color: #14181f;
+  text-decoration: underline;
+}
+.mk-form .mk-btn {
+  width: 100%;
+}
+.mk .mk-reply {
+  margin-top: -6px;
+  color: #3a4350;
+}
+.mk .mk-form-note {
+  max-width: 460px;
+}
+.mk .mk-form-failure {
+  margin-bottom: -4px;
+}
+.mk .mk-guarantee {
+  margin-top: 16px;
+  color: #3a4350;
+}
+.mk-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.mk-confirm {
+  padding-top: 8px;
+}
+.mk-confirm h3 {
+  font-size: 22px;
+  line-height: 28px;
+}
+.mk-confirm h3:focus {
+  outline: none;
+}
+.mk .mk-confirm p {
+  margin-top: 8px;
+  color: #3a4350;
+}
+
+/* How it works: three bordered steps, each with its number, side by side from 768 px. Static. */
+.mk-how {
+  padding: 40px 0 44px;
+  border-top: 1px solid #e2e5e9;
+}
+@media (min-width: 1024px) {
+  .mk-how {
+    padding: 64px 0 68px;
+  }
+}
+.mk .mk-how h2 {
+  font-size: 28px;
+  line-height: 34px;
+}
+.mk .mk-how-steps {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.mk-how-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid #e2e5e9;
+  border-radius: 4px;
+}
+.mk-how-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #14181f;
+  border-radius: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.mk .mk-how-step p {
+  padding-top: 7px;
+  font-size: 17px;
+  line-height: 26px;
+  color: #14181f;
+}
+.mk .mk-how-note {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e5e9;
+  color: #3a4350;
+}
+@media (min-width: 768px) {
+  .mk .mk-how-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .mk-how-step {
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px;
+  }
+  .mk .mk-how-step p {
+    padding-top: 0;
+  }
+}
+
+/* The proof slot: nothing unless the owner has switched it on and written it */
+.mk-proof {
+  padding: 28px 0;
+  border-top: 1px solid #e2e5e9;
+}
+.mk-proof blockquote p {
+  max-width: 760px;
+  font-size: 20px;
+  line-height: 30px;
+}
+.mk-proof figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #5b6572;
+}
+
+/* One security line */
+.mk-security-line {
+  padding: 20px 0;
+  border-top: 1px solid #e2e5e9;
+}
+.mk .mk-security-line p {
+  max-width: 900px;
+  color: #3a4350;
+}
+.mk-security-line strong {
+  color: #14181f;
+  font-weight: 600;
+}
+
+/* Footer: the privacy policy, then the company's details */
+.mk-footer {
+  padding: 20px 0 40px;
+  border-top: 1px solid #e2e5e9;
+}
+.mk-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mk-footer .mk-small {
+  max-width: 760px;
+  margin-top: 8px;
+  color: #5b6572;
+}
+
+/* Holding page (MARKETING_PUBLISHED not "true") */
+.mk-holding {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 560px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 96px 20px;
+}
+
+/* Staging only: what is still draft (lib/marketing/publish.ts) */
+.mk-draft-notice {
+  margin: 0;
+  padding: 10px 20px;
+  background: #fff;
+  border-bottom: 1px solid #14181f;
+  font-size: 14px;
+  line-height: 20px;
+  color: #14181f;
+  text-align: center;
+}
+
+/* The privacy policy */
+.mk-legal {
+  max-width: 720px;
+  padding: 40px 0 56px;
+}
+.mk .mk-legal h1 {
+  font-size: 36px;
+  line-height: 42px;
+}
+.mk .mk-legal h2 {
+  margin-top: 40px;
+  font-size: 24px;
+  line-height: 30px;
+}
+.mk .mk-legal p,
+.mk .mk-legal ul {
+  margin-top: 12px;
+  color: #3a4350;
+}
+.mk .mk-legal ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+.mk .mk-legal li + li {
+  margin-top: 6px;
+}
+.mk .mk-legal-updated {
+  font-size: 14px;
+  color: #5b6572;
+}
+.mk .mk-legal-draft {
+  margin: 0 0 24px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid #14181f;
+  border-radius: 4px;
+  font-size: 14px;
+  color: #14181f;
+}
+
+/* Links inside running text are underlined, so they never rely on colour alone (WCAG 1.4.1) */
+.mk :is(p, li) > a:not(.mk-btn):not(:where(.mk-frag *)) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

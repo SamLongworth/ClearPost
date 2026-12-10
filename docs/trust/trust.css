@@ -1,0 +1,53 @@
+/* Clearpost trust documents: the app's own look (docs/design-tokens.md). Black frame, white page, ink blue as the
+   single accent, flat panels with 4px corners, Inter, tabular numbers. Printed to A4 by scripts/make-trust-pdfs.mjs. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
+
+@page { size: A4; margin: 22mm 18mm 20mm 18mm; }
+@page :first { margin: 0; }
+
+:root {
+  --frame: #14181f; --on-frame-muted: #c9d3e8; --page: #fafbfc; --surface: #ffffff; --line: #e2e5e9; --divider: #eef0f3;
+  --ink: #14181f; --ink-2: #3a4350; --muted: #5b6572; --accent: #23407a; --accent-tint: #eef1f7; --review-bg: #fdf6e7; --review-fg: #7a4b00;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--surface); color: var(--ink); font-family: Inter, "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* Cover */
+.cover { height: 297mm; display: flex; flex-direction: column; break-after: page; }
+.cover .band { background: var(--frame); color: #fff; padding: 22mm 18mm 18mm; }
+.cover .band img { height: 30px; display: block; }
+.cover .band .kicker { margin-top: 26mm; color: var(--on-frame-muted); font-size: 10pt; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+.cover .band h1 { margin: 6px 0 0; font-size: 30pt; line-height: 1.12; font-weight: 600; letter-spacing: -0.02em; }
+.cover .band .lede { margin: 14px 0 0; max-width: 150mm; color: var(--on-frame-muted); font-size: 12pt; }
+.cover .body { padding: 14mm 18mm; flex: 1; display: flex; flex-direction: column; gap: 10mm; }
+.cover .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--line); border-radius: 4px; }
+.cover .facts div { padding: 10px 12px; border-left: 1px solid var(--line); }
+.cover .facts div:first-child { border-left: 0; }
+.cover .facts dt { color: var(--muted); font-size: 8.5pt; }
+.cover .facts dd { margin: 2px 0 0; font-weight: 600; font-size: 10.5pt; }
+.cover .meta { margin-top: auto; color: var(--muted); font-size: 8.5pt; border-top: 1px solid var(--line); padding-top: 8px; }
+
+/* Content */
+main { padding: 0; }
+h2 { font-size: 15pt; font-weight: 600; letter-spacing: -0.01em; margin: 22px 0 6px; padding-top: 6px; border-top: 2px solid var(--frame); break-after: avoid; }
+h2 .n { color: var(--accent); margin-right: 8px; }
+h3 { font-size: 11pt; font-weight: 600; margin: 14px 0 4px; break-after: avoid; }
+p { margin: 0 0 8px; }
+ul { margin: 0 0 8px; padding-left: 16px; }
+li { margin: 2px 0; }
+a { color: var(--accent); }
+.lead { font-size: 11pt; color: var(--ink-2); }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9pt; break-inside: auto; }
+thead { display: table-header-group; }
+th { text-align: left; font-weight: 600; background: var(--frame); color: #fff; padding: 6px 8px; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--divider); vertical-align: top; }
+tr { break-inside: avoid; }
+.panel { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 4px; padding: 10px 12px; margin: 8px 0 12px; background: var(--accent-tint); break-inside: avoid; }
+.panel strong:first-child { display: block; margin-bottom: 2px; }
+.tc { background: var(--review-bg); color: var(--review-fg); border-radius: 2px; padding: 0 3px; font-weight: 500; white-space: nowrap; }
+.small { font-size: 8.5pt; color: var(--muted); }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.check { list-style: none; padding-left: 0; }
+.check li { padding-left: 16px; position: relative; }
+.check li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 7px; height: 7px; background: var(--accent); border-radius: 1px; }
+.notyet li::before { background: var(--review-fg); }

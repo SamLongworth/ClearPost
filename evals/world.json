@@ -1,0 +1,505 @@
+{
+  "today": "2026-12-01",
+  "chart": [
+    {
+      "code": "090",
+      "name": "Business Bank Account",
+      "type": "BANK",
+      "class": "ASSET",
+      "status": "ACTIVE",
+      "tax_type": "NONE"
+    },
+    {
+      "code": "200",
+      "name": "Sales",
+      "type": "REVENUE",
+      "class": "REVENUE",
+      "status": "ACTIVE",
+      "tax_type": "OUTPUT2"
+    },
+    {
+      "code": "610",
+      "name": "Accounts Receivable",
+      "type": "CURRENT",
+      "class": "ASSET",
+      "status": "ACTIVE",
+      "tax_type": "NONE"
+    },
+    {
+      "code": "800",
+      "name": "Accounts Payable",
+      "type": "CURRLIAB",
+      "class": "LIABILITY",
+      "status": "ACTIVE",
+      "tax_type": "NONE"
+    },
+    {
+      "code": "5010",
+      "name": "Purchases: packaging and materials",
+      "type": "DIRECTCOSTS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "5020",
+      "name": "Carriage inwards",
+      "type": "DIRECTCOSTS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7100",
+      "name": "Rent",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7200",
+      "name": "Electricity and utilities",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7300",
+      "name": "Premises costs and cleaning",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7400",
+      "name": "Postage and delivery",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7500",
+      "name": "Office supplies",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7510",
+      "name": "Printing and stationery",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7600",
+      "name": "Software and subscriptions",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7650",
+      "name": "Old software (do not use)",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ARCHIVED",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7700",
+      "name": "Insurance",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "EXEMPTINPUT"
+    },
+    {
+      "code": "7800",
+      "name": "Legal and professional fees",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "7900",
+      "name": "Staff training and travel",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "8000",
+      "name": "Vehicle running and repairs",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "8100",
+      "name": "Telephone and internet",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "8200",
+      "name": "Sundry expenses",
+      "type": "OVERHEADS",
+      "class": "EXPENSE",
+      "status": "ACTIVE",
+      "tax_type": "INPUT2"
+    },
+    {
+      "code": "9999",
+      "name": "Directors loan account",
+      "type": "CURRLIAB",
+      "class": "LIABILITY",
+      "status": "ACTIVE",
+      "tax_type": "NONE"
+    }
+  ],
+  "tax_rates": [
+    {
+      "tax_type": "INPUT2",
+      "name": "20% (VAT on Expenses)",
+      "effective_rate": 20,
+      "status": "ACTIVE",
+      "can_apply_to_expenses": true
+    },
+    {
+      "tax_type": "RRINPUT",
+      "name": "5% (VAT on Expenses)",
+      "effective_rate": 5,
+      "status": "ACTIVE",
+      "can_apply_to_expenses": true
+    },
+    {
+      "tax_type": "ZERORATEDINPUT",
+      "name": "Zero Rated Expenses",
+      "effective_rate": 0,
+      "status": "ACTIVE",
+      "can_apply_to_expenses": true
+    },
+    {
+      "tax_type": "EXEMPTINPUT",
+      "name": "Exempt Expenses",
+      "effective_rate": 0,
+      "status": "ACTIVE",
+      "can_apply_to_expenses": true
+    },
+    {
+      "tax_type": "NONE",
+      "name": "No VAT",
+      "effective_rate": 0,
+      "status": "ACTIVE",
+      "can_apply_to_expenses": true
+    },
+    {
+      "tax_type": "OUTPUT2",
+      "name": "20% (VAT on Income)",
+      "effective_rate": 20,
+      "status": "ACTIVE",
+      "can_apply_to_expenses": false
+    }
+  ],
+  "tracking": [
+    {
+      "category": "Cost centre",
+      "option": "Facilities"
+    },
+    {
+      "category": "Cost centre",
+      "option": "Operations"
+    },
+    {
+      "category": "Cost centre",
+      "option": "Sales"
+    },
+    {
+      "category": "Cost centre",
+      "option": "Admin"
+    }
+  ],
+  "suppliers": [
+    {
+      "id": "sup-brightwell",
+      "xero_contact_id": "xero-brightwell",
+      "name": "Brightwell Packaging Ltd",
+      "address": "Unit 4, Marsh Lane Industrial Estate, Wakeford XX1 4AB",
+      "tax_number": "GB 901 2345 61",
+      "company_number": "09123401",
+      "default_nominal": "5010",
+      "default_tax_type": "INPUT2",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-01",
+        "account_number": "90010001"
+      }
+    },
+    {
+      "id": "sup-calder",
+      "xero_contact_id": "xero-calder",
+      "name": "Calder Valley Energy",
+      "address": "Energy House, Mill Street, Calderbridge XX2 8DE",
+      "tax_number": "GB 902 3456 72",
+      "company_number": "09234502",
+      "default_nominal": "7200",
+      "default_tax_type": "INPUT2",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-02",
+        "account_number": "90010002"
+      }
+    },
+    {
+      "id": "sup-marlowe",
+      "xero_contact_id": "xero-marlowe",
+      "name": "Marlowe Office Supplies",
+      "address": "88 Fenwick Road, Marlow Bridge XX3 2FG",
+      "tax_number": "GB 903 4567 83",
+      "company_number": "09345603",
+      "default_nominal": "7500",
+      "default_tax_type": "INPUT2",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-03",
+        "account_number": "90010003"
+      }
+    },
+    {
+      "id": "sup-ashgrove",
+      "xero_contact_id": "xero-ashgrove",
+      "name": "Ashgrove Facilities Management",
+      "address": "Unit 9, Riverside Park, Ashgrove XX4 2XX",
+      "tax_number": "GB 904 5678 94",
+      "company_number": "09456704",
+      "default_nominal": "7300",
+      "default_tax_type": "INPUT2",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-04",
+        "account_number": "90010004"
+      }
+    },
+    {
+      "id": "sup-tideway",
+      "xero_contact_id": "xero-tideway",
+      "name": "Tideway Software Ltd",
+      "address": "4th Floor, 12 Quay Street, Tideway XX5 6HJ",
+      "tax_number": "GB 905 6789 05",
+      "company_number": "09567805",
+      "default_nominal": "7600",
+      "default_tax_type": "INPUT2",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-05",
+        "account_number": "90010005"
+      }
+    },
+    {
+      "id": "sup-pennine",
+      "xero_contact_id": "xero-pennine",
+      "name": "Pennine Print & Design",
+      "address": "The Old Chapel, High Street, Pennine End XX6 3KL",
+      "tax_number": "GB 906 7890 16",
+      "company_number": "09678906",
+      "default_nominal": "7510",
+      "default_tax_type": "INPUT2",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-06",
+        "account_number": "90010006"
+      }
+    },
+    {
+      "id": "sup-lowther",
+      "xero_contact_id": "xero-lowther",
+      "name": "Lowther Insurance Brokers",
+      "address": "2 Castle Gate, Lowther XX7 4MN",
+      "tax_number": "GB 907 8901 27",
+      "company_number": "09789007",
+      "default_nominal": "7700",
+      "default_tax_type": "EXEMPTINPUT",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-07",
+        "account_number": "90010007"
+      }
+    },
+    {
+      "id": "sup-northfield",
+      "xero_contact_id": "xero-northfield",
+      "name": "Northfield Fleet Services",
+      "address": "Depot Road, Northfield XX8 1PQ",
+      "tax_number": "GB 908 9012 38",
+      "company_number": "09890108",
+      "default_nominal": "8000",
+      "default_tax_type": "INPUT2",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-08",
+        "account_number": "90010008"
+      }
+    },
+    {
+      "id": "sup-stonebridge",
+      "xero_contact_id": "xero-stonebridge",
+      "name": "Stonebridge Couriers",
+      "address": "Hangar 3, Airfield Way, Stonebridge XX9 5RS",
+      "tax_number": "GB 909 0123 49",
+      "company_number": "09901209",
+      "default_nominal": "7400",
+      "default_tax_type": "INPUT2",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-09",
+        "account_number": "90010009"
+      }
+    },
+    {
+      "id": "sup-quayside",
+      "xero_contact_id": "xero-quayside",
+      "name": "Quayside Telecom Ltd",
+      "address": "Telecom House, Harbour Row, Quayside XX10 7TU",
+      "tax_number": "GB 910 1234 50",
+      "company_number": "09012310",
+      "default_nominal": null,
+      "default_tax_type": null,
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-10",
+        "account_number": "90010010"
+      }
+    },
+    {
+      "id": "sup-harrow",
+      "xero_contact_id": "xero-harrow",
+      "name": "Harrow & Finch LLP",
+      "address": "17 Chancery Court, Harrowby XX11 8VW",
+      "tax_number": "GB 911 2345 61",
+      "company_number": "OC301234",
+      "default_nominal": null,
+      "default_tax_type": "INPUT2",
+      "active": true,
+      "bank": {
+        "sort_code": "99-01-11",
+        "account_number": "90010011"
+      }
+    },
+    {
+      "id": "sup-oakmere",
+      "xero_contact_id": "xero-oakmere",
+      "name": "Oakmere Training Ltd",
+      "address": "Oakmere Lodge, Forest Lane, Oakmere XX12 9XY",
+      "tax_number": "GB 912 3456 72",
+      "company_number": "09123412",
+      "default_nominal": null,
+      "default_tax_type": null,
+      "active": true,
+      "bank": null
+    },
+    {
+      "id": "sup-oldmill",
+      "xero_contact_id": "xero-oldmill",
+      "name": "Old Mill Stationery",
+      "address": "5 Mill Lane, Millbrook XX13 2ZA",
+      "tax_number": "GB 913 4567 83",
+      "company_number": "09234513",
+      "default_nominal": "7500",
+      "default_tax_type": "INPUT2",
+      "active": false,
+      "bank": {
+        "sort_code": "99-01-13",
+        "account_number": "90010013"
+      }
+    }
+  ],
+  "coding_history": [
+    {
+      "supplier_id": "sup-brightwell",
+      "nominal": "5010",
+      "tax_type": "INPUT2",
+      "uses": 12
+    },
+    {
+      "supplier_id": "sup-calder",
+      "nominal": "7200",
+      "tax_type": "INPUT2",
+      "uses": 12
+    },
+    {
+      "supplier_id": "sup-marlowe",
+      "nominal": "7500",
+      "tax_type": "INPUT2",
+      "uses": 12
+    },
+    {
+      "supplier_id": "sup-ashgrove",
+      "nominal": "7300",
+      "tax_type": "INPUT2",
+      "uses": 12
+    },
+    {
+      "supplier_id": "sup-tideway",
+      "nominal": "7600",
+      "tax_type": "INPUT2",
+      "uses": 12
+    },
+    {
+      "supplier_id": "sup-pennine",
+      "nominal": "7510",
+      "tax_type": "INPUT2",
+      "uses": 12
+    },
+    {
+      "supplier_id": "sup-lowther",
+      "nominal": "7700",
+      "tax_type": "EXEMPTINPUT",
+      "uses": 12
+    },
+    {
+      "supplier_id": "sup-northfield",
+      "nominal": "8000",
+      "tax_type": "INPUT2",
+      "uses": 12
+    },
+    {
+      "supplier_id": "sup-stonebridge",
+      "nominal": "7400",
+      "tax_type": "INPUT2",
+      "uses": 12
+    },
+    {
+      "supplier_id": "sup-oldmill",
+      "nominal": "7500",
+      "tax_type": "INPUT2",
+      "uses": 12
+    }
+  ],
+  "coding_rules": [
+    {
+      "supplier_id": "sup-harrow",
+      "match_text": null,
+      "nominal": "7800",
+      "tax_type": "INPUT2"
+    },
+    {
+      "supplier_id": null,
+      "match_text": "postage stamps",
+      "nominal": "7400",
+      "tax_type": "ZERORATEDINPUT"
+    }
+  ]
+}
