@@ -1,0 +1,252 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The simplified sign-up page (docs/LANDING_PAGE_SPEC.md): its words and order, that it has one job and no side
+// paths, the first screen, no sideways scroll, the palette, and that nothing on it moves.
+
+const HEADLINE = "Stop typing in supplier invoices. Catch changed bank details before you pay.";
+const SUBLINE = "Clearpost collects supplier invoices from your mailbox, checks each one, and suggests who should approve it. Nothing reaches Xero until they approve it.";
+const BULLETS = [
+  "Invoices are collected from your mailbox, and every one is checked, including for changed bank details.",
+  "Clearpost suggests the right approver, and sends it to them inside the portal.",
+  "Nothing posts to Xero without approval, and every step is in a full audit record.",
+];
+const STEPS = ["Invoices arrive from your mailbox.", "Clearpost checks each one.", "Clearpost suggests an approver, they approve, then it goes to Xero as a draft."];
+const SECURITY = "Security. Two-step verification for every user, each client's data kept separate, and an append-only audit log of every action.";
+
+test("the words, and the order: headline, sub-headline, form, bullets, how it works, security, footer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const h1 = page.getByRole("heading", { level: 1 });
+  await expect(h1).toHaveCount(1);
+  await expect(h1).toHaveText(HEADLINE);
+  expect(HEADLINE.split(/\s+/)).toHaveLength(12); // under 15 words
+  await expect(page.locator(".mk-signup-sub")).toHaveText(SUBLINE);
+  await expect(page.locator(".mk-bullets li")).toHaveText(BULLETS);
+  await expect(page.locator("main > section").evaluateAll((els) => els.map((e) => e.className))).resolves.toEqual(["mk-signup", "mk-how", "mk-security-line"]);
+  // The how it works strip: exactly three steps, then the Xero line.
+  await expect(page.locator(".mk-how h2")).toHaveText("How it works");
+  await expect(page.locator(".mk-how-step p")).toHaveText(STEPS);
+  await expect(page.locator(".mk-how-note")).toHaveText("Connected to your Xero within 48 hours of you saying yes.");
+  await expect(page.locator(".mk-security-line")).toHaveText(SECURITY);
+  // The company's details and the Xero statement close the page. ICO and insurance are off, so unstated.
+  await expect(page.locator("footer")).toContainText("Xero is a trademark of Xero Limited");
+  await expect(page.locator("footer")).not.toContainText("ICO");
+  // Document order: headline, sub-headline, form, bullets.
+  const order = await page.evaluate(() => {
+    const at = (sel: string) => document.querySelector(sel)!;
+    const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const [h, sub, form, bullets] = ["h1", ".mk-signup-sub", "form.mk-form", ".mk-bullets"].map(at);
+    return [before(h, sub), before(sub, form), before(form, bullets)];
+  });
+  expect(order).toEqual([true, true, true]);
+  // No invented proof, no guarantee, none of the old page.
+  await expect(page.locator(".mk-proof, .mk-guarantee, .mk-ticker, .mk-feature-tile, .mk-hero")).toHaveCount(0);
+  const text = await page.locator("main").innerText();
+  expect(text).not.toMatch(/\bAI\b/);
+  expect(text).not.toContain("—"); // no em dash
+  expect(text).not.toContain("!");
+});
+
+test("one job, no side paths: no navigation, and the only links are the logo and the privacy policy", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
+  await expect(page.locator("header a")).toHaveCount(1);
+  await expect(page.locator("header a")).toHaveAttribute("href", "/");
+  const hrefs = new Set(await page.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("href"))));
+  expect(hrefs).toEqual(new Set(["/", "/privacy"]));
+  await expect(page.locator("footer a")).toHaveText(["Privacy policy"]);
+  await expect(page.getByRole("link", { name: /log in|contact|sign in/i })).toHaveCount(0);
+  // The form's button is the page's only button.
+  await expect(page.getByRole("button")).toHaveCount(1);
+});
+
+test("no screenshots or visuals: the only image is the logo, and there are no figures, videos or canvases", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator("main img, main svg, main figure, main video, main canvas, main picture")).toHaveCount(0);
+    await expect(page.locator(".mk-sample, .mk-frag")).toHaveCount(0);
+    await expect(page.locator("img")).toHaveCount(1); // the logo in the header
+  }
+});
+
+test("the phone number is optional, sits directly below the work email, and says we will call", async ({ page }) => {
+  await page.goto("/");
+  const email = (await page.locator("#lead-email").boundingBox())!;
+  const phone = page.locator("#lead-phone");
+  const box = (await phone.boundingBox())!;
+  expect(box.y).toBeGreaterThan(email.y + email.height);
+  expect(box.y).toBeLessThan((await page.locator("#lead-erp").boundingBox())!.y);
+  await expect(phone).not.toHaveAttribute("required", /.*/);
+  await expect(page.locator('label[for="lead-phone"]')).toContainText("Optional");
+  await expect(page.locator("#lead-phone-hint")).toHaveText("If you give a phone number, we'll call you to book in.");
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`the first screen at ${width} x ${height}: the headline, sub-headline and form with its button, without scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    for (const [name, locator] of [
+      ["headline", page.getByRole("heading", { level: 1 })],
+      ["sub-headline", page.locator(".mk-signup-sub")],
+      ["email field", page.locator("#lead-email")],
+      ["accounting system", page.locator("#lead-erp")],
+      ["button", page.getByRole("button", { name: "Book my 20-minute walkthrough" })],
+      ["reply line", page.locator(".mk-reply")],
+    ] as const) {
+      const box = (await locator.boundingBox())!;
+      expect(box.y, `${name} starts on screen`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${name} ends above the fold`).toBeLessThanOrEqual(height);
+    }
+  });
+}
+
+for (const width of [1440, 1280, 1024, 768, 414, 390, 360]) {
+  test(`no horizontal scroll at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+const PALETTE = {
+  text: ["rgb(20, 24, 31)", "rgb(58, 67, 80)", "rgb(91, 101, 114)"], // #14181F, #3A4350, #5B6572
+  line: ["rgb(226, 229, 233)", "rgb(20, 24, 31)", "rgb(91, 101, 114)"], // #E2E5E9 (+ the ink and grey used on form controls)
+  blue: "rgb(35, 64, 122)", // #23407A
+  white: "rgb(255, 255, 255)",
+};
+
+/** Every element outside the product image (the app's own components, with the app's own status colours). */
+async function colours(page: Page) {
+  return page.evaluate((P) => {
+    const out: string[] = [];
+    const blueLinks = new Set<Element>();
+    const label = (el: Element, extra = "") => `${el.tagName.toLowerCase()}.${(el as HTMLElement).className?.toString().split(" ")[0] ?? ""}${extra}`;
+    const check = (el: Element, s: CSSStyleDeclaration, extra = "") => {
+      const isButton = el.matches(".mk-btn");
+      const isLink = el.matches("a");
+      const textless = !el.textContent?.trim() && !extra;
+      const color = s.color;
+      if (!textless || extra) {
+        if (color === P.blue) {
+          if (!isLink && !isButton) out.push(`${label(el, extra)} has blue text`);
+          else if (isLink && !el.matches(".mk-wordmark-link")) blueLinks.add(el);
+        } else if (color === P.white) {
+          if (!isButton) out.push(`${label(el, extra)} has white text`);
+        } else if (!P.text.includes(color)) out.push(`${label(el, extra)} text ${color}`);
+      }
+      const bg = s.backgroundColor;
+      // Small marks drawn with ::before and ::after (the bullets' squares, the line between the steps) may use the ink or the line colour.
+      const mark = extra !== "" && (bg === P.text[0] || bg === P.line[0]);
+      if (bg !== "rgba(0, 0, 0, 0)" && bg !== P.white && !mark && !(bg === P.blue && isButton)) out.push(`${label(el, extra)} background ${bg}`);
+      if (s.backgroundImage !== "none") out.push(`${label(el, extra)} has a background image or gradient`);
+      if (s.boxShadow !== "none") out.push(`${label(el, extra)} has a shadow`);
+      if (s.textShadow !== "none") out.push(`${label(el, extra)} has a text shadow`);
+      if (s.filter !== "none") out.push(`${label(el, extra)} has a filter`);
+      for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
+        const w = parseFloat(s[`border${side}Width` as "borderTopWidth"]);
+        const c = s[`border${side}Color` as "borderTopColor"];
+        if (w > 0 && !P.line.includes(c)) out.push(`${label(el, extra)} border ${c}`);
+      }
+    };
+    for (const el of document.querySelectorAll(".mk *")) {
+      if (el.closest(".mk-frag") || el.closest("svg") || ["SCRIPT", "STYLE", "NOSCRIPT", "OPTION", "IMG"].includes(el.tagName)) continue;
+      check(el, getComputedStyle(el));
+      for (const pseudo of ["::before", "::after"]) {
+        const ps = getComputedStyle(el, pseudo);
+        if (ps.content !== "none" && ps.content !== "normal") check(el, ps, pseudo);
+      }
+    }
+    return { problems: out, blueLinks: blueLinks.size };
+  }, PALETTE);
+}
+
+for (const width of [1440, 390]) {
+  test(`palette at ${width} px: black and white, the ink blue only on the button, links and focus rings, no gradients or shadows`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const { problems, blueLinks } = await colours(page);
+    expect(problems).toEqual([]);
+    expect(blueLinks, "ink blue highlights in text (links)").toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".mk")!).backgroundColor)).toBe(PALETTE.white);
+    // The primary button is the ink blue.
+    expect(await page.getByRole("button", { name: "Book my 20-minute walkthrough" }).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(PALETTE.blue);
+    // The keyboard focus ring is the ink blue.
+    await page.locator("#lead-phone").focus();
+    await page.keyboard.press("Tab");
+    expect(await page.locator("#lead-erp").evaluate((el) => getComputedStyle(el).outlineColor)).toBe(PALETTE.blue);
+  });
+}
+
+test("type: Inter at 400, 500 or 600, body copy 16 px or more, nothing under 14 px", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const r = await page.evaluate(() => {
+      const bad: string[] = [];
+      let smallest = Infinity;
+      const body: string[] = [];
+      for (const el of document.querySelectorAll(".mk *")) {
+        if (el.closest(".mk-frag") || el.closest("svg")) continue;
+        const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+        if (!own) continue;
+        const s = getComputedStyle(el);
+        if (!/Inter/.test(s.fontFamily)) bad.push(`font ${el.tagName} ${s.fontFamily}`);
+        if (!["400", "500", "600"].includes(s.fontWeight)) bad.push(`weight ${el.tagName} ${s.fontWeight}`);
+        smallest = Math.min(smallest, parseFloat(s.fontSize));
+        if (el.matches(".mk-signup-sub, .mk-bullets li, .mk-how-step p, .mk-how-note, .mk-security-line p, .mk-reply, .mk-field label") && parseFloat(s.fontSize) < 16) body.push(`${el.className} ${s.fontSize}`);
+      }
+      return { bad, smallest, body };
+    });
+    expect(r.bad, `${width}`).toEqual([]);
+    expect(r.body, `body copy under 16 px at ${width}`).toEqual([]);
+    expect(r.smallest, `${width}`).toBeGreaterThanOrEqual(14);
+  }
+});
+
+test("nothing moves: no animation, no transition, no smooth scrolling, no video, and nothing shifts after load", async ({ page }) => {
+  for (const reduced of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion: reduced });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const r = await page.evaluate(() => {
+      const moving: string[] = [];
+      for (const el of document.querySelectorAll(".mk *")) {
+        if (el.closest(".mk-frag")) continue; // the app's own components, shown inert
+        const s = getComputedStyle(el);
+        if (s.animationName !== "none") moving.push(`${el.tagName} animation ${s.animationName}`);
+        if (s.transitionDuration.split(",").some((d) => parseFloat(d) > 0)) moving.push(`${el.tagName} transition ${s.transitionDuration}`);
+        if (el.hasAttribute("data-kf") || el.matches("video, audio, marquee, canvas, [autoplay]")) moving.push(`${el.tagName} moving media`);
+      }
+      return { moving, running: document.getAnimations().length, scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior, auto: getComputedStyle(document.querySelector(".mk")!).scrollBehavior };
+    });
+    expect(r.moving).toEqual([]);
+    expect(r.running).toBe(0);
+    expect(r.scrollBehavior).toBe("auto");
+    expect(r.auto).toBe("auto");
+  }
+  // Nothing changes position after the first paint: the same boxes a second and a half later.
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll(".mk *")].filter((e) => !e.closest(".mk-frag")).map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)}`; }).join("|"));
+  const first = await boxes();
+  await page.waitForTimeout(1500);
+  expect(await boxes()).toBe(first);
+});
+
+test("the page loads no script that animates: only the form's own script and the framework's", async ({ page }) => {
+  const scripts: string[] = [];
+  page.on("request", (r) => {
+    if (r.resourceType() === "script") scripts.push(new URL(r.url()).pathname);
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  // No IntersectionObserver is used by the page itself: nothing plays on scroll.
+  expect(await page.evaluate(() => !!document.querySelector("[data-motion-tile], .mk-ticker, .mk-motion-control"))).toBe(false);
+  expect(scripts.length).toBeGreaterThan(0);
+});

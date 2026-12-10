@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Clearpost: data protection overview</title>
+<link rel="stylesheet" href="trust.css">
+</head>
+<body>
+<!-- Source of the PDF made by scripts/make-trust-pdfs.mjs. Keep every statement true of the product today; anything
+     that is not yet true or not yet confirmed carries <span class="tc">To confirm</span>. -->
+<section class="cover">
+  <div class="band">
+    <img src="../../public/brand/clearpost-wordmark-white.svg" alt="Clearpost">
+    <div class="kicker">For data protection officers</div>
+    <h1>Data protection overview</h1>
+    <p class="lede">How Clearpost handles personal data when it reads, checks and posts your supplier invoices: what we hold, where it is, who processes it, and for how long.</p>
+  </div>
+  <div class="body">
+    <dl class="facts">
+      <div><dt>Our role</dt><dd>Processor</dd></div>
+      <div><dt>Main data location</dt><dd>London, UK</dd></div>
+      <div><dt>Invoice files kept</dt><dd>7 days after posting</dd></div>
+    </dl>
+    <div class="panel"><strong>In short</strong>Clearpost reads supplier invoices for you and posts them to Xero as draft bills after a named person in your team approves them. You are the controller; we process the data only on your instructions. Your data is stored in London. Two services outside the UK process data for us: Anthropic, to read each document, and Postmark, for email. Invoice files are deleted soon after they are posted. Nothing is used to train AI models <span class="tc">To confirm</span>.</div>
+    <p class="small">Items marked <span class="tc">To confirm</span> are being confirmed with a provider or depend on a decision not yet made. Ask us for the current position. This document describes what the software does; it is not legal advice and does not replace our data processing agreement.</p>
+    <div class="meta">Clearpost · [Company name] · [Registered address] · ICO registration [number] <span class="tc">To confirm</span> · Contact: [privacy contact] · Version 0.1 (draft), December 2026</div>
+  </div>
+</section>
+
+<main>
+<h2><span class="n">1</span>Roles</h2>
+<ul>
+  <li><strong>You (our client) are the controller</strong> of the personal data in your invoices, your Xero organisation and your users' accounts.</li>
+  <li><strong>Clearpost is your processor.</strong> We process that data only to provide the service you asked for, on your documented instructions, under a data processing agreement.</li>
+  <li><strong>Our sub-processors</strong> (section 4) process data for us under written terms. We tell you before adding or replacing one <span class="tc">To confirm notice period</span>.</li>
+  <li><strong>Xero is not our sub-processor.</strong> It is your own system: you connect it, and you can disconnect it at any time.</li>
+</ul>
+
+<h2><span class="n">2</span>What personal data we process</h2>
+<table>
+  <thead><tr><th style="width:26%">Whose</th><th style="width:44%">What</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Your staff who use Clearpost</td><td>Name, work email, password (stored only as a hash by our authentication provider), two-step verification setup, and a record of what each person did and when</td><td>Signing in, separation of duties, the audit trail</td></tr>
+    <tr><td>People named on supplier invoices (often sole traders or supplier staff)</td><td>What is printed on the invoice: name, business address, email or phone if printed, VAT and company numbers, and bank details</td><td>Reading the invoice, checking it, posting it to Xero</td></tr>
+    <tr><td>Your suppliers in Xero</td><td>Contact names, VAT numbers and, where Xero holds them, bank details</td><td>Matching invoices to suppliers and detecting changed bank details</td></tr>
+    <tr><td>People who email invoices to your Clearpost address</td><td>The sender's email address (kept 30 days). Never the subject line or message text</td><td>Showing you what arrived and from whom</td></tr>
+    <tr><td>Budget holders you invite</td><td>Name, email, department label, their approval decisions and comments</td><td>Department approval</td></tr>
+  </tbody>
+</table>
+<p>We do not intend to process special category data. Invoices are business documents; if one happens to contain such data, it is handled like any other invoice content and deleted on the same schedule.</p>
+
+<h2><span class="n">3</span>Where the data is</h2>
+<ul class="check">
+  <li><strong>Database, sign-in and stored invoice files:</strong> Supabase, in London (AWS eu-west-2) <span class="tc">To confirm on the production project</span>.</li>
+  <li><strong>The application servers:</strong> Vercel, functions running in London (lhr1).</li>
+  <li><strong>Reading the document (AI):</strong> Anthropic, in the United States (section 5).</li>
+  <li><strong>Email in and out:</strong> Postmark, in the United States.</li>
+  <li><strong>Error reports:</strong> Sentry, EU region (Germany). Reports are scrubbed and never contain invoice contents, bank details or keys.</li>
+</ul>
+<p>Transfers to the United States rely on the providers' data processing agreements and the UK International Data Transfer Addendum, or the UK–US data bridge where the provider is certified <span class="tc">To confirm per provider</span>.</p>
+
+<h2><span class="n">4</span>Sub-processors</h2>
+<table>
+  <thead><tr><th style="width:17%">Provider</th><th style="width:33%">Purpose</th><th style="width:20%">Location</th><th>Data</th></tr></thead>
+  <tbody>
+    <tr><td>Supabase</td><td>Database, authentication, file storage, backups</td><td>London, UK</td><td>Everything Clearpost stores</td></tr>
+    <tr><td>Vercel</td><td>Hosting the application</td><td>London, UK (functions) <span class="tc">To confirm logs</span></td><td>Data passing through requests; request bodies are not logged by us</td></tr>
+    <tr><td>Anthropic</td><td>Reading invoice documents and suggesting a nominal code</td><td>United States</td><td>The invoice file; for coding, your expense account names, the supplier name and line descriptions</td></tr>
+    <tr><td>Postmark (ActiveCampaign)</td><td>Receiving forwarded invoices; sending notification emails</td><td>United States</td><td>Inbound emails and attachments; recipients' names and email addresses, invoice number and supplier name in notifications</td></tr>
+    <tr><td>Sentry</td><td>Error reporting</td><td>EU (Germany)</td><td>Technical error details only, scrubbed of content</td></tr>
+  </tbody>
+</table>
+
+<h2><span class="n">5</span>How the AI is used</h2>
+<ul>
+  <li><strong>The AI reads; it does not decide.</strong> It copies what is printed into fixed fields (supplier, number, dates, amounts, lines, bank details). Whether an invoice is ready, flagged or posted is decided by Clearpost's own rules and by a named person in your team. Nothing reaches your ledger without that person's approval.</li>
+  <li><strong>What is sent:</strong> one invoice file at a time, with fixed instructions. To suggest a nominal code, we also send your organisation's expense account names, the supplier's name and the line descriptions.</li>
+  <li><strong>What is never sent:</strong> other invoices or other clients' data, your users' names or emails, the email the invoice arrived in, Xero keys, or stored bank details.</li>
+  <li><strong>Training:</strong> under Anthropic's commercial API terms, data sent through the API is not used to train its models <span class="tc">To confirm against current terms</span>.</li>
+  <li><strong>Retention at Anthropic:</strong> inputs and outputs are kept for a limited period for abuse monitoring, then deleted <span class="tc">To confirm period</span>.</li>
+  <li><strong>Text inside documents is treated as untrusted:</strong> an invoice that tells the AI to "approve this" cannot approve anything. We test this deliberately.</li>
+</ul>
+
+<h2><span class="n">6</span>How long we keep it</h2>
+<table>
+  <thead><tr><th style="width:42%">Data</th><th>Kept</th></tr></thead>
+  <tbody>
+    <tr><td>Invoice files (PDF or image)</td><td>Deleted 7 days after the invoice is posted or rejected (a setting per client). Never while it is still awaiting approval or posting</td></tr>
+    <tr><td>Emailed documents that turn out not to be invoices (statements, letters)</td><td>Deleted as soon as they are identified, minutes after arrival</td></tr>
+    <tr><td>Email subject lines and message text</td><td>Never stored</td></tr>
+    <tr><td>Sender email addresses of forwarded invoices</td><td>30 days</td></tr>
+    <tr><td>Extracted invoice details (supplier, number, dates, amounts, lines) and the audit trail</td><td>For as long as you are a client, then as agreed on exit (section 9) <span class="tc">To confirm period</span></td></tr>
+    <tr><td>Bank details (encrypted)</td><td>While the supplier relationship exists, because detecting a change of bank details depends on them</td></tr>
+    <tr><td>Xero access keys</td><td>Until you disconnect Xero, when they are deleted</td></tr>
+    <tr><td>Backups</td><td>Rolling 7 days at our database provider <span class="tc">To confirm on the production plan</span></td></tr>
+    <tr><td>Copies held by Postmark</td><td>Postmark's message retention, set to the shortest available <span class="tc">To confirm period</span></td></tr>
+  </tbody>
+</table>
+
+<h2><span class="n">7</span>Helping you with people's rights</h2>
+<p>As your processor we help you answer requests from individuals (access, correction, deletion, restriction). In Clearpost:</p>
+<ul>
+  <li><strong>Access:</strong> every invoice's details and full audit trail can be exported (CSV or printable) by your staff.</li>
+  <li><strong>Correction:</strong> your staff can correct any extracted field; the change is recorded in the audit trail.</li>
+  <li><strong>Deletion:</strong> on your instruction we delete an individual's data, subject to your own legal duties to keep accounting records <span class="tc">To confirm response time</span>.</li>
+</ul>
+
+<h2><span class="n">8</span>Security and breaches</h2>
+<p>Our security measures are described in the separate <strong>Security overview</strong>. In brief: two-step verification for everyone, separation of each client's data enforced by the database, encryption in transit and at rest with additional encryption for bank details and Xero keys, separation of duties, and an audit trail that cannot be changed.</p>
+<p>If we become aware of a personal data breach affecting your data, we tell you without undue delay, with what we know, so you can meet your 72-hour duty to the ICO <span class="tc">To confirm our notification time in the DPA</span>.</p>
+
+<h2><span class="n">9</span>When you leave</h2>
+<ul>
+  <li>We stop email intake for your address and disconnect Xero, deleting the access keys.</li>
+  <li>We give you an export of your invoices and their audit trails, and the documents we still hold <span class="tc">To confirm format</span>.</li>
+  <li>After the agreed period, we delete your organisation's data, files included. Deletion from rolling backups follows within the backup period.</li>
+</ul>
+
+<h2><span class="n">10</span>Documents available</h2>
+<ul class="check">
+  <li>Data processing agreement <span class="tc">In preparation</span></li>
+  <li>Sub-processor list (section 4 of this document)</li>
+  <li>Security overview</li>
+  <li>Privacy notice <span class="tc">In preparation</span></li>
+  <li>Data protection impact assessment screening <span class="tc">In preparation</span></li>
+</ul>
+</main>
+</body>
+</html>
