@@ -65,6 +65,42 @@ In the production Supabase project, Authentication settings:
 - **Organisation MFA** for your own Supabase, Vercel, Postmark, Anthropic, Xero developer, GitHub and Cloudflare
   accounts: on. These accounts are the keys to everything.
 
+## Integrations and operations pass, 10 December 2026
+
+Part 4 of the end-to-end review (`/code-review ultra` covers parts 1 to 3), read at `main` f6d7716: Xero (sign-in,
+tokens, sync, posting), email in and out, notifications, monitoring, offboarding, the operator tasks and scripts,
+and the deployment settings. Code reading only; nothing on staging was changed.
+
+| # | Severity | Finding | Status |
+| --- | --- | --- | --- |
+| 9 | Medium | **Phishing through Clearpost's own emails.** The supplier name and invoice number in emails (approval requests to budget holders, "assigned to you", "not posted to Xero", "approved or rejected") are the text the AI read off the document, which anyone who knows an intake address can send. Up to 120 characters reach the subject and body, line breaks removed but links kept, so an invoice whose supplier name reads like "Urgent: confirm your bank details at evil.example/x" puts a clickable link in an email that really comes from Clearpost. Budget holders are outside the accounts team and the most likely to click. | Open. Fix: use the matched Xero supplier's name when there is one; remove anything link-like or address-like (`://`, `www.`, `@`, a domain followed by `/`) from document-read text; shorten to about 60 characters. |
+| 10 | Medium (operational) | **`npm run vercel:env:staging` silently replaces the encryption keys.** Each run generates new `ENCRYPTION_KEYS`, `BANK_HASH_KEY`, `CRON_SECRET` and `MARKETING_LEAD_SECRET` and overwrites the old ones, without checking whether they exist; its own failure message says to run it again. On a live project that makes every stored Xero connection and every encrypted supplier bank detail unreadable, and verified bank accounts stop matching. Only the warning in the script's comment stands in the way. | Open. Fix: refuse when those variables already exist (check with `vercel env ls`) unless an explicit first-setup flag is given; rotating a key must add a new key version, never replace the old one. |
+| 11 | Low | **Offboarding deletes the Xero keys but does not revoke Clearpost's access in Xero.** The stop step has the keys and could revoke the grant itself, as Disconnect does; instead it relies on the client pressing Disconnect or removing Clearpost in Xero (documented in `docs/offboarding.md`). The keys are gone, so Clearpost cannot use the grant, but the client still sees Clearpost connected in Xero, and the grant counts against the app's connection limit. | Open. Fix: revoke at Xero first, then delete the keys (already the order in the Disconnect route). |
+| 12 | Low | **`operator:live-posting` changes a project without the "type the project twice" confirmation** that every other operator task asks for. It prints which project it is about to change and then changes it. | Open. Fix: the same `CONFIRM_REF` check as `ops:entitlement` and `ops:offboard`. |
+| 13 | Info | The Xero callback marks the connection "connected" before the tokens are stored. If storing them fails, the page says connected until the next sync marks it as needing reconnection. | Accepted: no data is exposed and it corrects itself; could be reordered with the fixes above. |
+
+**Checked and sound:**
+- **Xero sign-in:** an encrypted, short-lived cookie tied to the admin and organisation that started it, with the
+  state compared in constant time and the finishing person checked again.
+- **Xero data:** tokens are sealed per connection (a token copied to another row will not decrypt), refreshed with
+  optimistic locking, and never logged.
+- **Xero organisations:** outside production, only a Demo Company can be connected, decided by Xero's own answer.
+- **Posting:** never makes a second bill. It checks the saved id, then its own reference, then contact, number,
+  date and total, and stops for a person when unsure. It checks the totals, locked periods, archived contacts,
+  accounts and tax rates.
+- **The email webhook:** credentials compared in constant time, and the same answer for every unknown or
+  unentitled address, so addresses cannot be probed. It is once-only, has a body size cap, and never stores or
+  logs the subject, body or headers.
+- **Forwarded emails (.eml):** read by a bounded reader that never throws.
+- **Email links:** built from `APP_BASE_URL` only, never from the request, so a reset link cannot be redirected.
+  Plain-text emails only, with control characters removed from every inserted value.
+- **The worker:** its endpoint needs the cron secret, compared in constant time.
+- **Error reports:** Sentry events are rebuilt from an allow-list, with no request, user or document data.
+- **Offboarding:** every purge condition is checked before anything is deleted. Spreadsheet formulas are
+  neutralised in the export, and bank details are never exported.
+- **Operator tasks:** `ops:entitlement`, `ops:offboard`, `demo:seed` and `staging:review-org` all make you type
+  the target project twice. `db:push` needs a person at the keyboard and confirms each step.
+
 ## Known issues for the end-to-end review
 
 ### Slow queries on the signed-in path: the older row rules run once per row (found 10 December 2026)
