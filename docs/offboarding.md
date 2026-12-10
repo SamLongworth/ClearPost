@@ -8,9 +8,10 @@ URL and secret key set **in the terminal only** (never in a file). Code: `module
 
 - Agree the end date and the **retention period** after it (how long you keep their data before deleting it).
   This should be in your terms and data processing agreement; a typical choice is 30 days.
-- Ask the client's admin to press **Disconnect** on Clearpost's Xero page. That revokes Clearpost's access in
-  Xero itself. If they cannot, the stop step deletes Clearpost's keys anyway, and they can remove Clearpost under
-  **Settings > Connected apps** in Xero.
+- The stop step revokes Clearpost's access in Xero itself: it disconnects at once and queues a job that the
+  next worker run carries out (the worker holds the encryption keys; your terminal does not), then deletes the
+  keys. The client's activity log records whether Xero confirmed it. If Xero did not, ask the client to remove
+  Clearpost under **Settings > Connected apps** in Xero. (Their admin pressing **Disconnect** first does the same.)
 - Ask them to turn off the forwarding rule in their mailbox.
 
 Set, once per terminal session:
@@ -30,7 +31,8 @@ $env:OFFBOARD_STEP = "stop"; npm run ops:offboard
 ```
 
 - Email intake stops: their address answers exactly like an unknown one, and nothing is stored.
-- Xero: Clearpost's keys are deleted and the connection marked disconnected.
+- Xero: the connection is marked disconnected at once; the next worker run revokes Clearpost's access in Xero and
+  deletes the keys.
 - Work still queued for them is cancelled.
 - The agreed period starts now (`offboarded_at`). Their people can still sign in and read until the purge, so
   they can check the export.

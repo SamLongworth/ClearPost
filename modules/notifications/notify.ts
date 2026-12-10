@@ -70,11 +70,24 @@ async function orgName(service: SupabaseClient, tenantId: string): Promise<strin
   return data.name as string;
 }
 
-/** Only these two fields of an invoice are ever read for an email. */
+/** Only the invoice number and the supplier's name are ever read for an email. */
 async function invoiceFacts(service: SupabaseClient, tenantId: string, invoiceId: string) {
-  const { data, error } = await service.from("invoices").select("invoice_number, supplier_name_raw").eq("id", invoiceId).eq("tenant_id", tenantId).maybeSingle();
+  const { data, error } = await service.from("invoices").select("invoice_number, supplier_name_raw, supplier_id").eq("id", invoiceId).eq("tenant_id", tenantId).maybeSingle();
   if (error) throw new PersistenceError("the invoice", error.code, "load");
-  return data ? { invoiceNumber: data.invoice_number as string | null, supplier: data.supplier_name_raw as string | null } : null;
+  if (!data) return null;
+  return { invoiceNumber: data.invoice_number as string | null, supplier: await emailSupplierName(service, tenantId, data.supplier_id as string | null, data.supplier_name_raw as string | null) };
+}
+
+/**
+ * The supplier's name for an email: the name in the organisation's own Xero when the invoice is matched to a
+ * supplier, otherwise the name as read off the document. Either way the template removes anything link-like
+ * (lib/email/templates.ts, documentText; security review, finding 9).
+ */
+export async function emailSupplierName(service: SupabaseClient, tenantId: string, supplierId: string | null, raw: string | null): Promise<string | null> {
+  if (!supplierId) return raw;
+  const { data } = await service.from("suppliers").select("name").eq("id", supplierId).eq("tenant_id", tenantId).maybeSingle();
+  const name = (data as { name?: unknown } | null)?.name;
+  return typeof name === "string" && name.trim() ? name : raw;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -3,8 +3,11 @@
 // the switch. Every change is audited with the operator's name and the reason.
 //
 //   npm run operator:live-posting -- --tenant <slug> --status
-//   npm run operator:live-posting -- --tenant <slug> --on  --operator "<your name>" --reason "<why>"
-//   npm run operator:live-posting -- --tenant <slug> --off --operator "<your name>" --reason "<why>"
+//   npm run operator:live-posting -- --tenant <slug> --on  --operator "<your name>" --reason "<why>" --confirm-ref <project ref>
+//   npm run operator:live-posting -- --tenant <slug> --off --operator "<your name>" --reason "<why>" --confirm-ref <project ref>
+//
+// A change needs --confirm-ref repeating the hosted project's ref (the 20 letters in its URL), so the target is
+// typed twice, as for every other operator task (security review, finding 12). --local needs --confirm-ref local.
 //
 // Add --local to use the local Supabase stack (URL and key from `supabase status`). Otherwise the
 // environment must provide NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (for example
@@ -41,6 +44,8 @@ async function main() {
     key = s.SERVICE_ROLE_KEY;
   }
   if (!url || !key) fail("No Supabase URL or service key. Use --local, or provide NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  const ref = /^https:\/\/([a-z0-9]{20})\.supabase\.co\/?$/.exec(url)?.[1] ?? (url.startsWith("http://127.0.0.1") ? "local" : null);
+  if (!ref) fail("The Supabase URL must be https://<ref>.supabase.co (or the local stack).");
   const service = createClient(url, key, { auth: { persistSession: false } });
 
   const { data: tenant, error } = await service.from("tenants").select("id, name, slug, live_posting_enabled, live_posting_changed_at").eq("slug", slug).maybeSingle();
@@ -50,6 +55,7 @@ async function main() {
   console.log(`Live posting is ${tenant.live_posting_enabled ? "ON" : "OFF"}${tenant.live_posting_changed_at ? `, last changed ${tenant.live_posting_changed_at}` : ""}.`);
   if (status) return;
 
+  if (value("--confirm-ref") !== ref) fail(`To change it, add --confirm-ref ${ref === "local" ? "local" : "<the project ref>"}: the ref of the project shown above, typed again. Nothing was changed.`);
   const operator = value("--operator");
   const reason = value("--reason");
   if (!operator) fail('Name yourself: --operator "<your name>".');

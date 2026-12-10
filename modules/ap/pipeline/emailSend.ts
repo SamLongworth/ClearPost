@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { appBase, invoiceLink, portalLink } from "@/lib/email/links";
 import { sendEmail, transportFromEnv } from "@/lib/email/send";
 import { PersistenceError } from "@/lib/jobs/errors";
+import { emailSupplierName } from "@/modules/notifications/notify";
 
 /*
   The email.send job, queued by the database's department-approval functions (migration 0030) after the
@@ -65,12 +66,12 @@ export async function runEmailSend(service: SupabaseClient, payload: Record<stri
   const address = await deps.addressOf(recipient);
   if (!address) return "skipped";
 
-  // Only these two fields of the invoice are read for an email.
-  const { data: inv, error: invErr } = await service.from("invoices").select("invoice_number, supplier_name_raw").eq("id", req.invoice_id).eq("tenant_id", req.tenant_id).single();
+  // Only the invoice number and the supplier's name are read for an email (the Xero name when matched).
+  const { data: inv, error: invErr } = await service.from("invoices").select("invoice_number, supplier_name_raw, supplier_id").eq("id", req.invoice_id).eq("tenant_id", req.tenant_id).single();
   if (invErr || !inv) throw new PersistenceError("the invoice", invErr?.code, "load");
   const data_ = {
     invoiceNumber: inv.invoice_number as string | null,
-    supplier: inv.supplier_name_raw as string | null,
+    supplier: await emailSupplierName(service, req.tenant_id, inv.supplier_id as string | null, inv.supplier_name_raw as string | null),
     link: template === "approval_decided" ? invoiceLink(deps.base, req.invoice_id) : portalLink(deps.base, req.id),
   };
 

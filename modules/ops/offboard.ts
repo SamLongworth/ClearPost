@@ -4,12 +4,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
 import { INVOICE_BUCKET } from "@/lib/storage/invoices";
 import { activityLine } from "@/modules/ap/activity";
+import { enqueueJob } from "@/lib/jobs/enqueue";
 import { toCsv } from "@/modules/ap/auditExport";
 
 /*
   Client offboarding (stage G; docs/offboarding.md), as three operator steps run with the service role:
-    1. stop:   email intake answers like an unknown address, queued work is cancelled, Xero keys are deleted
-               and the connection marked disconnected, and offboarded_at starts the agreed period. The client's
+    1. stop:   email intake answers like an unknown address, queued work is cancelled, the Xero connection is
+               marked disconnected and a xero.revoke job is queued (the worker, which holds the encryption keys,
+               revokes Clearpost's access in Xero itself and then deletes the keys), and offboarded_at starts the
+               agreed period. The client's
                people keep read access until the purge, so they can check the export.
     2. export: everything for the client, to a local folder: invoices.csv, audit-trail.csv, and the documents
                still held. Spreadsheet formulas are neutralised. Bank details are never exported.
@@ -31,18 +34,20 @@ export async function stopTenant(service: SupabaseClient, t: Tenant, operator: s
   const at = now.toISOString();
   const up = await service.from("tenants").update({ intake_enabled: false, offboarded_at: t.offboarded_at ?? at }).eq("id", t.id);
   if (up.error) throw new Error("Could not stop the organisation.");
+  // Queued work first, so the revoke jobs queued below are not cancelled with it.
+  const { data: cancelled } = await service.from("jobs").update({ status: "dead", last_error: "Cancelled: the organisation is being offboarded.", finished_at: at }).eq("tenant_id", t.id).in("status", ["queued"]).select("id");
   const { data: conns } = await service.from("connections").select("id, status").eq("tenant_id", t.id);
   const connIds = ((conns ?? []) as { id: string }[]).map((c) => c.id);
   if (connIds.length) {
-    const del = await service.from("connection_secrets").delete().in("connection_id", connIds);
-    if (del.error) throw new Error("Could not delete the Xero keys.");
-    await service.from("connections").update({ status: "disconnected" }).in("id", connIds);
+    // Disconnected at once, so nothing uses the keys; the worker revokes in Xero and then deletes them (finding 11).
+    const up2 = await service.from("connections").update({ status: "disconnected" }).in("id", connIds);
+    if (up2.error) throw new Error("Could not disconnect Xero.");
+    for (const id of connIds) await enqueueJob(service, { tenantId: t.id, type: "xero.revoke", payload: { connectionId: id }, idempotencyKey: `xero.revoke:${id}` });
   }
-  const { data: cancelled } = await service.from("jobs").update({ status: "dead", last_error: "Cancelled: the organisation is being offboarded.", finished_at: at }).eq("tenant_id", t.id).in("status", ["queued"]).select("id");
   await recordSystemEvent(service, {
     tenantId: t.id,
     type: "tenant.offboarding_started",
-    detail: { summary: `Offboarding started by ${operator}: email intake stopped, Xero disconnected, queued work cancelled.`, operator },
+    detail: { summary: `Offboarding started by ${operator}: email intake stopped, Xero disconnected (Clearpost's access in Xero is revoked by the next worker run), queued work cancelled.`, operator },
   });
   return { xeroConnections: connIds.length, jobsCancelled: (cancelled ?? []).length, offboardedAt: t.offboarded_at ?? at };
 }

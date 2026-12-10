@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { keepConnectionAlive, runXeroSync, safeErrorMessage } from "@/lib/xero/connection";
+import { keepConnectionAlive, revokeConnection, runXeroSync, safeErrorMessage } from "@/lib/xero/connection";
 import { defaultCheckDeps, runCheck } from "@/modules/ap/pipeline/check";
 import { defaultExtractDeps, runExtract } from "@/modules/ap/pipeline/extract";
 import { runIntake } from "@/modules/ap/pipeline/intake";
@@ -35,6 +35,8 @@ export const KEEPALIVE_AFTER_MS = 20 * 24 * 60 * 60_000;
 const handlers: Record<string, (service: SupabaseClient, job: Job) => Promise<void>> = {
   "xero.sync": (service, job) => runXeroSync(service, String(job.payload.connectionId)),
   "xero.keepalive": (service, job) => keepConnectionAlive(service, String(job.payload.connectionId)),
+  // Offboarding: revoke in Xero, then delete the keys (organisation-level: runs whatever modules are active).
+  "xero.revoke": (service, job) => revokeConnection(service, String(job.payload.connectionId)).then(() => undefined),
   "invoice.intake": (service, job) => runIntake(service, String(job.payload.invoiceId), job.tenant_id),
   "invoice.extract": (service, job) => runExtract(service, String(job.payload.invoiceId), job.tenant_id, defaultExtractDeps(service)),
   "invoice.check": (service, job) => runCheck(service, String(job.payload.invoiceId), job.tenant_id, defaultCheckDeps(service)),

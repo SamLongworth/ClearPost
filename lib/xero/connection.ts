@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
-import { keyringFromEnv, SecretBoxError } from "@/lib/crypto/secretBox";
+import { keyringFromEnv, SecretBoxError, type Keyring } from "@/lib/crypto/secretBox";
 import { bankHashKeyFromEnv } from "@/lib/crypto/bank";
 import type { BankCrypto } from "./bankSync";
 import { AiConfigError, AiRequestError, AiTransientError, SpendCapError } from "@/lib/ai/errors";
@@ -13,10 +13,10 @@ import { XeroApi } from "./api";
 import { recheckUnmatchedInvoices } from "@/modules/ap/pipeline/recheck";
 import { xeroConfigFromEnv } from "./config";
 import { RateLimitError, ReauthRequiredError, TransientXeroError, XeroRequestError, XeroValidationError, XeroWaitError } from "./errors";
-import { refreshTokenSet } from "./oauth";
+import { refreshTokenSet, revokeRefreshToken } from "./oauth";
 import { supabaseReferenceStore, supabaseSecretStore } from "./stores";
 import { syncReferenceData, type SyncCursors } from "./sync";
-import { getAccessToken, type TokenManagerDeps } from "./tokens";
+import { getAccessToken, openTokens, type TokenManagerDeps } from "./tokens";
 
 /** Messages from our own error types are safe to store and show; anything else is replaced. */
 export function safeErrorMessage(err: unknown): string {
@@ -141,6 +141,49 @@ export async function runXeroSync(service: SupabaseClient, connectionId: string)
     }
     throw err;
   }
+}
+
+export type RevokeDeps = { keyring: Keyring; revoke: (refreshToken: string) => Promise<void> };
+
+export function defaultRevokeDeps(): RevokeDeps {
+  const config = xeroConfigFromEnv();
+  return { keyring: keyringFromEnv(), revoke: (refreshToken) => revokeRefreshToken(config, refreshToken) };
+}
+
+/**
+ * Offboarding (security review, finding 11): revokes Clearpost's access in Xero itself, then deletes the stored
+ * keys, whatever Xero answered. Run by the worker (the xero.revoke job), which holds the encryption keys; the
+ * operator's terminal does not. Audited, saying whether Xero confirmed it.
+ */
+export async function revokeConnection(service: SupabaseClient, connectionId: string, deps: RevokeDeps = defaultRevokeDeps()): Promise<"revoked" | "no_keys" | "failed"> {
+  const conn = await loadConnection(service, connectionId);
+  const stored = await supabaseSecretStore(service).load(conn.id);
+  let outcome: "revoked" | "no_keys" | "failed" = "no_keys";
+  if (stored) {
+    try {
+      await deps.revoke(openTokens(stored, conn.id, conn.tenant_id, deps.keyring).refreshToken);
+      outcome = "revoked";
+    } catch (err) {
+      outcome = "failed";
+      console.error(`xero revoke failed for ${conn.id}: ${safeErrorMessage(err)}`);
+    }
+  }
+  const del = await service.from("connection_secrets").delete().eq("connection_id", conn.id);
+  if (del.error) throw new Error("Could not delete the Xero keys.");
+  await recordSystemEvent(service, {
+    tenantId: conn.tenant_id,
+    type: "xero.access_revoked",
+    detail: {
+      summary:
+        outcome === "revoked"
+          ? "Clearpost's access was revoked in Xero and its Xero keys deleted (offboarding)."
+          : outcome === "no_keys"
+            ? "No Xero keys were held, so there was nothing to revoke (offboarding)."
+            : "Clearpost's Xero keys were deleted, but Xero did not confirm the revocation: remove Clearpost under Settings, Connected apps in Xero (offboarding).",
+      outcome,
+    },
+  });
+  return outcome;
 }
 
 /** Keeps a quiet connection's 60-day refresh token alive by refreshing it. */

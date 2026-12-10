@@ -69,6 +69,33 @@ function oneLine(value: string | null, fallback: string, max = 120): string {
   return (v || fallback).slice(0, max);
 }
 
+/*
+  Text that came from a document (the supplier name and invoice number as read off the invoice) is written by
+  whoever sent the document, and anyone who knows an intake address can send one. It must never put a usable link
+  or address into an email that really comes from Clearpost (security review, finding 9). So, after oneLine:
+  anything link-like (a scheme such as https://, "www.", a domain name, or an email address) is replaced with
+  "[link removed]", and the result is cut to 60 characters.
+*/
+const LINK_LIKE = new RegExp(
+  [
+    "[a-z][a-z0-9+.-]*:\\/\\/\\S*", // anything with a scheme: https://..., ftp://...
+    "\\bwww\\.\\S*", // www.example
+    "[^\\s@]+@[^\\s@]+", // an email address (or anything with an @ inside a word)
+    // A domain name: example.com, evil.example/x. The first label needs two characters so an initial such as
+    // "J.Smith" is left alone; a one-letter domain still matches when a path follows (x.co/abc).
+    "\\b[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\\.(?:[a-z0-9-]+\\.)*[a-z]{2,24}\\b(?:[/:?#]\\S*)?",
+    "\\b[a-z0-9-]+\\.[a-z]{2,24}[/:?#]\\S*",
+  ].join("|"),
+  "gi",
+);
+
+export function documentText(value: string | null, fallback: string, max = 60): string {
+  const one = oneLine(value, "", 500);
+  const v = one.replace(LINK_LIKE, "[link removed]").replace(/\s+/g, " ").trim();
+  if (!v || /^(\[link removed\]\s*)+$/.test(v)) return fallback;
+  return v.length > max ? `${v.slice(0, max - 1).trimEnd()}…` : v;
+}
+
 const FOOTER =
   "You need to sign in to Clearpost with two-step verification to see it. This email cannot approve or reject anything, and replies are not read.";
 
@@ -152,8 +179,8 @@ The link works once and expires after an hour. If you did not ask, ignore this e
   }
   const extra = Object.keys(email.data).filter((k) => !ALLOWED_KEYS.includes(k));
   if (extra.length) throw new EmailContentError(`Email data may hold only the invoice number, supplier and link (got ${extra.join(", ")}).`);
-  const number = oneLine(email.data.invoiceNumber, "(no invoice number)");
-  const supplier = oneLine(email.data.supplier, "(supplier not read)");
+  const number = documentText(email.data.invoiceNumber, "(no invoice number)");
+  const supplier = documentText(email.data.supplier, "(supplier not read)");
   const link = email.data.link;
   const facts = `Invoice: ${number}\nSupplier: ${supplier}`;
 

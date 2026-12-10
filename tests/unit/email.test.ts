@@ -55,14 +55,15 @@ describe("nothing else can get into an email", () => {
 
   it("a supplier name cannot add lines or headers", () => {
     const r = renderEmail({ template: "approval_requested", data: { ...data, supplier: "Acme Ltd\r\nBcc: someone@example.test Line" } });
-    expect(r.subject).toBe("Approval requested: invoice BW-10442 from Acme Ltd Bcc: someone@example.test Line");
-    expect(r.text.split("\n").filter((l) => l.startsWith("Supplier: "))).toEqual(["Supplier: Acme Ltd Bcc: someone@example.test Line"]);
+    // One line, and the address is removed too (security review, finding 9).
+    expect(r.subject).toBe("Approval requested: invoice BW-10442 from Acme Ltd Bcc: [link removed] Line");
+    expect(r.text.split("\n").filter((l) => l.startsWith("Supplier: "))).toEqual(["Supplier: Acme Ltd Bcc: [link removed] Line"]);
     expect(r.subject).not.toMatch(/[\r\n]/);
   });
 
   it("long values are cut to a bounded length", () => {
     const r = renderEmail({ template: "approval_requested", data: { ...data, supplier: "x".repeat(500) } });
-    expect(r.text).toContain(`Supplier: ${"x".repeat(120)}\n`);
+    expect(r.text).toContain(`Supplier: ${"x".repeat(59)}…\n`); // 60 characters (finding 9)
   });
 });
 

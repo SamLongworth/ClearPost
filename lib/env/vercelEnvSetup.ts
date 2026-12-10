@@ -81,6 +81,36 @@ export function generatedSecrets(random: (n: number) => Buffer = randomBytes): R
   return { ENCRYPTION_KEYS: `1:${key()}`, BANK_HASH_KEY: key(), CRON_SECRET: key(), MARKETING_LEAD_SECRET: key() };
 }
 
+/**
+ * The generated secrets that must never be replaced once they exist (security review, finding 10): replacing
+ * ENCRYPTION_KEYS or BANK_HASH_KEY makes every stored Xero connection and encrypted bank detail unreadable and
+ * stops verified bank accounts matching. Changing a key is a rotation (a new key version alongside the old),
+ * never a rerun of this script.
+ */
+export const GENERATED_NAMES = ["ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET", "MARKETING_LEAD_SECRET"] as const;
+
+/** The variable names in `vercel env ls` output (its table's first column). */
+export function envNamesFromList(output: string): Set<string> {
+  const names = new Set<string>();
+  for (const line of output.split(/\r?\n/)) {
+    const m = /^\s*([A-Z][A-Z0-9_]{2,})\s/.exec(line);
+    if (m) names.add(m[1]);
+  }
+  return names;
+}
+
+/** Only the generated secrets that do not exist yet. Those that exist are kept exactly as they are. */
+export function secretsToGenerate(existing: Set<string>, random: (n: number) => Buffer = randomBytes): { values: Record<string, string>; kept: string[] } {
+  const all = generatedSecrets(random);
+  const values: Record<string, string> = {};
+  const kept: string[] = [];
+  for (const name of GENERATED_NAMES) {
+    if (existing.has(name)) kept.push(name);
+    else values[name] = all[name];
+  }
+  return { values, kept };
+}
+
 /** What each name is sent as: secrets are Sensitive (unreadable afterwards), plain settings are not. */
 export function specsFor(values: Record<string, string>): Spec[] {
   const secretNames = new Set(["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "XERO_CLIENT_SECRET", "ENCRYPTION_KEYS", "BANK_HASH_KEY", "CRON_SECRET", "MARKETING_LEAD_SECRET", "POSTMARK_INBOUND_PASSWORD", "POSTMARK_SERVER_TOKEN"]);

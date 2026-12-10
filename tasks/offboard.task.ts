@@ -31,7 +31,8 @@ it("runs one offboarding step", async () => {
   if (step === "stop") {
     if (!env("OFFBOARD_OPERATOR")) throw new Error("Set OFFBOARD_OPERATOR to your name.");
     const r = await stopTenant(service, t, env("OFFBOARD_OPERATOR"));
-    console.log(`Stopped: email intake off, ${r.xeroConnections} Xero connection(s) disconnected (keys deleted), ${r.jobsCancelled} queued job(s) cancelled. The agreed period runs from ${r.offboardedAt.slice(0, 10)}.`);
+    console.log(`Stopped: email intake off, ${r.xeroConnections} Xero connection(s) disconnected, ${r.jobsCancelled} queued job(s) cancelled. The agreed period runs from ${r.offboardedAt.slice(0, 10)}.`);
+    if (r.xeroConnections) console.log("The next worker run revokes Clearpost's access in Xero and deletes the keys; the activity log records whether Xero confirmed it.");
   } else if (step === "export") {
     const dir = env("OFFBOARD_EXPORT_DIR") || join("exports", `${t.slug}-${new Date().toISOString().slice(0, 10)}`);
     const r = await exportTenant(service, t, dir);

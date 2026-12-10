@@ -1,6 +1,7 @@
 // Sets the staging environment variables on your Vercel project, from your own terminal:
 //
-//   npm run vercel:env:staging     everything (first setup only: it makes NEW encryption keys)
+//   npm run vercel:env:staging     everything; generates the encryption keys and other secrets only if they do not
+//                                  exist yet, and never replaces ones that do (security review, finding 10)
 //   npm run vercel:env:inbound     only the three email intake settings (stage C), nothing else changes
 //   npm run vercel:env:email       only the email sending settings (stage D), nothing else changes
 //
@@ -16,7 +17,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { checkDeployConfig, emailEnvProblems, inboundEnvProblems } from "../lib/env/deployConfig.ts";
 import { supabaseKeyProblem } from "../lib/env/supabaseKeys.ts";
-import { EMAIL_PROMPTED, fixedValues, generatedSecrets, INBOUND_PROMPTED, inboundWebhookUrl, normaliseBaseUrl, PROMPTED, sendAll, specsFor } from "../lib/env/vercelEnvSetup.ts";
+import { EMAIL_PROMPTED, envNamesFromList, fixedValues, generatedSecrets, INBOUND_PROMPTED, inboundWebhookUrl, normaliseBaseUrl, PROMPTED, secretsToGenerate, sendAll, specsFor } from "../lib/env/vercelEnvSetup.ts";
 
 const CLI = process.env.VERCEL_CLI?.trim() || "npx vercel@68.6.0";
 
@@ -162,6 +163,11 @@ async function main() {
   console.log(`Linked project: ${project}`);
   console.log("Make sure this is your STAGING project. Nothing is sent until you type yes at the end.\n");
 
+  // 1b. What is already set. Generated secrets that exist are never replaced (security review, finding 10).
+  const listed = cli(["env", "ls"]);
+  if (listed.status !== 0) throw new Error("Could not list the project's existing variables, so nothing was sent (this script never replaces existing encryption keys without knowing).");
+  const existing = envNamesFromList(listed.stdout);
+
   // 2. The staging address.
   const base = normaliseBaseUrl(await ask("Staging address (https://..., no path, e.g. https://clearpost-abc.vercel.app)", false));
   if (!base) throw new Error("The address must start with https:// and have nothing after the host name.");
@@ -176,7 +182,11 @@ async function main() {
     if (!v) throw new Error(`${p.name} is needed. Run the script again when you have it.`);
     values[p.name] = v;
   }
-  Object.assign(values, generatedSecrets());
+  const generated = secretsToGenerate(existing);
+  Object.assign(values, generated.values);
+  if (generated.kept.length) {
+    console.log(`\nAlready set, and kept exactly as they are: ${generated.kept.join(", ")}. Replacing ENCRYPTION_KEYS or BANK_HASH_KEY would make every stored Xero connection and bank detail unreadable.`);
+  }
 
   // 3b. Ask Supabase itself whether it accepts each key (the usual setup mistake is a wrong or cut-off paste).
   const keyProblems = [
@@ -229,7 +239,9 @@ async function main() {
   console.log("\nSupabase accepted both keys.");
 
   // 4. Check against the deployment guard's rules, as a Vercel Preview build would see them.
-  const { errors } = checkDeployConfig({ ...values, NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "preview" }, "build");
+  // The kept secrets are checked as stand-ins of the right shape (they are not read or sent).
+  const standIns = Object.fromEntries(Object.entries(generatedSecrets()).filter(([k]) => generated.kept.includes(k)));
+  const { errors } = checkDeployConfig({ ...standIns, ...values, NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "preview" }, "build");
   if (errors.length) {
     console.error(`\nThe deployment guard would refuse these settings (${errors.length}). Nothing was sent:\n`);
     for (const e of errors) console.error(`  - ${e}`);
@@ -245,7 +257,7 @@ async function main() {
   const result = sendAll(values, (args, stdin) => cli(args, stdin));
   if (result.failed) {
     console.error(`\nStopped at ${result.failed.name}: ${result.failed.why}`);
-    console.error(`Already set: ${result.set.join(", ") || "none"}. Run the script again to set them all (it overwrites).`);
+    console.error(`Already set: ${result.set.join(", ") || "none"}. Run the script again to set the rest: it keeps the generated secrets already set and asks again for the others.`);
     process.exitCode = 1;
     return;
   }

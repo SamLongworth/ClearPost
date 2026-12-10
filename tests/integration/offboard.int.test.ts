@@ -11,6 +11,10 @@ import { handleInboundEmail } from "@/lib/inbound/handler";
 import { supabaseInboundDeps } from "@/lib/inbound/supabaseDeps";
 import { INVOICE_BUCKET, invoicePath } from "@/lib/storage/invoices";
 import { exportTenant, findTenant, purgeTenant, stopTenant } from "@/modules/ops/offboard";
+import { parseKeyring } from "@/lib/crypto/secretBox";
+import { revokeConnection } from "@/lib/xero/connection";
+import { supabaseSecretStore } from "@/lib/xero/stores";
+import { sealTokens } from "@/lib/xero/tokens";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -41,9 +45,25 @@ describe("offboarding a client", () => {
     expect((await service.from("connections").insert({ id: conn, tenant_id: id, provider: "xero", status: "connected", external_org_id: `x-${id}`, external_org_name: "Leaving Demo" })).error).toBeNull();
 
     // 1. Stop.
+    // Xero keys held for the connection (sealed with a test key).
+    const keyring = parseKeyring(`1:${Buffer.alloc(32, 5).toString("base64")}`);
+    const tokens = { accessToken: "a", refreshToken: "refresh-to-revoke", accessTokenExpiresAt: new Date(Date.now() + 1_800_000).toISOString(), scopes: [] };
+    await supabaseSecretStore(service).save(conn, id, sealTokens(tokens, conn, id, keyring), tokens, null);
+
     const stopped = await stopTenant(service, await findTenant(service, slug), "Test operator");
     expect(stopped.xeroConnections).toBe(1);
     expect((await service.from("connections").select("status").eq("id", conn).single()).data!.status).toBe("disconnected");
+    // Finding 11: a revoke job is queued (not cancelled with the rest), and running it revokes in Xero, then deletes the keys.
+    const { data: revokeJobs } = await service.from("jobs").select("status, payload").eq("tenant_id", id).eq("type", "xero.revoke");
+    expect(revokeJobs).toEqual([{ status: "queued", payload: { connectionId: conn } }]);
+    const revoked: string[] = [];
+    expect(await revokeConnection(service, conn, { keyring, revoke: async (t) => void revoked.push(t) })).toBe("revoked");
+    expect(revoked).toEqual(["refresh-to-revoke"]);
+    expect((await service.from("connection_secrets").select("connection_id").eq("connection_id", conn)).data).toEqual([]);
+    const { data: trail } = await service.from("invoice_events").select("detail").eq("tenant_id", id).eq("event_type", "xero.access_revoked");
+    expect((trail![0].detail as { outcome: string }).outcome).toBe("revoked");
+    // Running it again (a retry) finds no keys and still succeeds.
+    expect(await revokeConnection(service, conn, { keyring, revoke: async () => {} })).toBe("no_keys");
     const before = (await service.from("invoices").select("id", { count: "exact", head: true }).eq("tenant_id", id)).count;
     expect((await deliver(token)).status).toBe(200); // the same answer as an unknown address...
     expect((await service.from("invoices").select("id", { count: "exact", head: true }).eq("tenant_id", id)).count).toBe(before); // ...and nothing stored
