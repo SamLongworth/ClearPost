@@ -5,6 +5,21 @@ import { enqueueJob } from "@/lib/jobs/enqueue";
 import { PersistenceError } from "@/lib/jobs/errors";
 import { selectInChunks } from "@/lib/supabase/inChunks";
 
+/**
+ * An invoice a person sent back to review, or a budget holder rejected, waits for a person with that person's
+ * reason on it (send_back_to_review and department_reject, migration 0030). Automatic re-checks leave it alone:
+ * re-running the checks would replace the reason and could make it "ready" again (review Tier 1, finding 6).
+ */
+export const PERSONS_RETURN = /^(Sent back to review: |Rejected by )/;
+export const isPersonsReturn = (error: string | null | undefined): boolean => typeof error === "string" && PERSONS_RETURN.test(error);
+
+/** True if the invoice is currently waiting on a person's return (checked just before an automatic re-check). */
+async function returnedByPerson(service: SupabaseClient, tenantId: string, id: string): Promise<boolean> {
+  const { data, error } = await service.from("invoices").select("status, error").eq("id", id).eq("tenant_id", tenantId).maybeSingle();
+  if (error) throw new PersistenceError("the invoice", error.code, "load");
+  return (data as { status?: string } | null)?.status === "needs_review" && isPersonsReturn((data as { error?: string | null } | null)?.error);
+}
+
 /*
   When a supplier's accounts on file change (a verification applied, a Xero sync change, an acknowledged
   Xero change), its open invoices that carry bank details are checked again, so none keeps a stale result.
@@ -45,6 +60,7 @@ export async function recheckSupplierInvoices(
 
   let n = 0;
   for (const id of targets) {
+    if (await returnedByPerson(service, tenantId, id)) continue;
     // Guarded: an invoice someone decided on meanwhile is left alone.
     const { data: reset, error: rErr } = await service
       .from("invoices")
@@ -84,6 +100,7 @@ export async function recheckUnmatchedInvoices(service: SupabaseClient, tenantId
   if (error) throw new PersistenceError("the unmatched invoices", error.code, "load");
   let n = 0;
   for (const { id } of (open ?? []) as { id: string }[]) {
+    if (await returnedByPerson(service, tenantId, id)) continue;
     const { data: reset, error: rErr } = await service
       .from("invoices")
       .update({ status: "needs_review", checked_at: null, error: SUPPLIERS_UPDATED })

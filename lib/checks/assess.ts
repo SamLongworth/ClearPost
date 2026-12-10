@@ -1,6 +1,6 @@
 import { allowedNominals, codingFromAi, codingFromHistory, codingFromRules, taxTypeForRate, withTaxType } from "./coding.ts";
 import type { HistoryRow, RuleRow } from "./coding.ts";
-import { decideStatus, findDuplicate, runChecks } from "./engine.ts";
+import { decideStatus, findDuplicate, runChecks, sameSupplier } from "./engine.ts";
 import type { DuplicateHit, LedgerInvoice } from "./engine.ts";
 import { matchSupplier, normaliseName } from "./supplierMatch.ts";
 import type { ChartAccount, CheckResult, Coding, Decision, SupplierMatch, SupplierRecord, TaxRate } from "./types.ts";
@@ -65,6 +65,12 @@ export function supplierKeyFor(match: SupplierMatch, printedName: string | null)
   return match.supplier ? `sup:${match.supplier.id}` : `raw:${normaliseName(printedName ?? "")}`;
 }
 
+/** A matched invoice is also known by its printed name (finding 7). */
+export function altKeysFor(match: SupplierMatch, printedName: string | null): string[] {
+  const raw = normaliseName(printedName ?? "");
+  return match.supplier && raw ? [`raw:${raw}`] : [];
+}
+
 export async function assessInvoice(
   inv: StoredInvoice,
   lines: StoredLine[],
@@ -78,7 +84,8 @@ export async function assessInvoice(
 ): Promise<Assessment> {
   const match = matchSupplier({ name: inv.supplierName, vatNumber: inv.vatNumber }, t.suppliers);
   const supplierKey = supplierKeyFor(match, inv.supplierName);
-  const duplicate = findDuplicate({ supplierKey, invoiceNumber: inv.invoiceNumber, gross: inv.gross, invoiceDate: inv.invoiceDate, docType: inv.docType }, t.earlier);
+  const altKeys = altKeysFor(match, inv.supplierName);
+  const duplicate = findDuplicate({ supplierKey, altKeys, invoiceNumber: inv.invoiceNumber, gross: inv.gross, invoiceDate: inv.invoiceDate, docType: inv.docType }, t.earlier);
 
   const allowed = allowedNominals(t.chart);
   const preferredTax = match.supplier?.defaultTaxType ?? null;
@@ -124,7 +131,7 @@ export async function assessInvoice(
       onFile: match.supplier ? t.bankOnFileFor(match.supplier.id) : null,
       xeroUnreadable: match.supplier ? (t.bankXeroFor?.(match.supplier.id).unreadable ?? false) : false,
       recentXeroChanges: match.supplier ? (t.bankXeroFor?.(match.supplier.id).recentChanges ?? []) : [],
-      printedBefore: t.earlier.some((e) => e.supplierKey === supplierKey && e.bankPrinted === true) || (match.supplier ? (t.supplierPrintedBank?.(match.supplier.id) ?? false) : false),
+      printedBefore: t.earlier.some((e) => sameSupplier(e, { supplierKey, altKeys }) && e.bankPrinted === true) || (match.supplier ? (t.supplierPrintedBank?.(match.supplier.id) ?? false) : false),
     },
   });
   const decision = decideStatus(checks, inv.docType, coding, t.readyThreshold);

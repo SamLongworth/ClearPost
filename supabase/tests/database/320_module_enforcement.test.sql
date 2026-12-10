@@ -130,7 +130,7 @@ select throws_ok($$insert into public.invoices (tenant_id, source, status) value
 select is(tests.affected($q$update public.invoices set nominal_suggested = '1' where tenant_id = '32000000-0000-4000-8000-000000000002'$q$), 0::bigint, 'Y admin: change an invoice -> nothing changes');
 select is(tests.affected($q$update public.invoice_lines set nominal = '1' where tenant_id = '32000000-0000-4000-8000-000000000002'$q$), 0::bigint, 'Y admin: change a line -> nothing changes');
 select throws_ok($$insert into public.coding_rules (tenant_id, nominal, source) values ('32000000-0000-4000-8000-000000000002', '5000', 'manual')$$, '42501', null, 'Y admin: add a coding rule -> REFUSED');
-select is(tests.affected($q$update public.coding_rules set nominal = '1' where tenant_id = '32000000-0000-4000-8000-000000000002'$q$), 0::bigint, 'Y admin: change a coding rule -> nothing changes');
+select throws_ok($q$update public.coding_rules set nominal = '1' where tenant_id = '32000000-0000-4000-8000-000000000002'$q$, '42501', null, 'Y admin: change a coding rule -> REFUSED');
 
 -- Every accounts payable function a signed-in person can call.
 select throws_ok(format($$select public.%s$$, c), '42501', 'Accounts payable is not switched on for this organisation.', 'Y admin: ' || c || ' -> REFUSED')
@@ -163,7 +163,7 @@ select cmp_ok((select count(*) from pg_proc p join pg_namespace n on n.oid = p.p
 -- The audit trail: organisation-level entries stay visible; entries about invoices are hidden.
 select results_eq($$select event_type from public.invoice_events where tenant_id = '32000000-0000-4000-8000-000000000002' order by id$$,
   $$values ('settings.changed')$$, 'Y admin: sees organisation-level audit entries, not invoice entries');
-select lives_ok($$select public.log_event('32000000-0000-4000-8000-000000000002', null, 'settings.viewed')$$, 'Y admin: organisation-level events can still be logged');
+select lives_ok($$select public.log_event('32000000-0000-4000-8000-000000000002', null, 'xero.disconnected', '{"summary":"x"}')$$, 'Y admin: organisation-level events can still be logged');
 
 -- ================================================================== Z ended: same as never had it, and nothing deleted
 select tests.as_user('32000000-0000-4000-8000-0000000000c1');

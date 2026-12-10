@@ -113,10 +113,14 @@ select throws_ok($$update public.invoices set status = 'approved', approver_id =
   'approver: approve a checked ready invoice by direct update -> REFUSED (only approve_invoice)');
 select lives_ok($$select public.approve_invoice('44444444-0000-4000-8000-0000000000f8', null, false)$$,
   'approver: approve a checked ready invoice through approve_invoice -> ALLOWED (a human decision, audited)');
-select is(tests.rows_updated($$update public.invoices set gross = 9999 where id = '44444444-0000-4000-8000-0000000000f5'$$), 1::bigint,
-  'approver: edit the total of a ready invoice -> ALLOWED, but...');
-select is((select status::text from public.invoices where id = '44444444-0000-4000-8000-0000000000f5'), 'needs_review',
-  '...the edited invoice is sent back to review automatically');
+-- Review Tier 1, finding 5: the figures the checks looked at are never edited directly (an edit was approvable
+-- by its editor, with the checks not run again).
+select throws_ok($$update public.invoices set gross = 9999 where id = '44444444-0000-4000-8000-0000000000f5'$$, '42501', null,
+  'approver: edit the total of a ready invoice -> REFUSED');
+select throws_ok($$update public.invoices set supplier_id = null where id = '44444444-0000-4000-8000-0000000000f5'$$, '42501', null,
+  'approver: change the supplier of a ready invoice -> REFUSED');
+select is((select status::text from public.invoices where id = '44444444-0000-4000-8000-0000000000f5'), 'ready',
+  '...and the invoice is unchanged');
 select lives_ok($$select public.reject_invoice('44444444-0000-4000-8000-0000000000f7', 'Duplicate of an earlier bill')$$,
   'approver: reject a flagged invoice through reject_invoice, with a comment -> ALLOWED');
 select is(tests.rows_updated($$update public.invoice_lines set nominal = '7400' where id = '44444444-0000-4000-8000-0000000000c1'$$), 1::bigint,
@@ -149,8 +153,15 @@ select throws_ok($$select public.log_event('44444444-0000-4000-8000-000000000001
   'approver: log a fake "invoice.checked" event through log_event -> REFUSED');
 select throws_ok($$select public.log_event('44444444-0000-4000-8000-000000000001', null, 'system.override', '{}')$$, '42501', null,
   'approver: log a system.* event through log_event -> REFUSED');
-select lives_ok($$select public.log_event('44444444-0000-4000-8000-000000000001', '44444444-0000-4000-8000-0000000000f2', 'invoice.note', '{"summary":"Called supplier"}')$$,
-  'approver: log their own note -> ALLOWED (recorded as a user event, with their id)');
+select lives_ok($$select public.log_event('44444444-0000-4000-8000-000000000001', '44444444-0000-4000-8000-0000000000f2', 'invoice.coding_changed', '{"summary":"Coding changed"}')$$,
+  'approver: log a coding change -> ALLOWED (recorded as a user event, with their id)');
+-- Review Tier 1, finding 3: any type not on the allowed list is the system's, including ones added later.
+select throws_ok($$select public.log_event('44444444-0000-4000-8000-000000000001', null, 'module.entitlement_changed', '{"summary":"Accounts payable switched on by Clearpost."}')$$, '42501', 'that event type is written by the system',
+  'approver: forge a module change -> REFUSED');
+select throws_ok($$select public.log_event('44444444-0000-4000-8000-000000000001', '44444444-0000-4000-8000-0000000000f2', 'invoice.approval_cleared', '{}')$$, '42501', 'that event type is written by the system',
+  'approver: forge a cleared approval -> REFUSED');
+select throws_ok($$select public.log_event('44444444-0000-4000-8000-000000000001', '44444444-0000-4000-8000-0000000000f2', 'invoice.some_future_system_event', '{}')$$, '42501', 'that event type is written by the system',
+  'approver: any event type not on the allowed list -> REFUSED');
 select throws_ok($$select public.invoices_protect_decided()$$, null, null,
   'approver: call the guard trigger function directly -> REFUSED');
 select throws_ok($$select * from public.ai_reserve_spend('44444444-0000-4000-8000-000000000001', 0, 1, 1)$$, '42501', null,
@@ -182,9 +193,9 @@ select throws_ok($$select public.log_event('44444444-0000-4000-8000-000000000001
 -- Configuration admins are meant to control (they influence future decisions, through code, and are audited by design)
 select is(tests.rows_updated($$update public.tenant_settings set auto_ready_confidence = 75 where tenant_id = '44444444-0000-4000-8000-000000000001'$$), 1::bigint,
   'admin: change the ready threshold -> ALLOWED (a tenant setting; AI coding can still never be ready)');
-select lives_ok($$insert into public.coding_rules (tenant_id, supplier_id, nominal, source, created_by)
+select throws_ok($$insert into public.coding_rules (tenant_id, supplier_id, nominal, source, created_by)
                   values ('44444444-0000-4000-8000-000000000001', (select id from public.suppliers where xero_contact_id = 'x-bypass'), '5010', 'manual', '44444444-0000-4000-8000-0000000000a1')$$,
-  'admin: add a coding rule -> ALLOWED (only codes in the chart''s expense accounts are ever used)');
+  '42501', null, 'admin: add a coding rule directly -> REFUSED (rules are the system''s and the operator''s; review Tier 1, finding 5)');
 
 select * from finish();
 rollback;

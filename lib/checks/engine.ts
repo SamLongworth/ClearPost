@@ -37,14 +37,27 @@ const money = (n: number) => `£${Math.abs(n).toFixed(2)}`;
 
 // ------------------------------------------------------------------ duplicates
 
-export type LedgerInvoice = { id: string; supplierKey: string; invoiceNumber: string | null; gross: number | null; invoiceDate: string | null; docType: string; bankPrinted?: boolean };
+/**
+ * supplierKey: the matched supplier (sup:<id>) or, unmatched, the printed name (raw:<name>). altKeys: the other
+ * names the same invoice is known by (the printed name of a matched invoice), so an earlier copy read before its
+ * supplier was matched still meets a later matched copy (review Tier 1, finding 7).
+ */
+export type LedgerInvoice = { id: string; supplierKey: string; altKeys?: string[]; invoiceNumber: string | null; gross: number | null; invoiceDate: string | null; docType: string; bankPrinted?: boolean };
+
+/** Same supplier: any of the two invoices' keys in common. */
+export function sameSupplier(a: Pick<LedgerInvoice, "supplierKey" | "altKeys">, b: Pick<LedgerInvoice, "supplierKey" | "altKeys">): boolean {
+  const ka = [a.supplierKey, ...(a.altKeys ?? [])].filter((k) => k !== "raw:");
+  const kb = new Set([b.supplierKey, ...(b.altKeys ?? [])].filter((k) => k !== "raw:"));
+  return ka.some((k) => kb.has(k)) || (a.supplierKey === b.supplierKey);
+}
 export type DuplicateHit = { id: string; how: "number" | "amount_and_date" };
 
-const normNumber = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** The invoice number as compared (the database keeps the same form in invoices.invoice_number_norm, migration 0049). */
+export const normNumber = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** The earlier invoice this one duplicates, if any. `earlier` must not include this invoice. */
 export function findDuplicate(inv: Omit<LedgerInvoice, "id" | "bankPrinted">, earlier: LedgerInvoice[]): DuplicateHit | null {
-  const same = earlier.filter((e) => e.supplierKey === inv.supplierKey && e.docType === inv.docType);
+  const same = earlier.filter((e) => sameSupplier(e, inv) && e.docType === inv.docType);
   if (inv.invoiceNumber) {
     const n = normNumber(inv.invoiceNumber);
     const hit = same.find((e) => e.invoiceNumber !== null && normNumber(e.invoiceNumber) === n);

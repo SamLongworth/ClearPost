@@ -12,6 +12,7 @@ import { RunSpendGuard } from "@/lib/ai/spend";
 import { BANK_HASH_KEY_VERSION } from "@/lib/crypto/bank";
 import { runCheck } from "@/modules/ap/pipeline/check";
 import type { CheckJobDeps } from "@/modules/ap/pipeline/check";
+import { recheckSupplierInvoices, recheckUnmatchedInvoices } from "@/modules/ap/pipeline/recheck";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -247,5 +248,62 @@ describe("a supplier added in Xero after the invoice arrived", () => {
 
     // A matched invoice is never re-checked by this.
     expect(await recheckUnmatchedInvoices(service, TENANT, "xero-sync:test-2")).toBe(0);
+  });
+});
+
+describe("review Tier 1 (findings 6 and 7)", () => {
+  it("an earlier copy read before its supplier existed in Xero still catches a later, matched copy", async () => {
+    const first = await extracted({ supplier: "Kestrel Tools Ltd", number: "KT-5501", bankHash: null, bankPrinted: false });
+    await runCheck(service, first, TENANT, deps());
+    expect((await load(first)).inv.supplier_id).toBeNull(); // no such supplier in Xero yet
+    const kestrel = randomUUID();
+    expect((await service.from("suppliers").insert({ id: kestrel, tenant_id: TENANT, xero_contact_id: `x-${kestrel}`, name: "Kestrel Tools Ltd", is_supplier: true })).error).toBeNull();
+    const second = await extracted({ supplier: "Kestrel Tools Ltd", number: "KT-5501", bankHash: null, bankPrinted: false });
+    await runCheck(service, second, TENANT, deps());
+    const { inv } = await load(second);
+    expect(inv.supplier_id).toBe(kestrel);
+    expect(inv.status).toBe("flagged");
+    expect(inv.checks.results.find((r: { check: string }) => r.check === "duplicate")).toMatchObject({ result: "fail" });
+  });
+
+  it("a resent copy of an invoice older than the 2,000 most recent is still caught", async () => {
+    const original = await extracted({ number: "BP-OLD-7788" });
+    await runCheck(service, original, TENANT, deps());
+    // 2,001 later invoices push the original out of the recent window.
+    const filler = Array.from({ length: 2_001 }, (_, i) => ({ tenant_id: TENANT, source: "upload", status: "needs_review", supplier_name_raw: "Filler Ltd", invoice_number: `F-${randomUUID().slice(0, 8)}-${i}`, gross: 1 + i / 100 }));
+    for (let i = 0; i < filler.length; i += 500) expect((await service.from("invoices").insert(filler.slice(i, i + 500))).error).toBeNull();
+    const copy = await extracted({ number: "BP-OLD-7788" });
+    await runCheck(service, copy, TENANT, deps());
+    const { inv } = await load(copy);
+    expect(inv.status).toBe("flagged");
+    expect(inv.checks.results.find((r: { check: string }) => r.check === "duplicate")).toMatchObject({ result: "fail" });
+    await service.from("invoices").delete().eq("tenant_id", TENANT).eq("supplier_name_raw", "Filler Ltd");
+  }, 120_000);
+
+  it("an invoice a person sent back to review keeps their reason when the supplier's details change", async () => {
+    const id = await extracted();
+    await runCheck(service, id, TENANT, deps());
+    expect((await load(id)).inv.status).toBe("ready");
+    // As send_back_to_review leaves it (migration 0030): needs_review, the person's reason, checked_at kept.
+    const reason = "Sent back to review: wrong PO, check with the buyer";
+    expect((await service.from("invoices").update({ status: "needs_review", error: reason }).eq("id", id)).error).toBeNull();
+    await recheckSupplierInvoices(service, TENANT, BRIGHTWELL, `bank:${randomUUID()}`);
+    await recheckUnmatchedInvoices(service, TENANT, `sync:${randomUUID()}`);
+    const { inv } = await load(id);
+    expect(inv).toMatchObject({ status: "needs_review", error: reason });
+    expect(inv.checked_at).not.toBeNull();
+  });
+
+  it("coding chosen by a person is kept when the checks run again", async () => {
+    const id = await extracted({ supplier: "Unknown Stationers Ltd", bankHash: null, bankPrinted: false });
+    await runCheck(service, id, TENANT, deps()); // no history, no rule, the AI declines: no code
+    expect((await load(id)).inv.nominal_suggested).toBeNull();
+    // As the database records a person's coding (migration 0049): manual, confidence 100.
+    expect((await service.from("invoices").update({ nominal_suggested: "7400", coding_source: "manual", coding_confidence: 100, coding_reason: null }).eq("id", id)).error).toBeNull();
+    // A re-check (as a Xero sync queues one): checked_at cleared, then the checks run again.
+    expect((await service.from("invoices").update({ status: "needs_review", checked_at: null }).eq("id", id)).error).toBeNull();
+    await runCheck(service, id, TENANT, deps(createFixtureCodingProvider(() => "5010")));
+    const { inv } = await load(id);
+    expect(inv).toMatchObject({ nominal_suggested: "7400", coding_source: "manual" });
   });
 });

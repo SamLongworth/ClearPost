@@ -101,6 +101,23 @@ and the deployment settings. Code reading only; nothing on staging was changed.
 - **Operator tasks:** `ops:entitlement`, `ops:offboard`, `demo:seed` and `staging:review-org` all make you type
   the target project twice. `db:push` needs a person at the keyboard and confirms each step.
 
+## End-to-end review, 10 December 2026: Tier 1
+
+Three cloud reviews (`/code-review ultra` on parts 1 to 3: database, sign-in and screens, the accounts payable
+engine) returned 30 findings. Tier 1 is the security and money ones, fixed on branch `fix/review-tier1` with
+migration 0049 (`20261221000049_review_tier1.sql`). Each was confirmed against the code before fixing; tests are
+named in the status column. Tiers 2 and 3 are listed in the plan and still open.
+
+| # | Severity | Finding | Status |
+| --- | --- | --- | --- |
+| T1.1 | High | **A password could be changed without the current one.** The "first password only" check read a flag in user_metadata, which the person can write themselves, and Supabase's "secure password change" was off, so a stolen session could set a new password and lock the owner out. This undid security finding 1. | **Fixed:** the flag is in app_metadata (server-only), moved by 0049; the password is set through the admin API after our checks (`lib/auth/firstPassword.ts`); `secure_password_change` is on locally. **You:** turn on "Secure password change" in the hosted projects' Auth settings. Integration test `firstPassword.int.test.ts`. |
+| T1.2 | High (functional) | **"Forgot your password?" did not work for anyone with two-step verification.** Confirmed on the local stack: Supabase refuses a password change from the reset link's session (`insufficient_aal`), and every staff member has two-step verification. | **Fixed** by the same change: the server sets the password. Integration test. |
+| T1.3 | Medium | **Forged audit lines.** log_event refused a list of system event types; two added in 0047 (module changes, cleared approvals) were missing, so an admin could write them. | **Fixed:** an allowed list of the five types the app writes for a person; everything else, including types added later, is the system's. Database test 130. |
+| T1.4 | Medium | **An admin could rename people in other organisations** (a name is stored once per person). | **Fixed:** a rename is refused when the person also belongs to an organisation the admin does not administer. Database test 330. |
+| T1.5 | Medium | **Segregation of duties.** (a) A person who edited an invoice's supplier, number or amounts was not recorded and the checks did not run again, so they could approve their own edit. (b) An approver could write a coding rule directly, and then approve the invoices it coded. | **Fixed:** the figures the checks looked at can no longer be edited directly (a correction is a send-back); coding rules are written only by the system and the operator. The app offered neither. Database tests 130 and 100. |
+| T1.6 | Medium | **Automatic re-checks overrode people.** (a) A send-back or a budget holder's rejection could silently return to "ready", reason erased, after a bank or Xero change. (b) A person's coding could be wiped or replaced. | **Fixed:** re-checks skip invoices a person returned; a person's coding is recorded as manual (confidence 100) and kept. Integration tests in `checks.int.test.ts`, database test 330. |
+| T1.7 | Medium | **Duplicates that could be paid twice.** (a) An earlier copy read before its supplier was matched never met a later matched copy. (b) Only the 2,000 most recent invoices were compared. | **Fixed:** invoices are compared on both the matched supplier and the printed name; earlier invoices with the same number, or the same total within the date window, are looked up directly (indexed). Integration and unit tests. |
+
 ## Known issues for the end-to-end review
 
 ### Slow queries on the signed-in path: the older row rules run once per row (found 10 December 2026)

@@ -124,8 +124,10 @@ select is(tests.rows_updated($$update public.inbound_messages set alert_acknowle
   0::bigint, 'cannot acknowledge another tenant alert');
 
 -- Coding rules: roles
-select lives_ok($$insert into public.coding_rules (tenant_id, match_text, nominal, source, created_by)
-  values ('11111111-0000-4000-8000-000000000001', 'stamps', '7400', 'manual', '11111111-0000-4000-8000-0000000000a1')$$, 'admin can add a coding rule');
+-- Review Tier 1, finding 5: rules are written by the system and the operator, never directly by a person (a rule's
+-- author could otherwise approve the invoices their rule coded).
+select throws_ok($$insert into public.coding_rules (tenant_id, match_text, nominal, source, created_by)
+  values ('11111111-0000-4000-8000-000000000001', 'stamps', '7400', 'manual', '11111111-0000-4000-8000-0000000000a1')$$, '42501', null, 'admin: add a coding rule directly -> REFUSED');
 select throws_ok($$insert into public.coding_rules (tenant_id, match_text, nominal, source) values ('11111111-0000-4000-8000-000000000002', 'x', '7400', 'manual')$$,
   '42501', null, 'cannot add a coding rule to another tenant');
 select throws_ok($$insert into public.supplier_coding_history (tenant_id, supplier_id, nominal, uses) values ('11111111-0000-4000-8000-000000000001', '11111111-0000-4000-8000-00000000005a', '7400', 1)$$,

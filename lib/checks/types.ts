@@ -10,7 +10,8 @@ export type CheckOutcome = "pass" | "warn" | "fail" | "na";
 export type CheckResult = { check: CheckName; result: CheckOutcome; label: string; reason: string };
 
 export type MatchMethod = "exact" | "normalised" | "vat_number" | "fuzzy" | "archived" | "none";
-export type CodingSource = "history" | "rule" | "ai";
+/** "manual": chosen by a person (recorded by the database when they change the coding); later checks keep it. */
+export type CodingSource = "history" | "rule" | "ai" | "manual";
 
 /** A Xero contact as the matcher sees it. */
 export type SupplierRecord = {

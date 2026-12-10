@@ -108,7 +108,7 @@ select lives_ok(
 select is(tests.rows_updated($$update public.invoices set nominal_suggested = '7400' where id = 'eeeeeeee-0000-4000-8000-0000000000f1'$$),
   1::bigint, 'aal2 approver can update invoices');
 select lives_ok(
-  $$select public.log_event('eeeeeeee-0000-4000-8000-000000000001', null, 'x', '{}')$$,
+  $$select public.log_event('eeeeeeee-0000-4000-8000-000000000001', null, 'xero.connected', '{"summary":"x"}')$$,
   'aal2 approver can write audit events');
 
 reset role;

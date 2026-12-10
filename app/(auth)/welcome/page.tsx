@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { FirstPasswordForm } from "@/components/auth/InvitationForms";
 import { Panel } from "@/components/ui/Panel";
 import { createClient } from "@/lib/supabase/server";
+import { needsPassword } from "@/lib/auth/firstPassword";
 
 export const metadata: Metadata = { title: "Set your password" };
 
@@ -13,7 +14,7 @@ export default async function WelcomePage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  if ((user.user_metadata as { needs_password?: unknown } | null)?.needs_password !== true) redirect("/");
+  if (!needsPassword(user)) redirect("/");
   return (
     <Panel label="Set your password" className="p-6">
       <h1 className="m-0 mb-1 text-[22px] font-semibold tracking-[-0.015em]">Choose your password</h1>

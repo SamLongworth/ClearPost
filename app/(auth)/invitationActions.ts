@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { completeFirstPassword, markNeedsPassword } from "@/lib/auth/firstPassword";
 import { clearInvitationLinks } from "@/lib/invitations/budgetHolder";
 import { requestPasswordReset } from "@/lib/invitations/passwordReset";
 import { createClient } from "@/lib/supabase/server";
@@ -24,10 +25,7 @@ export async function acceptInvitation(_prev: FormState, form: FormData): Promis
   const service = createServiceClient();
   await clearInvitationLinks(service, data.user.id);
   // A reset: they choose a new password next (/welcome); two-step verification still follows at /mfa.
-  if (type === "recovery") {
-    const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
-    await service.auth.admin.updateUserById(data.user.id, { user_metadata: { ...meta, needs_password: true } });
-  }
+  if (type === "recovery") await markNeedsPassword(service, data.user.id, true);
   redirect("/welcome");
 }
 
@@ -55,14 +53,13 @@ export async function setFirstPassword(_prev: FormState, form: FormData): Promis
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect("/login");
-  // Only for a first password, straight after accepting an invitation: never a way to change an existing
-  // account's password without the current one (security review, 2026-12-09).
-  const firstTime = (auth.user.user_metadata as { needs_password?: unknown } | null)?.needs_password === true;
-  const lastSignIn = auth.user.last_sign_in_at ? new Date(auth.user.last_sign_in_at).getTime() : 0;
-  if (!firstTime || Date.now() - lastSignIn > 2 * 3_600_000) {
-    return { error: "This page is only for setting your first password after accepting an invitation. Sign in again, or ask your administrator." };
-  }
-  const { error } = await supabase.auth.updateUser({ password, data: { needs_password: false } });
-  if (error) return { error: "Could not set the password. Try a different one." };
+  // Only straight after accepting an invitation or a reset link, as the server recorded (app_metadata, which the
+  // person cannot write): never a way to change an existing password without the current one (lib/auth/firstPassword.ts).
+  const result = await completeFirstPassword(createServiceClient(), auth.user, password);
+  if ("error" in result) return { error: result.error };
+  // A password set through the admin API ends the person's sessions, this one included: sign them in again with
+  // the password they just chose (two-step verification follows at /mfa, as before).
+  const { error: signInError } = await supabase.auth.signInWithPassword({ email: auth.user.email ?? "", password });
+  if (signInError) redirect("/login");
   redirect("/mfa");
 }

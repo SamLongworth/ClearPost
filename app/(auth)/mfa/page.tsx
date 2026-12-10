@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { MfaPanel } from "@/components/auth/MfaPanel";
 import { Panel } from "@/components/ui/Panel";
 import { createClient } from "@/lib/supabase/server";
+import { needsPassword } from "@/lib/auth/firstPassword";
 
 export const metadata: Metadata = { title: "Two-step verification" };
 
@@ -13,7 +14,7 @@ export default async function MfaPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   // An invited person sets a password before two-step verification.
-  if ((user.user_metadata as { needs_password?: unknown } | null)?.needs_password === true) redirect("/welcome");
+  if (needsPassword(user)) redirect("/welcome");
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel === "aal2") redirect("/");
 

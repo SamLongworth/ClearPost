@@ -204,7 +204,7 @@ select tests.as_user('99999999-0000-4000-8000-0000000000c1');
 select throws_ok($$select public.approve_invoice('99999999-0000-4000-8000-0000000000f1')$$, '42501', 'Invoice not found.', 'budget holder: AP approve -> REFUSED');
 select throws_ok($$select public.reject_invoice('99999999-0000-4000-8000-0000000000f1', 'no')$$, '42501', 'Invoice not found.', 'budget holder: AP reject -> REFUSED');
 select throws_ok($$select public.verify_bank_details('99999999-0000-4000-8000-0000000000f1', 'other', 'x')$$, '42501', 'Invoice not found.', 'budget holder: verify bank details -> REFUSED');
-select throws_ok($$select public.log_event('99999999-0000-4000-8000-000000000001', null, 'invoice.note', '{"summary": "x"}')$$, '42501', 'insufficient privilege', 'budget holder: write an audit event -> REFUSED');
+select throws_ok($$select public.log_event('99999999-0000-4000-8000-000000000001', null, 'xero.connected', '{"summary": "x"}')$$, '42501', 'insufficient privilege', 'budget holder: write an audit event -> REFUSED');
 select is(tests.rows_updated($$update public.invoices set nominal_suggested = '7400'$$), 0::bigint, 'budget holder: update invoices directly -> nothing changes');
 select throws_ok($$insert into public.approval_requests (tenant_id, invoice_id, requested_by, assignee, department_id) values ('99999999-0000-4000-8000-000000000001', '99999999-0000-4000-8000-0000000000f6', '99999999-0000-4000-8000-0000000000a2', '99999999-0000-4000-8000-0000000000c1', '99999999-0000-4000-8000-0000000000d1')$$,
   '42501', null, 'budget holder: create a request directly -> REFUSED');

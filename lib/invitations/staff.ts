@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
+import { markNeedsPassword } from "@/lib/auth/firstPassword";
 import { appBase, invitationLink } from "@/lib/email/links";
 import { sendEmail } from "@/lib/email/send";
 import { isExistingAccount, prepareReadd } from "./budgetHolder";
@@ -29,7 +30,7 @@ export async function inviteStaff(userClient: SupabaseClient, service: SupabaseC
   if (authErr) return { error: authErr.code && OUR_CODES.has(authErr.code) ? authErr.message : "Could not invite. Try again." };
   const base = appBase();
 
-  const { data: link, error: linkErr } = await service.auth.admin.generateLink({ type: "invite", email, options: { data: { full_name: name, needs_password: true } } });
+  const { data: link, error: linkErr } = await service.auth.admin.generateLink({ type: "invite", email, options: { data: { full_name: name } } });
   let userId = link?.user?.id;
   let tokenHash = link?.properties?.hashed_token;
   let linkType: "invite" | "magiclink" = "invite";
@@ -48,6 +49,8 @@ export async function inviteStaff(userClient: SupabaseClient, service: SupabaseC
     await recordSystemEvent(service, { tenantId: input.tenantId, type: "tenant.member_invite_failed", detail: { summary: "Invitation could not be created" } });
     return { error: "The invitation could not be created. Contact Clearpost support." };
   }
+  // A new account waits for its first password (server-only flag: lib/auth/firstPassword.ts).
+  if (linkType === "invite") await markNeedsPassword(service, userId, true);
 
   const { error: memErr } = await service.from("memberships").insert({ user_id: userId, tenant_id: input.tenantId, role: input.role });
   if (memErr) return { error: "Could not add the person to the team. Contact Clearpost support." };

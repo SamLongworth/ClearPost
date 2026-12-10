@@ -12,7 +12,7 @@ import type { SpendGuard } from "@/lib/ai/spend";
 import { assessInvoice } from "@/lib/checks/assess";
 import type { StoredInvoice, StoredLine, TenantFacts } from "@/lib/checks/assess";
 import type { HistoryRow, RuleRow } from "@/lib/checks/coding";
-import type { LedgerInvoice } from "@/lib/checks/engine";
+import { DUPLICATE_DATE_WINDOW_DAYS, normNumber, type LedgerInvoice } from "@/lib/checks/engine";
 import { normaliseName } from "@/lib/checks/supplierMatch";
 import type { Coding } from "@/lib/checks/types";
 import { BANK_HASH_KEY_VERSION } from "@/lib/crypto/bank";
@@ -145,9 +145,16 @@ export async function runCheck(service: SupabaseClient, invoiceId: string, jobTe
   };
   const unreadableInXero = new Set(suppliers.filter((s) => s.xero_bank_unreadable).map((s) => s.id));
 
-  const earlier: LedgerInvoice[] = earlierRows.map((e) => ({
+  // Besides the recent ones above, the earlier invoices that could be this one's duplicate wherever they are in the
+  // organisation's history: the same invoice number, or the same total within the date window (finding 7: a
+  // window of the most recent 2,000 missed older copies).
+  const candidateRows = await duplicateCandidates(service, tenantId, inv);
+  const seen = new Set(earlierRows.map((e) => e.id));
+  const allEarlier = [...earlierRows, ...candidateRows.filter((e) => !seen.has(e.id))];
+  const earlier: LedgerInvoice[] = allEarlier.map((e) => ({
     id: e.id,
     supplierKey: e.supplier_id ? `sup:${e.supplier_id}` : `raw:${normaliseName(e.supplier_name_raw ?? "")}`,
+    altKeys: e.supplier_id && normaliseName(e.supplier_name_raw ?? "") ? [`raw:${normaliseName(e.supplier_name_raw ?? "")}`] : [],
     invoiceNumber: e.invoice_number,
     gross: num(e.gross),
     invoiceDate: e.invoice_date,
@@ -272,4 +279,31 @@ export async function runCheck(service: SupabaseClient, invoiceId: string, jobTe
       coding_source: coding?.source ?? null,
     },
   });
+}
+
+type EarlierRow = { id: string; supplier_id: string | null; supplier_name_raw: string | null; invoice_number: string | null; gross: number | string | null; invoice_date: string | null; doc_type: string | null; bank_printed: unknown };
+const EARLIER_COLUMNS = "id, supplier_id, supplier_name_raw, invoice_number, gross, invoice_date, doc_type, bank_printed:extraction->bank_printed";
+
+/** Earlier invoices with the same invoice number, or the same total within the duplicate date window (finding 7). */
+async function duplicateCandidates(
+  service: SupabaseClient,
+  tenantId: string,
+  inv: { id: string; created_at: string; invoice_number: string | null; gross: number | string | null; invoice_date: string | null },
+): Promise<EarlierRow[]> {
+  const base = () => service.from("invoices").select(EARLIER_COLUMNS).eq("tenant_id", tenantId).neq("id", inv.id).neq("status", "rejected").lt("created_at", inv.created_at);
+  const out: EarlierRow[] = [];
+  const number = inv.invoice_number ? normNumber(inv.invoice_number) : "";
+  if (number) {
+    const { data, error } = await base().eq("invoice_number_norm", number).limit(500);
+    if (error) throw new PersistenceError("earlier invoices", error.code, "load");
+    out.push(...((data ?? []) as EarlierRow[]));
+  }
+  const gross = inv.gross === null ? null : Number(inv.gross);
+  if (gross !== null && Number.isFinite(gross) && inv.invoice_date) {
+    const day = (d: number) => new Date(Date.parse(`${inv.invoice_date}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
+    const { data, error } = await base().eq("gross", gross).gte("invoice_date", day(-DUPLICATE_DATE_WINDOW_DAYS)).lte("invoice_date", day(DUPLICATE_DATE_WINDOW_DAYS)).limit(500);
+    if (error) throw new PersistenceError("earlier invoices", error.code, "load");
+    out.push(...((data ?? []) as EarlierRow[]));
+  }
+  return out;
 }

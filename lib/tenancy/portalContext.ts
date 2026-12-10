@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { isBudgetHolder, isStaffRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
+import { needsPassword } from "@/lib/auth/firstPassword";
 
 export type PortalContext = {
   user: { id: string; email: string; name: string };
@@ -23,7 +24,7 @@ export const getPortalContext = cache(async (): Promise<PortalContext> => {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  if ((user.user_metadata as { needs_password?: unknown } | null)?.needs_password === true) redirect("/welcome");
+  if (needsPassword(user)) redirect("/welcome");
 
   const { data: memberships } = await supabase.from("memberships").select("role, tenants(id, name)").eq("user_id", user.id);
   const rows = (memberships ?? []).map((m) => ({ role: m.role as unknown, tenant: m.tenants as unknown as TenantRow | null }));

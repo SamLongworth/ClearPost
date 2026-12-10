@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
+import { markNeedsPassword } from "@/lib/auth/firstPassword";
 import { appBase, invitationLink } from "@/lib/email/links";
 import { sendEmail } from "@/lib/email/send";
 
@@ -12,7 +13,8 @@ import { sendEmail } from "@/lib/email/send";
        nothing itself: the invitation goes through Clearpost's own outbox (lib/email).
     3. The membership (budget_holder) and department are added, and the invitation email is recorded.
   The person then accepts it (app/(auth)/auth/accept), sets a password (/welcome) and enrols in two-step
-  verification at first sign-in (/mfa). Their account is marked needs_password until then.
+  verification at first sign-in (/mfa). Their account is marked as needing a password (app_metadata, server-only)
+  until then.
   Re-adding a removed budget holder: their account still exists (kept for the audit trail, blocked from
   signing in). If it belongs to no organisation, the block is lifted and they get a one-time sign-in link
   instead; they keep their password and authenticator. Audited as tenant.budget_holder_readded.
@@ -42,7 +44,7 @@ export async function inviteBudgetHolder(userClient: SupabaseClient, service: Su
   const { data: link, error: linkErr } = await service.auth.admin.generateLink({
     type: "invite",
     email,
-    options: { data: { full_name: name, needs_password: true } },
+    options: { data: { full_name: name } },
   });
   let userId = link?.user?.id;
   let tokenHash = link?.properties?.hashed_token;
@@ -70,6 +72,8 @@ export async function inviteBudgetHolder(userClient: SupabaseClient, service: Su
     });
     return { error: "That email address already has a Clearpost account, or the invitation could not be created. Contact Clearpost support." };
   }
+  // A new account waits for its first password (server-only flag: lib/auth/firstPassword.ts).
+  if (linkType === "invite") await markNeedsPassword(service, userId, true);
 
   // 3. Membership, department and the invitation email.
   const { error: memErr } = await service.from("memberships").insert({ user_id: userId, tenant_id: input.tenantId, role: "budget_holder" });

@@ -60,8 +60,8 @@ select lives_ok(
   $$insert into public.invoices (tenant_id, source) values ('bbbbbbbb-0000-4000-8000-000000000001', 'upload')$$,
   'approver can insert an invoice');
 select is(
-  tests.rows_updated($$update public.invoices set due_date = current_date + 30 where id = 'bbbbbbbb-0000-4000-8000-0000000000f1'$$),
-  1::bigint, 'approver can update an invoice');
+  tests.rows_updated($$update public.invoices set nominal_suggested = '5010' where id = 'bbbbbbbb-0000-4000-8000-0000000000f1'$$),
+  1::bigint, 'approver can update an invoice (its coding; unchanged here, so they are not recorded as its coder)');
 select lives_ok(
   $$select public.approve_invoice('bbbbbbbb-0000-4000-8000-0000000000f1', null, false)$$,
   'approver can approve as themselves, through approve_invoice');
