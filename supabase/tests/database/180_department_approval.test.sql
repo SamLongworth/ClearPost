@@ -50,6 +50,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
 insert into public.tenants (id, name, slug) values
   ('99999999-0000-4000-8000-000000000001', 'Department A', 'department-a'),
   ('99999999-0000-4000-8000-000000000002', 'Department B', 'department-b');
+insert into public.module_entitlements (tenant_id, module_key) select t.id, 'ap' from public.tenants t on conflict do nothing; -- module entitlements (0047): test organisations have accounts payable
 insert into public.memberships (user_id, tenant_id, role) values
   ('99999999-0000-4000-8000-0000000000a1', '99999999-0000-4000-8000-000000000001', 'admin'),
   ('99999999-0000-4000-8000-0000000000a2', '99999999-0000-4000-8000-000000000001', 'approver'),

@@ -30,6 +30,7 @@ describe("offboarding a client", () => {
     const token = randomUUID().replace(/-/g, "");
     const slug = `int-leaving-${id.slice(0, 8)}`;
     expect((await service.from("tenants").insert({ id, name: "Leaving Test Ltd", slug, inbound_token: token })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: id, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
     const email = `leaver-${id.slice(0, 8)}@example.test`;
     const { data: u } = await service.auth.admin.createUser({ email, email_confirm: true });
     await service.from("memberships").insert({ user_id: u.user!.id, tenant_id: id, role: "admin" });

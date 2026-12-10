@@ -2,7 +2,7 @@ import { canWrite } from "@/lib/auth/roles";
 import { after, type NextRequest } from "next/server";
 import { enqueueJob, runWorker } from "@/lib/jobs/queue";
 import { createServiceClient } from "@/lib/supabase/service";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModuleApi } from "@/lib/tenancy/entitlements";
 import { redirectTo, sameOrigin } from "@/lib/xero/routeHelpers";
 
 export const maxDuration = 60;
@@ -10,7 +10,9 @@ export const maxDuration = 60;
 // "Sync now". Admins and approvers. At most one manual sync per connection per minute.
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return redirectTo(req, "/connections/xero?status=forbidden");
-  const ctx = await getShellContext();
+  const guard = await requireModuleApi("ap"); // accounts payable only (403 without it)
+  if ("response" in guard) return guard.response;
+  const ctx = guard.ctx;
   if (!canWrite(ctx.role)) return redirectTo(req, "/connections/xero?status=forbidden");
 
   const service = createServiceClient();

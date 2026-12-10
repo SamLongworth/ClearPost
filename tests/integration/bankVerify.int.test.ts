@@ -79,6 +79,7 @@ beforeAll(async () => {
   expect(userErr).toBeNull();
   ADMIN = user.user!.id;
   expect((await service.from("tenants").insert({ id: TENANT, name: "Bank Verify Test Ltd", slug: `int-bank-${TENANT.slice(0, 8)}` })).error).toBeNull();
+  expect((await service.from("module_entitlements").insert({ tenant_id: TENANT, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   expect((await service.from("memberships").insert({ user_id: ADMIN, tenant_id: TENANT, role: "admin" })).error).toBeNull();
   expect((await service.from("suppliers").insert({ id: SUPPLIER, tenant_id: TENANT, xero_contact_id: `x-${SUPPLIER}`, name: "Brightwell Packaging Ltd", is_supplier: true, default_tax_type: "INPUT2" })).error).toBeNull();
   expect((await service.from("nominal_accounts").insert({ tenant_id: TENANT, xero_account_id: `a-5010-${TENANT}`, code: "5010", name: "Packaging", class: "EXPENSE", status: "ACTIVE", tax_type: "INPUT2" })).error).toBeNull();

@@ -156,6 +156,23 @@ the checks, timed. It writes `docs/volume-test.md`. `VOLUME_COUNT` changes the s
 `docs/monitoring.md`: what is watched (health check with the worker heartbeat, Sentry, operator alert emails and
 the daily summary), the uptime monitor to set up, backups, and the restore drill (`npm run ops:check-database`).
 
+## Onboarding a client
+
+1. **Create the organisation** (Supabase SQL editor, production project): a `tenants` row with its name and slug.
+2. **Grant its modules.** Nothing is granted by default: an organisation with no entitlement has no module and its
+   people see "No modules switched on". With the server key in your own terminal, set `ENTITLEMENT_SUPABASE_URL`,
+   `ENTITLEMENT_SUPABASE_SERVICE_ROLE_KEY`, `ENTITLEMENT_CONFIRM_REF`, `ENTITLEMENT_SLUG` and
+   `ENTITLEMENT_CONFIRM_SLUG`, then `ENTITLEMENT_STATUS=active`, `ENTITLEMENT_OPERATOR=<your name>` and
+   `ENTITLEMENT_REASON=<for example: Pilot agreement signed 12 Jan 2027>` (their admins see the reason), and
+   optionally `ENTITLEMENT_ENDS_ON` for a trial, and run `npm run ops:entitlement`. Run it without a status to check.
+   Audited. Details: `docs/module-entitlements.md`.
+3. **Add the first admin** (a `memberships` row for their account); they invite the rest of their team under
+   Settings > Team.
+4. They connect Xero (Demo Company outside production) and follow the getting-started checklist.
+
+`npm run demo:seed` and `npm run staging:review-org` grant accounts payable to the organisations they create, the
+same way (`operator_set_entitlement`, audited).
+
 ## Offboarding a client (stage G)
 
 `docs/offboarding.md`: stop, export, purge, with `npm run ops:offboard`.

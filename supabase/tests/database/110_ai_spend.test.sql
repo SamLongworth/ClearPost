@@ -7,6 +7,7 @@ select * from no_plan();
 insert into public.tenants (id, name, slug) values
   ('22222222-0000-4000-8000-000000000001', 'Spend A', 'spend-a'),
   ('22222222-0000-4000-8000-000000000002', 'Spend B', 'spend-b');
+insert into public.module_entitlements (tenant_id, module_key) select t.id, 'ap' from public.tenants t on conflict do nothing; -- module entitlements (0047): test organisations have accounts payable
 
 -- Structure and privileges ------------------------------------------------------------------
 select has_table('public', 'ai_spend_reservations', 'reservations table exists');

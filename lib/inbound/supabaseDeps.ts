@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
+import { tenantHasModule } from "@/lib/tenancy/tenantHasModule";
 import { enqueueJob } from "@/lib/jobs/enqueue";
 import { PersistenceError } from "@/lib/jobs/errors";
 import { INVOICE_BUCKET, invoicePath } from "@/lib/storage/invoices";
@@ -32,8 +33,11 @@ export function supabaseInboundDeps(service: SupabaseClient, env: Record<string,
       const { data, error } = await service.from("tenants").select("id, intake_enabled").eq("inbound_token", token).limit(2);
       if (error) throw new PersistenceError("the tenant", error.code, "load");
       // inbound_token is unique, so this is one row or none; anything else is treated as no match. An
-      // organisation whose intake was stopped (offboarding) answers exactly like an unknown address.
-      return data?.length === 1 && data[0].intake_enabled !== false ? { id: data[0].id as string } : null;
+      // organisation whose intake was stopped (offboarding), or that does not have accounts payable (module
+      // entitlements: none, suspended or ended), answers exactly like an unknown address: nothing is stored.
+      if (data?.length !== 1 || data[0].intake_enabled === false) return null;
+      if (!(await tenantHasModule(service, data[0].id as string, "ap"))) return null;
+      return { id: data[0].id as string };
     },
 
     async claimMessage({ tenantId, providerMessageId, fromAddress, emailMessageHash }) {

@@ -34,7 +34,7 @@ export const DEMO_CASES = [
 
 export type DemoSeedResult = { tenantId: string; slug: string; invoices: number; byStatus: Record<string, number> };
 
-export async function seedDemo(service: SupabaseClient, opts: { adminEmail: string; slug: string; name: string; log?: (s: string) => void }): Promise<DemoSeedResult> {
+export async function seedDemo(service: SupabaseClient, opts: { adminEmail: string; slug: string; name: string; operator?: string; log?: (s: string) => void }): Promise<DemoSeedResult> {
   const log = opts.log ?? (() => {});
   if (!/^[a-z0-9][a-z0-9-]{2,40}$/.test(opts.slug)) throw new Error("The slug must be 3 to 41 lower-case letters, digits or dashes.");
   const { data: existing } = await service.from("tenants").select("id").eq("slug", opts.slug).maybeSingle();
@@ -56,8 +56,10 @@ export async function seedDemo(service: SupabaseClient, opts: { adminEmail: stri
   };
   must("the organisation")(await service.from("tenants").insert({ id: tenantId, name: opts.name, slug: opts.slug, is_sample: true }));
   must("the membership")(await service.from("memberships").insert({ user_id: adminId, tenant_id: tenantId, role: "admin" }));
-  must("the module")(await service.from("module_entitlements").insert({ tenant_id: tenantId, module_key: "ap", status: "active" }));
-  log(`Created ${opts.name} (${opts.slug}), admin ${opts.adminEmail}.`);
+  // Modules are granted explicitly (never by default), through the audited operator function.
+  const grant = await service.rpc("operator_set_entitlement", { p_tenant_slug: opts.slug, p_module: "ap", p_status: "active", p_starts_on: null, p_ends_on: null, p_operator: opts.operator ?? "npm run demo:seed", p_reason: "Sample organisation: accounts payable." });
+  if (grant.error) throw new Error(`Could not grant accounts payable (${grant.error.message}).`);
+  log(`Created ${opts.name} (${opts.slug}), admin ${opts.adminEmail}, with accounts payable granted.`);
 
   await seedReferenceData(service, tenantId);
   log(`Added ${world.suppliers.length} suppliers, ${world.chart.length} accounts, ${world.tax_rates.length} tax rates.`);

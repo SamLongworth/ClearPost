@@ -4,7 +4,7 @@ import { canWrite } from "@/lib/auth/roles";
 import { revalidatePath } from "next/cache";
 import { allowedNominals } from "@/lib/checks/coding";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 import { CODING_EDITABLE } from "./detail";
 import type { InvoiceStatus } from "./status";
 
@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * checked against the tenant's own chart, tax rates and tracking options, and the change is audited.
  */
 export async function saveCoding(_prev: CodingState, form: FormData): Promise<CodingState> {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (!canWrite(ctx.role)) return { error: "Only admins and approvers can change coding." };
   const invoiceId = String(form.get("invoiceId") ?? "");
   const nominal = String(form.get("nominal") ?? "");

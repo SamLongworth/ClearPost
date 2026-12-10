@@ -3,6 +3,8 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isBudgetHolder, isStaffRole, requiresSecondFactor, type StaffRole } from "@/lib/auth/roles";
+import { activeModules } from "./activeModules";
+import type { ModuleKey } from "./modules";
 
 /** Only the AP roles reach the shell (lib/auth/roles.ts). Budget holders are sent to /portal; any other role to /no-access. */
 export type Role = StaffRole;
@@ -14,6 +16,8 @@ export type ShellContext = {
   /** Second factor verified in this session. Connections and settings are only readable with it. */
   aal2: boolean;
   xero: { orgName: string | null; status: string; lastSyncedAt: string | null } | null;
+  /** The modules the organisation has, live today (module_entitlements; the database enforces them). */
+  modules: ModuleKey[];
 };
 
 type TenantRow = { id: string; name: string; slug: string; is_sample: boolean };
@@ -64,7 +68,7 @@ export const getShellContext = cache(async (): Promise<ShellContext> => {
     .maybeSingle();
 
   // The name an admin set (member_profiles), never the person's own editable user data (security review, finding 2).
-  const { data: ownName } = await supabase.rpc("current_member_name");
+  const [{ data: ownName }, modules] = await Promise.all([supabase.rpc("current_member_name"), activeModules(supabase, active.tenant.id)]);
   const email = user.email ?? "";
 
   return {
@@ -80,5 +84,6 @@ export const getShellContext = cache(async (): Promise<ShellContext> => {
     xero: xero
       ? { orgName: xero.external_org_name, status: xero.status, lastSyncedAt: xero.last_synced_at }
       : null,
+    modules,
   };
 });

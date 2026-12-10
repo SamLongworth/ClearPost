@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { isAdmin } from "@/lib/auth/roles";
 import { shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 import { BudgetHolderRow, DepartmentRow } from "@/modules/approvals/components/BudgetHolderAdmin";
 import { InviteBudgetHolderForm } from "@/modules/approvals/components/InviteBudgetHolderForm";
 
@@ -13,7 +13,7 @@ type Holder = { user_id: string; full_name: string; departments: { id: string; n
 
 /** Admins: invite, move and remove budget holders, and rename departments (labels only). */
 export default async function BudgetHoldersPage() {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (!isAdmin(ctx.role)) notFound();
   const supabase = await createClient();
   const [{ data }, { data: depts }, { data: members }] = await Promise.all([

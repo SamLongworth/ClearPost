@@ -5,7 +5,7 @@ import { validateBatch, validateDeclared, type DeclaredFile } from "@/lib/intake
 import { checkUploadRate } from "@/lib/intake/rateLimit";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createUploadTarget, invoicePath } from "@/lib/storage/invoices";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModuleApi } from "@/lib/tenancy/entitlements";
 import { sameOrigin } from "@/lib/xero/routeHelpers";
 
 type StartResult =
@@ -22,7 +22,9 @@ function isDeclared(v: unknown): v is DeclaredFile {
 // Admins and approvers only (the database also refuses the invoice row for anyone else).
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "Request not allowed." }, { status: 403 });
-  const ctx = await getShellContext();
+  const guard = await requireModuleApi("ap"); // accounts payable only (403 without it)
+  if ("response" in guard) return guard.response;
+  const ctx = guard.ctx;
   if (!canWrite(ctx.role)) return NextResponse.json({ error: "Only admins and approvers can upload invoices." }, { status: 403 });
 
   let body: unknown;

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 
 export const metadata: Metadata = { title: "Errors" };
 
@@ -43,7 +43,7 @@ type FailedInvoice = { id: string; supplier_name_raw: string | null; invoice_num
  * role, filtered to this tenant, after the role check. Messages are our own safe sentences.
  */
 export default async function ErrorsPage() {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (ctx.role !== "admin") notFound();
   const supabase = await createClient();
   const [failed, dead, emails] = await Promise.all([

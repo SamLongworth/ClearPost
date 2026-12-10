@@ -24,6 +24,14 @@ export async function GET(req: NextRequest) {
   const service = createServiceClient();
   await recordHeartbeat(service);
   await scheduleDueWork(service);
+  // Module entitlements whose agreed end date has passed become "ended" (audited; accounts payable stops as in
+  // migration 0047). Never allowed to stop the worker itself.
+  try {
+    const { error } = await service.rpc("end_expired_entitlements");
+    if (error) throw error;
+  } catch {
+    console.error("[modules] could not end expired entitlements this run");
+  }
   // Operator alerts and the daily summary (stage F). Never allowed to stop the worker itself.
   try {
     await runOpsChecks(service, defaultOpsDeps());

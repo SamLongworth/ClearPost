@@ -4,7 +4,7 @@ import { isAdmin } from "@/lib/auth/roles";
 import { formatDateTime } from "@/lib/format";
 import { inboundDomain, intakeAddress, TOKEN_RE } from "@/lib/inbound/address";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { NewIntakeAddressButton } from "@/modules/settings/NewIntakeAddressButton";
 
@@ -31,7 +31,7 @@ type Code = { code: string; for_address: string | null; received_at: string };
  * organisation's admins only), the setup notes for Gmail and Microsoft 365, and the last emails received.
  */
 export default async function EmailIntakePage() {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (!isAdmin(ctx.role)) notFound();
   const supabase = await createClient();
   const domain = inboundDomain(process.env.INBOUND_EMAIL_DOMAIN);

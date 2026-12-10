@@ -269,6 +269,7 @@ describe("through the queue", () => {
     // would rightly flag it as a duplicate of an earlier run's upload and never extract it.
     const QUEUE_TENANT = randomUUID();
     expect((await service.from("tenants").insert({ id: QUEUE_TENANT, name: "Queue Test Ltd", slug: `int-queue-${QUEUE_TENANT.slice(0, 8)}` })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: QUEUE_TENANT, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
     const id = randomUUID();
     const bytes = new Uint8Array(readFileSync(join(dir, caseOf("clean-09-stonebridge").file)));
     const path = invoicePath(QUEUE_TENANT, id);

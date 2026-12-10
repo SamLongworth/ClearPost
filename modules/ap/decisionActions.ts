@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { runWorker } from "@/lib/jobs/queue";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 import { queueNotification } from "@/modules/notifications/notify";
 
 export type DecisionState = { ok?: string; error?: string };
@@ -37,7 +37,7 @@ const WORKS_NOW: ReadonlySet<string> = new Set(["approve", "retry", "verify_bank
  * Nothing here decides anything; it only passes the request on and shows the database's answer.
  */
 export async function decide(_prev: DecisionState, form: FormData): Promise<DecisionState> {
-  const ctx = await getShellContext(); // signed in, with a tenant and two-step verification, or redirected
+  const ctx = await requireModule("ap"); // signed in, with a tenant and two-step verification, or redirected
   const action = String(form.get("action") ?? "");
   const invoiceId = String(form.get("invoiceId") ?? "");
   const text = String(form.get("text") ?? "").trim();

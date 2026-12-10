@@ -65,6 +65,7 @@ beforeAll(async () => {
   HOLDER = h.id;
   HOLDER_EMAIL = h.email;
   expect((await service.from("tenants").insert({ id: TENANT, name: "Email Test Ltd", slug: `int-email-${TENANT.slice(0, 8)}` })).error).toBeNull();
+  expect((await service.from("module_entitlements").insert({ tenant_id: TENANT, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   expect((await service.from("memberships").insert([{ user_id: REQUESTER, tenant_id: TENANT, role: "approver" }, { user_id: HOLDER, tenant_id: TENANT, role: "budget_holder" }])).error).toBeNull();
   const { data: d } = await service.from("departments").insert({ tenant_id: TENANT, name: "Marketing" }).select("id").single();
   DEPT = d!.id;

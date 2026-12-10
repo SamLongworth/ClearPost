@@ -39,6 +39,7 @@ async function newTenant(label: string) {
   const id = randomUUID();
   const token = randomUUID().replace(/-/g, "");
   expect((await service.from("tenants").insert({ id, name: `Inbound ${label} Ltd`, slug: `int-inbound-${label}-${id.slice(0, 8)}`, inbound_token: token })).error).toBeNull();
+  expect((await service.from("module_entitlements").insert({ tenant_id: id, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   return { id, token };
 }
 
@@ -66,7 +67,7 @@ async function messages(tenantId: string) {
   return data ?? [];
 }
 async function events(tenantId: string, invoiceId: string | null = null) {
-  let q = service.from("invoice_events").select("event_type, detail, invoice_id").eq("tenant_id", tenantId).order("id");
+  let q = service.from("invoice_events").select("event_type, detail, invoice_id").eq("tenant_id", tenantId).neq("event_type", "module.entitlement_changed").order("id");
   q = invoiceId ? q.eq("invoice_id", invoiceId) : q.is("invoice_id", null);
   return (await q).data ?? [];
 }

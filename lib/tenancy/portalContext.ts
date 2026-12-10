@@ -36,6 +36,10 @@ export const getPortalContext = cache(async (): Promise<PortalContext> => {
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel !== "aal2") redirect("/mfa");
 
+  // The portal is part of accounts payable: without it, the person is told so (the database refuses anyway).
+  const { data: hasAp } = await supabase.rpc("has_module", { p_tenant: holder.tenant!.id, p_module: "ap" });
+  if (hasAp !== true) redirect("/no-modules");
+
   const { data: ownName } = await supabase.rpc("current_member_name");
   const email = user.email ?? "";
   return { user: { id: user.id, email, name: (typeof ownName === "string" && ownName.trim()) || email }, tenant: { id: holder.tenant!.id, name: holder.tenant!.name } };

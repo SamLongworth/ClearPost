@@ -11,6 +11,7 @@ insert into auth.users (id, email) values
 insert into public.tenants (id, name, slug) values
   ('cccccccc-0000-4000-8000-000000000001', 'Events A', 'ev-a'),
   ('cccccccc-0000-4000-8000-000000000002', 'Events B', 'ev-b');
+insert into public.module_entitlements (tenant_id, module_key) select t.id, 'ap' from public.tenants t on conflict do nothing; -- module entitlements (0047): test organisations have accounts payable
 insert into public.memberships (user_id, tenant_id, role) values
   ('cccccccc-0000-4000-8000-0000000000a1', 'cccccccc-0000-4000-8000-000000000001', 'admin'),
   ('cccccccc-0000-4000-8000-0000000000a2', 'cccccccc-0000-4000-8000-000000000001', 'approver'),
@@ -41,7 +42,7 @@ select ok(has_table_privilege('service_role', 'public.invoice_events', 'insert')
 select set_config('request.jwt.claims', '{"sub":"cccccccc-0000-4000-8000-0000000000a2","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
-select is((select count(*) from public.invoice_events), 1::bigint, 'member can read their tenant events');
+select is((select count(*) from public.invoice_events where event_type <> 'module.entitlement_changed'), 1::bigint, 'member can read their tenant events');
 
 select throws_ok(
   $$insert into public.invoice_events (tenant_id, actor_type, actor_id, event_type)

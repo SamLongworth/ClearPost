@@ -27,6 +27,7 @@ const ids: Record<string, string> = {};
 beforeAll(async () => {
   for (const [id, slug] of [[T, "int-search"], [OTHER, "int-search-other"]]) {
     expect((await service.from("tenants").insert({ id, name: slug, slug: `${slug}-${id.slice(0, 8)}` })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: id, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   }
   ids.posted = await inv(T, "Brightwell Packaging Ltd", "BP-1001", "posted", "2026-01-10T09:00:00Z"); // months ago
   ids.rejected = await inv(T, "Brightwell Packaging Ltd", "BP-1002", "rejected", "2026-06-01T09:00:00Z");

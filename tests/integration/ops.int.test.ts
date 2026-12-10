@@ -17,6 +17,7 @@ describe("operator alerts", () => {
   it("a stopped job is emailed to the operator once, however often the checks run", async () => {
     const tenant = randomUUID();
     expect((await service.from("tenants").insert({ id: tenant, name: "Ops Test Ltd", slug: `int-ops-${tenant.slice(0, 8)}` })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: tenant, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
     // A job that "stops" a year from now: always later than any earlier run's, so its alert key is new for this run.
     const finished = new Date(Date.now() + 365 * 86_400_000).toISOString();
     expect((await service.from("jobs").insert({ tenant_id: tenant, type: "invoice.post", payload: {}, idempotency_key: `ops-test:${tenant}`, status: "dead", attempts: 5, finished_at: finished })).error).toBeNull();

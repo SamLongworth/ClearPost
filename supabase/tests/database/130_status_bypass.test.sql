@@ -24,6 +24,7 @@ insert into auth.users (id, email) values
 insert into public.tenants (id, name, slug) values
   ('44444444-0000-4000-8000-000000000001', 'Bypass A', 'bypass-a'),
   ('44444444-0000-4000-8000-000000000002', 'Bypass B', 'bypass-b');
+insert into public.module_entitlements (tenant_id, module_key) select t.id, 'ap' from public.tenants t on conflict do nothing; -- module entitlements (0047): test organisations have accounts payable
 insert into public.memberships (user_id, tenant_id, role) values
   ('44444444-0000-4000-8000-0000000000a1', '44444444-0000-4000-8000-000000000001', 'admin'),
   ('44444444-0000-4000-8000-0000000000a2', '44444444-0000-4000-8000-000000000001', 'approver');
@@ -60,7 +61,9 @@ select set_eq(
         -- team management (migration 0044, test 290)
         'tenant_members_admin', 'authorize_staff_invite', 'set_member_role', 'set_member_name', 'remove_member', 'current_member_name',
         -- a new email intake address (migration 0045, test 300)
-        'rotate_inbound_token'],
+        'rotate_inbound_token',
+        -- module entitlements (migration 0047, test 310): answer only for the caller's own organisations
+        'has_module', 'module_tenants'],
   'users can call only the reviewed functions (role checks, member names, log_event, the decision functions)');
 select is((select count(*) from information_schema.views where table_schema = 'public'), 0::bigint, 'the app exposes no views');
 

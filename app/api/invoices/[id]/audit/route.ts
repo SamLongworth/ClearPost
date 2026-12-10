@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModuleApi } from "@/lib/tenancy/entitlements";
 import { exportCsv, loadAuditExport, recordExport } from "@/modules/ap/auditExportData";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,8 @@ const notFound = () => new NextResponse("Not found", { status: 404, headers: { "
  * The export is recorded on the invoice's trail first; if that cannot be written, nothing is downloaded.
  */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await getShellContext();
+  const guard = await requireModuleApi("ap"); // accounts payable only (403 without it)
+  if ("response" in guard) return guard.response;
   const { id } = await params;
   if (!UUID.test(id)) return notFound();
   const supabase = await createClient();

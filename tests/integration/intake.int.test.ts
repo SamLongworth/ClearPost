@@ -67,6 +67,7 @@ async function load(id: string) {
 
 beforeAll(async () => {
   const { error } = await service.from("tenants").upsert({ id: TENANT, name: "Intake Test Ltd", slug: "int-intake" }, { onConflict: "id" });
+  await service.from("module_entitlements").upsert({ tenant_id: TENANT, module_key: "ap" }, { onConflict: "tenant_id,module_key", ignoreDuplicates: true }); // granted explicitly (0047)
   if (error) throw error;
 });
 

@@ -6,7 +6,7 @@ import { formatMoney, formatMonthLong, londonToday, periodRange, recentMonths } 
 import { selectInChunks } from "@/lib/supabase/inChunks";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 import { loadMetrics } from "@/modules/ap/metrics";
 import { computeKpis, type QueueRow } from "@/modules/ap/queue";
 
@@ -21,7 +21,7 @@ const pounds = (pence: number | null) => (pence === null ? "–" : `£${(pence /
  * strip now shows counts for right now.
  */
 export default async function MetricsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (ctx.role !== "admin") notFound();
   const months = recentMonths(12);
   const requested = (await searchParams).month;

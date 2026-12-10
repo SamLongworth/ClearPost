@@ -33,6 +33,7 @@
     "test:volume": "node scripts/test-volume.mjs",
     "ops:check-database": "vitest run --config vitest.tasks.config.mts tasks/checkDatabase.task.ts",
     "staging:review-org": "vitest run --config vitest.tasks.config.mts tasks/stagingReviewOrg.task.ts",
+    "ops:entitlement": "vitest run --config vitest.tasks.config.mts tasks/entitlement.task.ts",
     "ops:offboard": "vitest run --config vitest.tasks.config.mts tasks/offboard.task.ts",
     "lighthouse:marketing": "node scripts/lighthouse-marketing.mjs"
   },

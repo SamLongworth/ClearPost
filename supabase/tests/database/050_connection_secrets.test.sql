@@ -6,6 +6,7 @@ insert into auth.users (id, email) values
   ('dddddddd-0000-4000-8000-0000000000a1', 'sec_admin@example.test');
 insert into public.tenants (id, name, slug) values
   ('dddddddd-0000-4000-8000-000000000001', 'Secrets A', 'sec-a');
+insert into public.module_entitlements (tenant_id, module_key) select t.id, 'ap' from public.tenants t on conflict do nothing; -- module entitlements (0047): test organisations have accounts payable
 insert into public.memberships (user_id, tenant_id, role) values
   ('dddddddd-0000-4000-8000-0000000000a1', 'dddddddd-0000-4000-8000-000000000001', 'admin');
 insert into public.connections (id, tenant_id, provider) values

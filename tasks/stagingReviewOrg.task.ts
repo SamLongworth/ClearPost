@@ -14,7 +14,8 @@
   Only the staging project (or the local stack) is accepted.
 
   The passwords and two-step keys are written to test-accounts/staging-review.local.json (git-ignored; never
-  committed or printed). Remove it all afterwards with npm run ops:offboard (slug review-test-org, deleting users).
+  committed or printed). Accounts payable is granted to it explicitly (operator_set_entitlement). Remove it all
+  afterwards with npm run ops:offboard (slug review-test-org, deleting users).
 */
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -75,7 +76,8 @@ it("creates the review test organisation and its four accounts", async () => {
 
   // The organisation, with sample invoices and the admin; then the other three members.
   const admin = ACCOUNTS[0];
-  const result = await seedDemo(service, { adminEmail: admin.email, slug: SLUG, name: NAME, log: (s) => console.log(s) });
+  // seedDemo grants accounts payable explicitly (operator_set_entitlement, audited); nothing is granted by default.
+  const result = await seedDemo(service, { adminEmail: admin.email, slug: SLUG, name: NAME, operator: "npm run staging:review-org", log: (s) => console.log(s) });
   const ids = new Map(saved.map((s) => [s.email, ""]));
   const { data: again } = await service.auth.admin.listUsers({ page: 1, perPage: 1000 });
   for (const u of again?.users ?? []) if (u.email && ids.has(u.email)) ids.set(u.email, u.id);

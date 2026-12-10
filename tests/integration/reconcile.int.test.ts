@@ -18,6 +18,7 @@ describe("emails Postmark could not deliver", () => {
     const tenant = randomUUID();
     const token = randomUUID().replace(/-/g, "");
     expect((await service.from("tenants").insert({ id: tenant, name: "Undelivered Ltd", slug: `int-undelivered-${tenant.slice(0, 8)}`, inbound_token: token })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: tenant, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
     const big = `pm-big-${randomUUID()}`;
     const stuck = `pm-stuck-${randomUUID()}`;
     // A delivery that started but never finished (our webhook kept failing).

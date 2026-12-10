@@ -54,7 +54,7 @@ export default async function XeroConnectionPage({ searchParams }: { searchParam
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-[12px] text-muted">
-            <Link href="/">Overview</Link> / Connections
+            <Link href="/">Home</Link> / Connections
           </div>
           <h1 className="m-0 mt-1 text-[22px] font-semibold tracking-[-0.015em]">Xero</h1>
         </div>

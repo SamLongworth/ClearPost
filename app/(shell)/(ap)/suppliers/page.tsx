@@ -4,7 +4,7 @@ import { Chip } from "@/components/ui/Chip";
 import { Table, TableScroll, Td, Th } from "@/components/ui/Table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 
 export const metadata: Metadata = { title: "Suppliers" };
 
@@ -19,14 +19,14 @@ function Empty({ cols }: { cols: number }) {
   return (
     <tr>
       <td colSpan={cols} className="px-4 py-6 text-muted">
-        Nothing synced yet. <Link href="/">Connect Xero</Link> from Overview, then the first sync fills this list.
+        Nothing synced yet. <Link href="/payables">Connect Xero</Link> from Overview, then the first sync fills this list.
       </td>
     </tr>
   );
 }
 
 export default async function SuppliersPage() {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   const supabase = await createClient();
 
   const [suppliers, accounts, taxRates, tracking] = await Promise.all([

@@ -94,6 +94,7 @@ beforeAll(async () => {
   const { data: user } = await service.auth.admin.createUser({ email: `xb-admin-${TENANT.slice(0, 8)}@example.test`, email_confirm: true });
   ADMIN = user.user!.id;
   expect((await service.from("tenants").insert({ id: TENANT, name: "Xero Bank Test Ltd", slug: `int-xbank-${TENANT.slice(0, 8)}` })).error).toBeNull();
+  expect((await service.from("module_entitlements").insert({ tenant_id: TENANT, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   expect((await service.from("memberships").insert({ user_id: ADMIN, tenant_id: TENANT, role: "admin" })).error).toBeNull();
   expect((await service.from("nominal_accounts").insert({ tenant_id: TENANT, xero_account_id: `a-5010-${TENANT}`, code: "5010", name: "Packaging", class: "EXPENSE", status: "ACTIVE", tax_type: "INPUT2" })).error).toBeNull();
   expect((await service.from("tax_rates").insert({ tenant_id: TENANT, tax_type: "INPUT2", name: "20% (VAT on Expenses)", effective_rate: 20, status: "ACTIVE", can_apply_to_expenses: true })).error).toBeNull();

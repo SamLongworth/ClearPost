@@ -48,6 +48,7 @@ beforeAll(async () => {
   USER = u.user!.id;
   for (const [id, slug] of [[TENANT, "int-retention"], [LONG, "int-retention-long"]]) {
     expect((await service.from("tenants").insert({ id, name: `Retention ${slug}`, slug: `${slug}-${id.slice(0, 8)}` })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: id, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   }
   await service.from("tenant_settings").update({ retention_days: 7 }).eq("tenant_id", TENANT);
   await service.from("tenant_settings").update({ retention_days: 30 }).eq("tenant_id", LONG);

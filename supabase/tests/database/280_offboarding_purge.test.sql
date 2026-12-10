@@ -9,6 +9,7 @@ insert into auth.users (id, email) values ('efefefef-0000-4000-8000-0000000000a1
 insert into public.tenants (id, name, slug) values
   ('efefefef-0000-4000-8000-000000000001', 'Leaving Ltd', 'leaving'),
   ('efefefef-0000-4000-8000-000000000002', 'Staying Ltd', 'staying');
+insert into public.module_entitlements (tenant_id, module_key) select t.id, 'ap' from public.tenants t on conflict do nothing; -- module entitlements (0047): test organisations have accounts payable
 insert into public.memberships (user_id, tenant_id, role) values ('efefefef-0000-4000-8000-0000000000a1', 'efefefef-0000-4000-8000-000000000001', 'admin');
 insert into public.invoices (id, tenant_id, source, status) values
   ('efefefef-0000-4000-8000-0000000000f1', 'efefefef-0000-4000-8000-000000000001', 'upload', 'received'),
@@ -35,17 +36,17 @@ select throws_ok($$select public.operator_purge_tenant('efefefef-0000-4000-8000-
   '22023', null, 'before the agreed period has passed -> REFUSED');
 select throws_ok($$select public.operator_purge_tenant('efefefef-0000-4000-8000-000000000001', 'leaving', ' ', 'Contract ended', 0)$$,
   '22023', 'say who is purging and why', 'no operator named -> REFUSED');
-select is((select count(*) from public.invoice_events where tenant_id = 'efefefef-0000-4000-8000-000000000001'), 1::bigint, 'after the refusals, nothing has been deleted');
+select is((select count(*) from public.invoice_events where tenant_id = 'efefefef-0000-4000-8000-000000000001' and event_type <> 'module.entitlement_changed'), 1::bigint, 'after the refusals, nothing has been deleted');
 
 -- ================================================================== the purge
 update public.tenants set offboarded_at = now() - interval '40 days' where id = 'efefefef-0000-4000-8000-000000000001';
-select is(public.operator_purge_tenant('efefefef-0000-4000-8000-000000000001', 'leaving', 'Sam', 'Contract ended; 30 days agreed', 30)->>'audit_events', '1', 'purges, reporting what it held');
+select is(public.operator_purge_tenant('efefefef-0000-4000-8000-000000000001', 'leaving', 'Sam', 'Contract ended; 30 days agreed', 30)->>'audit_events', '2', 'purges, reporting what it held (its event and the module grant)');
 select is((select count(*) from public.tenants where id = 'efefefef-0000-4000-8000-000000000001'), 0::bigint, 'the organisation is gone');
 select is((select count(*) from public.invoices where tenant_id = 'efefefef-0000-4000-8000-000000000001'), 0::bigint, 'its invoices are gone');
 select is((select count(*) from public.invoice_events where tenant_id = 'efefefef-0000-4000-8000-000000000001'), 0::bigint, 'its audit trail is gone');
 select is((select count(*) from public.ai_calls where tenant_id = 'efefefef-0000-4000-8000-000000000001'), 0::bigint, 'its AI cost records are gone');
 select is((select count(*) from public.memberships where tenant_id = 'efefefef-0000-4000-8000-000000000001'), 0::bigint, 'its memberships are gone');
-select is((select count(*) from public.invoice_events where tenant_id = 'efefefef-0000-4000-8000-000000000002'), 1::bigint, 'another organisation keeps its audit trail');
+select is((select count(*) from public.invoice_events where tenant_id = 'efefefef-0000-4000-8000-000000000002' and event_type <> 'module.entitlement_changed'), 1::bigint, 'another organisation keeps its audit trail');
 select is((select count(*) from public.invoices where tenant_id = 'efefefef-0000-4000-8000-000000000002'), 1::bigint, 'and its invoices');
 select results_eq($$select tenant_slug, operator, reason from public.ops_purge_log where tenant_id = 'efefefef-0000-4000-8000-000000000001'$$,
   $$values ('leaving', 'Sam', 'Contract ended; 30 days agreed')$$, 'the purge is logged, and the log outlives the organisation');

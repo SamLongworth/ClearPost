@@ -66,6 +66,8 @@ insert into public.departments (id, tenant_id, name) values
 insert into public.department_members (department_id, tenant_id, user_id) values
   ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-0000000000c1');
 
+-- Modules are granted explicitly (migration 0047). The trail records the local seed as the operator.
+select set_config('clearpost.operator', 'local seed (supabase/seed.sql)', true);
 insert into public.module_entitlements (tenant_id, module_key, status) values
   ('00000000-0000-4000-8000-000000000001', 'ap', 'active'),
   ('00000000-0000-4000-8000-000000000002', 'ap', 'active');

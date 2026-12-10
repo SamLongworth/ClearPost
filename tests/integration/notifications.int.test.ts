@@ -48,6 +48,7 @@ const outbox = async (template: string) =>
 
 beforeAll(async () => {
   expect((await service.from("tenants").insert({ id: TENANT, name: "Notify Test Ltd", slug: `int-notify-${run}` })).error).toBeNull();
+  expect((await service.from("module_entitlements").insert({ tenant_id: TENANT, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   for (const r of ["admin", "approver", "viewer", "budget_holder"] as const) await user(r);
 }, 60_000);
 
@@ -96,6 +97,7 @@ describe("who gets which email", () => {
   it("the digest: counts only, to admins and approvers who want it; nothing when nothing is waiting", async () => {
     const empty = randomUUID();
     expect((await service.from("tenants").insert({ id: empty, name: "Quiet Ltd", slug: `int-quiet-${run}` })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: empty, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
     expect(await runNotify(service, { kind: "approval_digest", key: "2026-12-10" }, empty, deps)).toBe(0);
     await invoice("flagged");
     expect(await runNotify(service, { kind: "approval_digest", key: "2026-12-10" }, TENANT, deps)).toBe(2);
@@ -140,6 +142,7 @@ describe("delivery through Postmark (fake)", () => {
   it("reserved test addresses are recorded as suppressed and never queued for delivery", async () => {
     const t = randomUUID();
     expect((await service.from("tenants").insert({ id: t, name: "Reserved Ltd", slug: `int-reserved-${run}` })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: t, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
     const { data } = await service.auth.admin.createUser({ email: `admin-${run}@reserved.example.com`, email_confirm: true });
     await service.from("memberships").insert({ user_id: data.user!.id, tenant_id: t, role: "admin" });
     const own: NotifyDeps = { base: BASE, addressOf: async () => `admin-${run}@reserved.example.com` };

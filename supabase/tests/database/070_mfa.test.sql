@@ -43,6 +43,7 @@ insert into auth.users (id, email) values
   ('eeeeeeee-0000-4000-8000-0000000000a3', 'mfa_viewer@example.test');
 insert into public.tenants (id, name, slug) values
   ('eeeeeeee-0000-4000-8000-000000000001', 'MFA Tenant', 'mfa-tenant');
+insert into public.module_entitlements (tenant_id, module_key) select t.id, 'ap' from public.tenants t on conflict do nothing; -- module entitlements (0047): test organisations have accounts payable
 insert into public.memberships (user_id, tenant_id, role) values
   ('eeeeeeee-0000-4000-8000-0000000000a1', 'eeeeeeee-0000-4000-8000-000000000001', 'admin'),
   ('eeeeeeee-0000-4000-8000-0000000000a2', 'eeeeeeee-0000-4000-8000-000000000001', 'approver'),

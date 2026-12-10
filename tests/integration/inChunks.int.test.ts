@@ -16,6 +16,7 @@ describe("selectInChunks", () => {
   it("one request with 450 ids is refused; in batches it works and finds the rows", async () => {
     const T = randomUUID();
     expect((await service.from("tenants").insert({ id: T, name: "In chunks", slug: `int-chunks-${T.slice(0, 8)}` })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: T, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
     const real = [randomUUID(), randomUUID(), randomUUID()];
     expect((await service.from("invoices").insert(real.map((id) => ({ id, tenant_id: T, source: "upload" })))).error).toBeNull();
     const ids = [...Array.from({ length: 447 }, () => randomUUID()), ...real];

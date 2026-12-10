@@ -39,6 +39,7 @@ const tokenFrom = (link: string) => new URL(link).searchParams.get("token_hash")
 
 beforeAll(async () => {
   expect((await service.from("tenants").insert({ id: TENANT, name: "Team Test Ltd", slug: `int-team-${run}` })).error).toBeNull();
+  expect((await service.from("module_entitlements").insert({ tenant_id: TENANT, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   adminClient = await signedInAdmin();
 }, 60_000);
 

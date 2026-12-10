@@ -51,6 +51,7 @@ let adminId: string;
 beforeAll(async () => {
   for (const [id, slug] of [[A, "int-export"], [B, "int-export-other"]]) {
     expect((await service.from("tenants").insert({ id, name: slug, slug: `${slug}-${id.slice(0, 8)}` })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: id, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   }
   expect(
     (await service.from("invoices").insert({ id: INV, tenant_id: A, source: "upload", status: "needs_review", supplier_name_raw: "Export Test Supplies Ltd", invoice_number: "=EX-1", gross: 120, currency: "GBP" })).error,

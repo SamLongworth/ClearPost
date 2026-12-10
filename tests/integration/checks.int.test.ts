@@ -74,6 +74,7 @@ async function load(id: string) {
 
 beforeAll(async () => {
   expect((await service.from("tenants").insert({ id: TENANT, name: "Checks Test Ltd", slug: `int-checks-${TENANT.slice(0, 8)}` })).error).toBeNull();
+  expect((await service.from("module_entitlements").insert({ tenant_id: TENANT, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   expect((await service.from("suppliers").insert([
     { id: BRIGHTWELL, tenant_id: TENANT, xero_contact_id: `x-${BRIGHTWELL}`, name: "Brightwell Packaging Ltd", tax_number: "GB 901 2345 61", is_supplier: true, default_tax_type: "INPUT2" },
     { id: HARROW, tenant_id: TENANT, xero_contact_id: `x-${HARROW}`, name: "Harrow & Finch LLP", is_supplier: true, default_tax_type: "INPUT2" },

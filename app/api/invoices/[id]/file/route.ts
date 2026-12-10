@@ -20,6 +20,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { data: inv } = await supabase.from("invoices").select("id, tenant_id, file_path").eq("id", id).maybeSingle();
   // Only the invoice's own file, whatever the row says (migration 0033 also stops users changing it).
   if (!inv || !ownFilePath(inv.tenant_id, inv.id, inv.file_path)) return new NextResponse("Not found", { status: 404 });
+  // Accounts payable only. The row rule already hides the invoice without the module; this says so explicitly
+  // before the file is fetched with the service key (same answer either way, so nothing is revealed).
+  const { data: hasAp } = await supabase.rpc("has_module", { p_tenant: inv.tenant_id, p_module: "ap" });
+  if (hasAp !== true) return new NextResponse("Not found", { status: 404 });
 
   let bytes: Uint8Array;
   try {

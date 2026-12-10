@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent } from "@/lib/audit";
+import { tenantHasModule } from "@/lib/tenancy/tenantHasModule";
 import { inboundDomain, routeEmail } from "./address";
 import { senderEmail } from "./gmail";
 
@@ -48,6 +49,7 @@ export async function reconcileUndelivered(service: SupabaseClient, deps: Reconc
     if (!route.ok) continue;
     const { data: tenant } = await service.from("tenants").select("id, intake_enabled").eq("inbound_token", route.token).maybeSingle();
     if (!tenant || tenant.intake_enabled === false) continue;
+    if (!(await tenantHasModule(service, tenant.id as string, "ap"))) continue; // no accounts payable: not recorded
     const attachments = Array.isArray(m.Attachments) ? m.Attachments.length : 0;
     const row = { tenant_id: tenant.id, provider: "postmark", provider_message_id: id, from_address: senderEmail(m), attachment_count: Math.min(attachments, 32_767), accepted_count: 0, status: "error", reason: UNDELIVERED_REASON };
     const { data: inserted, error } = await service.from("inbound_messages").upsert(row, { onConflict: "tenant_id,provider,provider_message_id", ignoreDuplicates: true }).select("id");

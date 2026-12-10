@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { formatActivityTime, formatAmount, formatDateTime, formatMoney, shortName } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 import { CodingForm } from "@/modules/ap/components/CodingForm";
 import { DecisionPanel } from "@/modules/ap/components/DecisionPanel";
 import { ApprovalSummary, AuditTrailPanel, DocumentPane, FieldsAndChecks, InvoiceBanner, InvoiceDetailLayout, InvoiceHeaderBand, PostingPanel } from "@/modules/ap/components/detail/InvoiceDetail";
@@ -57,7 +57,7 @@ type PostingRow = { attempt: number; state: string; failure_reason: string | nul
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   const supabase = await createClient();
 
   // Everything is read through the signed-in user's session: row-level security decides what they see.

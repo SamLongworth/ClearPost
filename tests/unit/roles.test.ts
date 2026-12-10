@@ -13,7 +13,7 @@ vi.mock("@/lib/tenancy/context", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/tenancy/context")>();
   return {
     ...real,
-    getShellContext: vi.fn(async () => ({ user: { id: "u1", email: "u@example.test", name: "U" }, tenant: { id: "t1", name: "T", slug: "t", isSample: false }, role, aal2: true, xero: null })),
+    getShellContext: vi.fn(async () => ({ user: { id: "u1", email: "u@example.test", name: "U" }, tenant: { id: "t1", name: "T", slug: "t", isSample: false }, role, aal2: true, xero: null, modules: ["ap"] })),
   };
 });
 vi.mock("@/lib/supabase/service", () => ({

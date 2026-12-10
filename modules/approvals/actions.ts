@@ -8,7 +8,7 @@ import { inviteBudgetHolder } from "@/lib/invitations/budgetHolder";
 import { runWorker } from "@/lib/jobs/queue";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 
 export type ActionState = { ok?: string; error?: string };
 /** Kept for the invite form. */
@@ -22,7 +22,7 @@ const sendQueuedEmails = () => after(() => runWorker(createServiceClient(), { wo
 
 /** An admin invites a budget holder. The database authorises it (admin, two-step verified) and audits it. */
 export async function inviteBudgetHolderAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (!isAdmin(ctx.role)) return { error: "Only an admin can invite budget holders." };
   const email = String(form.get("email") ?? "");
   const result = await inviteBudgetHolder(await createClient(), createServiceClient(), {
@@ -43,7 +43,7 @@ export async function inviteBudgetHolderAction(_prev: ActionState, form: FormDat
  * that the person is a budget holder in that department, and that they did not upload, code or verify it.
  */
 export async function sendForApprovalAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (!canWrite(ctx.role)) return { error: "Only admins and approvers can send invoices for approval." };
   const invoiceId = String(form.get("invoiceId") ?? "");
   const [assignee, department] = String(form.get("holder") ?? "").split(":");
@@ -60,7 +60,7 @@ export async function sendForApprovalAction(_prev: ActionState, form: FormData):
 
 /** The requester or an admin cancels a pending request, with a comment. The budget holder is told. */
 export async function cancelRequestAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (!canWrite(ctx.role)) return { error: "Only admins and approvers can cancel a request." };
   const requestId = String(form.get("requestId") ?? "");
   const invoiceId = String(form.get("invoiceId") ?? "");
@@ -75,7 +75,7 @@ export async function cancelRequestAction(_prev: ActionState, form: FormData): P
 
 /** An admin removes a budget holder: access ends at once, their pending requests are handled (lib/approvals/removal.ts). */
 export async function removeBudgetHolderAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (!isAdmin(ctx.role)) return { error: "Only an admin can remove budget holders." };
   const userId = String(form.get("userId") ?? "");
   if (!UUID.test(userId)) return { error: "Invalid request." };
@@ -89,7 +89,7 @@ export async function removeBudgetHolderAction(_prev: ActionState, form: FormDat
 
 /** An admin moves a budget holder to a department (a label; who can see what does not change). */
 export async function changeDepartmentAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (!isAdmin(ctx.role)) return { error: "Only an admin can change departments." };
   const userId = String(form.get("userId") ?? "");
   if (!UUID.test(userId)) return { error: "Invalid request." };
@@ -101,7 +101,7 @@ export async function changeDepartmentAction(_prev: ActionState, form: FormData)
 
 /** An admin renames a department (a label; who can see what does not change). */
 export async function renameDepartmentAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   if (!isAdmin(ctx.role)) return { error: "Only an admin can rename departments." };
   const departmentId = String(form.get("departmentId") ?? "");
   if (!UUID.test(departmentId)) return { error: "Invalid request." };

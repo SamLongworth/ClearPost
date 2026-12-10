@@ -4,7 +4,7 @@ import { FigureStrip } from "@/components/ui/FigureStrip";
 import { formatMoney, formatMonthLong, londonWeekStart, periodRange, recentMonths, shortName } from "@/lib/format";
 import { selectInChunks } from "@/lib/supabase/inChunks";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 import { InboundAlerts, type InboundAlert } from "@/modules/ap/components/InboundAlerts";
 import { ReviewQueue } from "@/modules/ap/components/ReviewQueue";
 import { parseChecks, type QueueRow } from "@/modules/ap/queue";
@@ -47,7 +47,7 @@ function unnamedLabel(r: InvoiceRecord, checkLabel: string | null): string {
 }
 
 export default async function ReviewQueuePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const ctx = await getShellContext();
+  const ctx = await requireModule("ap");
   const supabase = await createClient();
   const params = await searchParams;
   const defaultPeriod = recentMonths(1)[0].value;

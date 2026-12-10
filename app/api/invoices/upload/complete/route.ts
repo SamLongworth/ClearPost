@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { fileExists, invoicePath } from "@/lib/storage/invoices";
 import { checkUploadRate } from "@/lib/intake/rateLimit";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModuleApi } from "@/lib/tenancy/entitlements";
 import { sameOrigin } from "@/lib/xero/routeHelpers";
 
 // Room for the worker started after the response (intake, then up to two AI reads with a 120 s timeout each).
@@ -19,7 +19,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // enforces role and two-step verification), write the audit event, and queue intake.
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "Request not allowed." }, { status: 403 });
-  const ctx = await getShellContext();
+  const guard = await requireModuleApi("ap"); // accounts payable only (403 without it)
+  if ("response" in guard) return guard.response;
+  const ctx = guard.ctx;
   if (!canWrite(ctx.role)) return NextResponse.json({ error: "Only admins and approvers can upload invoices." }, { status: 403 });
 
   let body: { invoiceId?: unknown; name?: unknown };

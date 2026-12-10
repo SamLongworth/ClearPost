@@ -35,6 +35,7 @@ async function ai(tenant: string, invoiceId: string, pence: number, at: string) 
 beforeAll(async () => {
   for (const [id, slug] of [[T, "int-metrics"], [OTHER, "int-metrics-other"]]) {
     expect((await service.from("tenants").insert({ id, name: slug, slug: `${slug}-${id.slice(0, 8)}` })).error).toBeNull();
+    expect((await service.from("module_entitlements").insert({ tenant_id: id, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   }
   const a = await inv(T, IN); // first check ready, posted, AI 2p
   const b = await inv(T, IN); // first check needs review then ready on a re-run; AI 1p twice

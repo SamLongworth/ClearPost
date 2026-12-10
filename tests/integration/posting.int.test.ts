@@ -97,6 +97,7 @@ beforeAll(async () => {
   xero = new FakeXero();
   contactId = xero.addContact();
   expect((await service.from("tenants").insert({ id: TENANT, name: "Posting Test Ltd", slug: `int-posting-${TENANT.slice(0, 8)}` })).error).toBeNull();
+  expect((await service.from("module_entitlements").insert({ tenant_id: TENANT, module_key: "ap" })).error).toBeNull(); // granted explicitly (0047)
   expect((await service.from("suppliers").insert({ id: SUPPLIER, tenant_id: TENANT, xero_contact_id: contactId, name: "Brightwell Packaging Ltd" })).error).toBeNull();
   expect((await service.from("connections").insert({ tenant_id: TENANT, provider: "xero", external_org_id: randomUUID(), external_org_name: "Demo Company (UK)", status: "connected" })).error).toBeNull();
 });

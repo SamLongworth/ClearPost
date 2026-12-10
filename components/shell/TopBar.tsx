@@ -7,7 +7,7 @@ import { PrimaryNav } from "./PrimaryNav";
  * The black top bar (56px on desktop): white logo, white navigation, sign out and the initials square.
  * Below 640px the navigation drops to its own row and scrolls sideways within it, so the page never does.
  */
-export function TopBar({ userName, sample }: { userName: string; sample: boolean }) {
+export function TopBar({ userName, sample, modules }: { userName: string; sample: boolean; modules: readonly string[] }) {
   return (
     <header className="flex flex-wrap items-center gap-x-7 bg-frame px-4 text-on-frame sm:h-(--h-topbar) sm:flex-nowrap sm:px-8">
       <div className="flex h-12 items-center sm:h-auto">
@@ -30,7 +30,7 @@ export function TopBar({ userName, sample }: { userName: string; sample: boolean
           {initials(userName)}
         </div>
       </div>
-      <PrimaryNav />
+      <PrimaryNav modules={modules} />
     </header>
   );
 }
