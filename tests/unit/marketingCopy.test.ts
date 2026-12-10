@@ -1,0 +1,36 @@
+// Copy rules for the marketing site (docs/LANDING_PAGE_SPEC.md section 0.2), checked on the files that hold its
+// words: no em dashes, no exclamation marks, none of the banned words.
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const FILES = [
+  ...readdirSync("components/marketing").filter((f) => f.endsWith(".tsx")).map((f) => join("components/marketing", f)),
+  "lib/marketing/security.ts",
+  "lib/marketing/publish.ts",
+  "lib/marketing/site.ts",
+  "lib/marketing/leadAlert.ts",
+];
+const BANNED = [
+  "ai-powered", "revolutionise", "revolutionize", "seamless", "effortless", "unlock", "supercharge", "game-changing",
+  "next-generation", "cutting-edge", "bank-grade", "military-grade", "leverage", "streamline", "in minutes",
+];
+
+/** Text a visitor can read: string literals and JSX text, not code. Rough, but enough for these rules. */
+function words(file: string): string {
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .filter((l) => !l.trim().startsWith("//") && !l.trim().startsWith("*") && !l.trim().startsWith("/*") && !l.trim().startsWith("{/*"))
+    .join("\n");
+}
+
+describe("marketing copy", () => {
+  it.each(FILES)("%s has no em dash, exclamation mark in text, or banned word", (file) => {
+    const text = words(file);
+    expect(text).not.toContain("—");
+    expect(text).not.toMatch(/[A-Za-z]!(?!=)\s*["'<`]/); // "word!" in a string or JSX text, not `!==` or non-null `!`
+    const lower = text.toLowerCase();
+    for (const b of BANNED) expect(lower, `banned: ${b}`).not.toContain(b);
+  });
+
+});

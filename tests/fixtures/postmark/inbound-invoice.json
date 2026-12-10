@@ -1,0 +1,62 @@
+{
+  "FromName": "Brightwell Accounts",
+  "MessageStream": "inbound",
+  "From": "accounts@brightwell.example.test",
+  "FromFull": {
+    "Email": "accounts@brightwell.example.test",
+    "Name": "Brightwell Accounts",
+    "MailboxHash": ""
+  },
+  "To": "\"Invoices\" <invoices+{{TOKEN}}@inbound.clearpost.example.test>",
+  "ToFull": [
+    {
+      "Email": "invoices+{{TOKEN}}@inbound.clearpost.example.test",
+      "Name": "Invoices",
+      "MailboxHash": "{{TOKEN}}"
+    }
+  ],
+  "Cc": "",
+  "CcFull": [],
+  "Bcc": "",
+  "BccFull": [],
+  "OriginalRecipient": "invoices+{{TOKEN}}@inbound.clearpost.example.test",
+  "Subject": "Invoice BP-INBOUND-1 (confidential subject: never stored)",
+  "MessageID": "{{MESSAGE_ID}}",
+  "ReplyTo": "",
+  "MailboxHash": "{{TOKEN}}",
+  "Date": "Tue, 1 Dec 2026 09:30:00 +0000",
+  "TextBody": "Please find attached. (Body text: never stored.)",
+  "HtmlBody": "<p>Please find attached. (Body text: never stored.)</p>",
+  "StrippedTextReply": "",
+  "Tag": "",
+  "Headers": [
+    {
+      "Name": "X-Spam-Status",
+      "Value": "No"
+    },
+    {
+      "Name": "Received-SPF",
+      "Value": "Pass (sender SPF authorized) identity=mailfrom"
+    },
+    {
+      "Name": "Authentication-Results",
+      "Value": "spf=pass; dkim=pass"
+    }
+  ],
+  "Attachments": [
+    {
+      "Name": "BP-INBOUND-1.pdf",
+      "Content": "JVBERi0xLjcKJYGBgYEKCjEgMCBvYmoKPDwKL1R5cGUgL1BhZ2VzCi9LaWRzIFsgNCAwIFIgXQovQ291bnQgMQo+PgplbmRvYmoKCjIgMCBvYmoKPDwKL1R5cGUgL0NhdGFsb2cKL1BhZ2VzIDEgMCBSCj4+CmVuZG9iagoKMyAwIG9iago8PAovUHJvZHVjZXIgPEZFRkYwMDcwMDA2NDAwNjYwMDJEMDA2QzAwNjkwMDYyMDAyMDAwMjgwMDY4MDA3NDAwNzQwMDcwMDA3MzAwM0EwMDJGMDAyRjAwNjcwMDY5MDA3NDAwNjgwMDc1MDA2MjAwMkUwMDYzMDA2RjAwNkQwMDJGMDA0ODAwNkYwMDcwMDA2NDAwNjkwMDZFMDA2NzAwMkYwMDcwMDA2NDAwNjYwMDJEMDA2QzAwNjkwMDYyMDAyOT4KL01vZERhdGUgKEQ6MjAyNjEyMDEwMDAwMDBaKQovQ3JlYXRvciA8RkVGRjAwNzAwMDY0MDA2NjAwMkQwMDZDMDA2OTAwNjIwMDIwMDAyODAwNjgwMDc0MDA3NDAwNzAwMDczMDAzQTAwMkYwMDJGMDA2NzAwNjkwMDc0MDA2ODAwNzUwMDYyMDAyRTAwNjMwMDZGMDA2RDAwMkYwMDQ4MDA2RjAwNzAwMDY0MDA2OTAwNkUwMDY3MDAyRjAwNzAwMDY0MDA2NjAwMkQwMDZDMDA2OTAwNjIwMDI5PgovQ3JlYXRpb25EYXRlIChEOjIwMjYxMjAxMDAwMDAwWikKPj4KZW5kb2JqCgo0IDAgb2JqCjw8Ci9UeXBlIC9QYWdlCi9QYXJlbnQgMSAwIFIKL1Jlc291cmNlcyA8PAovRm9udCA8PAovSGVsdmV0aWNhLTcwOTg0ODA3ODkgNSAwIFIKL0hlbHZldGljYS05NzQyNjgyNTY4IDUgMCBSCi9IZWx2ZXRpY2EtMjAwMDgwNTk4NiA1IDAgUgo+PgovWE9iamVjdCA8PAo+PgovRXh0R1N0YXRlIDw8Cj4+Cj4+Ci9NZWRpYUJveCBbIDAgMCA1OTUgODQyIF0KL0Fubm90cyBbIF0KL0NvbnRlbnRzIFsgNiAwIFIgXQo+PgplbmRvYmoKCjUgMCBvYmoKPDwKL1R5cGUgL0ZvbnQKL1N1YnR5cGUgL1R5cGUxCi9CYXNlRm9udCAvSGVsdmV0aWNhCi9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nCj4+CmVuZG9iagoKNiAwIG9iago8PAovRmlsdGVyIC9GbGF0ZURlY29kZQovTGVuZ3RoIDIwNwo+PgpzdHJlYW0KeJyNkMFKA0EMhu95ijkLYiaT/MmA9NDtLB68CPMCIlUUe6iIz+/sUoQeFiSQwJ+E70/OtO/EaYmvN7p7OH7+HL/fX55vnWtosEdNWVJ/JdHUHymvozkZkgenfqJ7FRdUOMLVHYYJk7AxMgr2I/voNriwTq7QXeof1G+odXqi8xa/ugpCDLHJx4VftRl0HrWoDYoYy2FRVXQ2G1XlUPL/uMLMwVYDm1y9cBtsmOSSCxeWtuYRw0u2RZcrVTGP6/PyG6gbbN38m7ly9wtRe1gACmVuZHN0cmVhbQplbmRvYmoKCnhyZWYKMCA3CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAxNiAwMDAwMCBuIAowMDAwMDAwMDc2IDAwMDAwIG4gCjAwMDAwMDAxMjYgMDAwMDAgbiAKMDAwMDAwMDU5NiAwMDAwMCBuIAowMDAwMDAwODQ3IDAwMDAwIG4gCjAwMDAwMDA5NDUgMDAwMDAgbiAKCnRyYWlsZXIKPDwKL1NpemUgNwovUm9vdCAyIDAgUgovSW5mbyAzIDAgUgo+PgoKc3RhcnR4cmVmCjEyMjUKJSVFT0Y=",
+      "ContentType": "application/pdf",
+      "ContentLength": 1442,
+      "ContentID": ""
+    },
+    {
+      "Name": "logo.png",
+      "Content": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAYElEQVRYhe3WUQ3AAAxCwXnBCLpQPxNLuo9LKqAh8OBJ96t7zj+Ih0ah8lCkbOf4CTCOQuWhSNnOIRQDbRQqD0XKhkMDxqqOKNeZH72fZjHQRqHyUKRsODRgrOrIp1F4ATSfxWr5svT7AAAAAElFTkSuQmCC",
+      "ContentType": "image/png",
+      "ContentLength": 174,
+      "ContentID": "logo@brightwell"
+    }
+  ]
+}
