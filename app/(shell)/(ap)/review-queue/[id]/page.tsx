@@ -1,0 +1,261 @@
+import { canWrite } from "@/lib/auth/roles";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { formatActivityTime, formatAmount, formatDateTime, formatMoney, shortName } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import { requireModule } from "@/lib/tenancy/entitlements";
+import { CodingForm } from "@/modules/ap/components/CodingForm";
+import { DecisionPanel } from "@/modules/ap/components/DecisionPanel";
+import { ApprovalSummary, AuditTrailPanel, DocumentPane, FieldsAndChecks, InvoiceBanner, InvoiceDetailLayout, InvoiceHeaderBand, PostingPanel } from "@/modules/ap/components/detail/InvoiceDetail";
+import { DepartmentApproval, type HolderOption, type RequestView } from "@/modules/approvals/components/DepartmentApproval";
+import { departmentLabel } from "@/modules/approvals/labels";
+import { pairComments, type ExportEvent } from "@/modules/ap/auditExport";
+import { loadCommentSources } from "@/modules/ap/auditExportData";
+import { CODING_EDITABLE, approvalState, arrivalText, auditLine, detailChecks, extractedFields, queuePosition, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
+import { OPEN_STATUSES, STATUS_DISPLAY, type InvoiceStatus } from "@/modules/ap/status";
+
+export const metadata: Metadata = { title: "Invoice" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type Row = DetailInvoice & {
+  id: string;
+  /** Set when an emailed document was dropped as not an invoice (it is then closed as rejected). */
+  discarded_at: string | null;
+  /** How it arrived: "upload" or "email", when, and the inbound email it came from. */
+  source: string | null;
+  received_at: string;
+  inbound_message_id: string | null;
+  error: string | null;
+  checks: unknown;
+  file_path: string | null;
+  nominal_suggested: string | null;
+  tax_type_suggested: string | null;
+  tracking_suggested: { category?: string; option?: string } | null;
+  coding_reason: string | null;
+  assigned_approver_id: string | null;
+  held_at: string | null;
+  hold_note: string | null;
+  approver_id: string | null;
+  approved_at: string | null;
+  post_requested_at: string | null;
+  xero_invoice_id: string | null;
+  posted_at: string | null;
+  supplier_id: string | null;
+  checked_at: string | null;
+  uploaded_by: string | null;
+  coded_by: string | null;
+  bank_verified_by: string | null;
+};
+
+type RequestRow = { id: string; state: string; assignee: string; requested_by: string; department_id: string; note: string | null; decision_comment: string | null; decided_at: string | null; created_at: string };
+
+type VerificationRow = { verified_by: string; method: string; note: string; display: string; state: string; created_at: string };
+
+type PostingRow = { attempt: number; state: string; failure_reason: string | null; adopted: boolean; xero_document_id: string | null };
+
+export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const ctx = await requireModule("ap");
+  const supabase = await createClient();
+
+  // Everything is read through the signed-in user's session: row-level security decides what they see.
+  const canDecide = canWrite(ctx.role);
+  const [{ data }, events, bank, chart, rates, tracking, queue, names, blocker, approvers, posting, xeroMessage, verification, deptRequest, departments, holders, commentSources] = await Promise.all([
+    supabase
+      .from("invoices")
+      .select("id, status, discarded_at, source, received_at, inbound_message_id, supplier_name_raw, invoice_number, invoice_date, due_date, currency, net, vat, gross, extraction, error, checks, file_path, nominal_suggested, tax_type_suggested, tracking_suggested, coding_reason, assigned_approver_id, held_at, hold_note, approver_id, approved_at, post_requested_at, xero_invoice_id, posted_at, supplier_id, checked_at, uploaded_by, coded_by, bank_verified_by")
+      .eq("id", id)
+      .eq("tenant_id", ctx.tenant.id)
+      .maybeSingle(),
+    supabase.from("invoice_events").select("created_at, event_type, actor_type, actor_id, detail").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).order("id"),
+    supabase.from("invoice_bank_details").select("display").eq("invoice_id", id).maybeSingle(),
+    supabase.from("nominal_accounts").select("code, name, class, status").eq("tenant_id", ctx.tenant.id).eq("status", "ACTIVE").eq("class", "EXPENSE").order("code"),
+    supabase.from("tax_rates").select("tax_type, name, status, can_apply_to_expenses").eq("tenant_id", ctx.tenant.id).eq("status", "ACTIVE"),
+    supabase.from("tracking_options").select("id, category_name, option_name, option_status").eq("tenant_id", ctx.tenant.id).eq("option_status", "ACTIVE").order("option_name"),
+    supabase.from("invoices").select("id").eq("tenant_id", ctx.tenant.id).in("status", OPEN_STATUSES).order("received_at", { ascending: false }).limit(500),
+    supabase.rpc("tenant_member_names", { p_tenant: ctx.tenant.id }),
+    // Why this person cannot approve (null if they can), from the database's own rules.
+    supabase.rpc("why_cannot_approve", { p_invoice: id }),
+    supabase.rpc("tenant_approvers", { p_tenant: ctx.tenant.id }),
+    supabase.from("xero_postings").select("attempt, state, failure_reason, adopted, xero_document_id").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).maybeSingle(),
+    // Xero's own words: admins and approvers only (the database returns nothing to anyone else).
+    canDecide ? supabase.rpc("posting_xero_message", { p_invoice: id }) : Promise.resolve({ data: null }),
+    supabase.from("bank_verifications").select("verified_by, method, note, display, state, created_at").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    // Department approval: the latest request, department names (labels only) and the budget holders.
+    supabase.from("approval_requests").select("id, state, assignee, requested_by, department_id, note, decision_comment, decided_at, created_at").eq("invoice_id", id).eq("tenant_id", ctx.tenant.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("departments").select("id, name").eq("tenant_id", ctx.tenant.id),
+    supabase.rpc("tenant_budget_holders", { p_tenant: ctx.tenant.id }),
+    // The comments and notes typed with decisions, kept in full; paired with their events exactly as the export does.
+    loadCommentSources(supabase, ctx.tenant.id, id),
+  ]);
+  const inv = data as Row | null;
+  if (!inv) notFound();
+
+  // The sender of an emailed invoice, while it is kept (members can read the inbound log; cleared after 30 days).
+  const sender = inv.inbound_message_id
+    ? (((await supabase.from("inbound_messages").select("from_address").eq("id", inv.inbound_message_id).eq("tenant_id", ctx.tenant.id).maybeSingle()).data?.from_address as string | null) ?? null)
+    : null;
+
+  const status = inv.status as InvoiceStatus;
+  const { checks, label } = detailChecks(inv.checks);
+  const fields = extractedFields(inv, bank.data?.display ?? null);
+  const approval = approvalState(status, checks);
+  const pos = queuePosition(((queue.data ?? []) as { id: string }[]).map((q) => q.id), id);
+  const nameById = new Map(((names.data ?? []) as { user_id: string; full_name: string }[]).map((n) => [n.user_id, shortName(n.full_name)]));
+  const auditEvents = (events.data ?? []) as (AuditEvent & { actor_id: string | null })[];
+  const auditComments = pairComments(auditEvents as unknown as ExportEvent[], commentSources);
+  const audit = auditEvents.map((e, i) => ({
+    comment: auditComments[i],
+    when: formatActivityTime(e.created_at),
+    what: auditLine(e),
+    who: e.actor_type === "user" && e.actor_id ? (nameById.get(e.actor_id) ?? "A user") : "Clearpost",
+  }));
+  const post = (posting.data ?? null) as PostingRow | null;
+  const isOpen = status === "needs_review" || status === "ready" || status === "flagged";
+  const nameOf = (uid: string | null) => (uid ? (nameById.get(uid) ?? "Someone") : null);
+  const overrideNeeded = ctx.role === "admin" && inv.assigned_approver_id !== null && inv.assigned_approver_id !== ctx.user.id;
+  const lastVerification = (verification.data ?? null) as VerificationRow | null;
+  const deptName = new Map(((departments.data ?? []) as { id: string; name: string }[]).map((d) => [d.id, d.name]));
+  const req = (deptRequest.data ?? null) as RequestRow | null;
+  const reqLabel = req ? departmentLabel(req.state, deptName.get(req.department_id)) : null;
+  const requestView: RequestView | null = req
+    ? {
+        id: req.id,
+        state: req.state,
+        label: reqLabel,
+        summary: `Sent to ${nameOf(req.assignee) ?? "a budget holder"} (${deptName.get(req.department_id) ?? "a department"}) by ${nameOf(req.requested_by) ?? "someone"} on ${formatDateTime(req.created_at)}${req.state === "cancelled" ? ". Cancelled" : ""}${req.decided_at && req.state !== "pending" ? ` on ${formatDateTime(req.decided_at)}` : ""}.`,
+        note: req.note,
+        outcome: req.decision_comment ? `${req.state === "cancelled" ? "Reason" : "Comment"}: ${req.decision_comment}` : null,
+        canCancel: canWrite(ctx.role) && (req.requested_by === ctx.user.id || ctx.role === "admin"),
+      }
+    : null;
+  const pendingRequest = req?.state === "pending";
+  const involved = new Map<string, string>();
+  if (inv.uploaded_by) involved.set(inv.uploaded_by, "uploaded this invoice");
+  if (inv.coded_by) involved.set(inv.coded_by, "coded this invoice");
+  if (inv.bank_verified_by) involved.set(inv.bank_verified_by, "verified its bank details");
+  const holderOptions: HolderOption[] = ((holders.data ?? []) as { user_id: string; full_name: string; departments: { id: string; name: string }[] }[]).flatMap((h) =>
+    h.departments.map((d) => ({ value: `${h.user_id}:${d.id}`, label: `${shortName(h.full_name)} (${d.name})`, disabledReason: involved.get(h.user_id) ?? null })),
+  );
+  const sendBlocker = !canWrite(ctx.role)
+    ? null
+    : !(status === "ready" || status === "needs_review") || !inv.checked_at
+      ? "Only an invoice awaiting approval, with its checks run, can be sent for approval."
+      : inv.held_at
+        ? "Release the hold before sending the invoice for approval."
+        : null;
+  const canSend = canWrite(ctx.role) && sendBlocker === null && !pendingRequest;
+  // Offered when the bank check warned or failed; the database checks every rule again.
+  const bankRaised = checks.some((c) => c.check === "bank" && (c.result === "fail" || c.result === "warn"));
+  const verifyPending = lastVerification?.state === "pending";
+  const xeroChanged = checks.some((c) => c.check === "bank" && c.result === "warn" && c.label === "Bank details changed in Xero");
+  const xeroChange = !isOpen || !xeroChanged ? null : ctx.role === "admin" ? { allowed: true, reason: null } : { allowed: false, reason: "Only an admin can acknowledge a change of bank details." };
+  const bankVerify =
+    !isOpen || !(bankRaised || verifyPending)
+      ? null
+      : ctx.role !== "admin"
+        ? { allowed: false, reason: "Only an admin can verify bank details." }
+        : verifyPending
+          ? { allowed: false, reason: "The verification is being applied and the checks are running again." }
+          : !bank.data
+            ? { allowed: false, reason: "No readable bank details on this invoice to verify." }
+            : !inv.supplier_id
+              ? { allowed: false, reason: "Link the supplier first: there is no supplier record to verify against." }
+              : !inv.checked_at
+                ? { allowed: false, reason: "The checks have not run yet." }
+                : { allowed: true, reason: null };
+  const ref = inv.invoice_number ?? "No number";
+  // The current code is always shown, even if it is not (or no longer) an active expense account in the chart.
+  const nominalOptions = ((chart.data ?? []) as { code: string | null; name: string }[]).filter((a) => a.code).map((a) => ({ value: a.code as string, label: `${a.code} ${a.name}` }));
+  if (inv.nominal_suggested && !nominalOptions.some((o) => o.value === inv.nominal_suggested)) {
+    nominalOptions.unshift({ value: inv.nominal_suggested, label: `${inv.nominal_suggested} (not an active expense account in your chart)` });
+  }
+  const currentCostCentre =inv.tracking_suggested?.option ? ((tracking.data ?? []).find((t) => t.option_name === inv.tracking_suggested?.option)?.id ?? null) : null;
+
+  const amount = inv.gross === null || inv.gross === undefined ? "Not read" : inv.currency && inv.currency !== "GBP" ? `${formatAmount(inv.gross)} ${inv.currency}` : formatMoney(inv.gross);
+  return (
+    <InvoiceDetailLayout
+      band={
+        <InvoiceHeaderBand
+          reference={ref}
+          position={pos}
+          supplier={inv.supplier_name_raw}
+          amount={amount}
+          dueDate={inv.due_date}
+          arrival={arrivalText({ source: inv.source, receivedAt: inv.received_at, uploader: inv.uploaded_by ? (nameById.get(inv.uploaded_by) ?? null) : null, from: sender }, formatDateTime)}
+          chips={[inv.discarded_at ? { tone: "neutral", label: "Dropped: not an invoice" } : { tone: STATUS_DISPLAY[status].tone, label: STATUS_DISPLAY[status].label }, ...(reqLabel ? [{ tone: reqLabel.tone, label: reqLabel.text }] : [])]}
+        />
+      }
+      document={<DocumentPane fileUrl={inv.file_path ? `/api/invoices/${inv.id}/file` : null} title={`Invoice document ${ref}`} />}
+      actions={
+        <DecisionPanel
+          invoiceId={inv.id}
+          canDecide={canDecide}
+          approveBlocker={isOpen ? ((blocker.data as string | null) ?? null) : approval.explanation}
+          overrideNeeded={overrideNeeded}
+          canSendBack={status === "ready"}
+          failed={status === "failed"}
+          onHold={inv.held_at ? { note: inv.hold_note } : null}
+          open={isOpen}
+          assignee={inv.assigned_approver_id}
+          approvers={((approvers.data ?? []) as { user_id: string; full_name: string }[]).map((a) => ({ id: a.user_id, name: shortName(a.full_name) }))}
+          bankVerify={bankVerify}
+          xeroChange={xeroChange}
+        />
+      }
+    >
+          <InvoiceBanner status={status} label={label} error={inv.error} postingFailure={post?.failure_reason ?? null} />
+
+          <FieldsAndChecks
+            fields={fields}
+            checks={checks}
+            checksEmpty={status === "received" || status === "extracting" ? "The checks run once the document has been read." : "No checks have run."}
+          />
+
+          <CodingForm
+            invoiceId={inv.id}
+            editable={canWrite(ctx.role) && CODING_EDITABLE.includes(status)}
+            nominal={inv.nominal_suggested}
+            nominals={nominalOptions}
+            reason={inv.coding_reason ?? (inv.nominal_suggested ? "No reason was recorded for this code." : null)}
+            taxType={inv.tax_type_suggested}
+            taxTypes={((rates.data ?? []) as { tax_type: string; name: string; can_apply_to_expenses: boolean | null }[]).filter((r) => r.can_apply_to_expenses !== false).map((r) => ({ value: r.tax_type, label: r.name }))}
+            costCentre={currentCostCentre}
+            costCentres={((tracking.data ?? []) as { id: string; category_name: string; option_name: string }[]).map((t) => ({ value: t.id, label: `${t.option_name} (${t.category_name})` }))}
+          />
+
+          {(inv.assigned_approver_id || inv.held_at || inv.approved_at || lastVerification) && (
+            <ApprovalSummary
+              approved={inv.approved_at ? { by: nameOf(inv.approver_id), at: inv.approved_at, postRequested: !!inv.post_requested_at } : null}
+              assignedTo={inv.assigned_approver_id ? nameOf(inv.assigned_approver_id) : null}
+              verification={
+                lastVerification
+                  ? { display: lastVerification.display, method: lastVerification.method, by: nameOf(lastVerification.verified_by), at: lastVerification.created_at, note: lastVerification.note, state: lastVerification.state }
+                  : null
+              }
+              hold={inv.held_at ? { since: inv.held_at, note: inv.hold_note } : null}
+            />
+          )}
+
+          {post && (
+            <PostingPanel
+              state={post.state}
+              attempt={post.attempt}
+              postedAt={inv.posted_at}
+              error={(status === "approved" || status === "posting") && inv.error ? inv.error : null}
+              adopted={post.adopted}
+              xeroDocumentId={post.xero_document_id ?? inv.xero_invoice_id}
+              xeroMessage={typeof xeroMessage.data === "string" && xeroMessage.data ? xeroMessage.data : null}
+            />
+          )}
+
+          {(requestView || canSend || (canWrite(ctx.role) && isOpen)) && (
+            <DepartmentApproval invoiceId={inv.id} request={requestView} holders={holderOptions} canSend={canSend} sendBlocker={sendBlocker} />
+          )}
+
+          <AuditTrailPanel invoiceId={inv.id} entries={audit} />
+    </InvoiceDetailLayout>
+  );
+}
