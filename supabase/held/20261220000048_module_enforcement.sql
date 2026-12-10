@@ -1,6 +1,6 @@
 -- Module entitlements, part 2 of 2: enforcement (plan approved 2026-12-10). Push this only after 0047 is applied
 -- and the code that reads entitlements is deployed, and after the check in docs/module-entitlements.md
--- ("Before pushing 0048") returns no rows.
+-- ("Release checklist", steps 7 and 11) return what they should.
 --
 -- 1. Every accounts payable table that signed-in people can reach gets one more RESTRICTIVE rule: the row's organisation must have accounts
 --    payable, live today. Restrictive rules are ANDed with every existing rule (membership, roles, two-step

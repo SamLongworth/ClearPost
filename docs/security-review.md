@@ -65,6 +65,37 @@ In the production Supabase project, Authentication settings:
 - **Organisation MFA** for your own Supabase, Vercel, Postmark, Anthropic, Xero developer, GitHub and Cloudflare
   accounts: on. These accounts are the keys to everything.
 
+## Known issues for the end-to-end review
+
+### Slow queries on the signed-in path: the older row rules run once per row (found 10 December 2026)
+
+Found while gating module entitlements (migration 0048) with the volume test. Measured on the local stack, at 500
+invoices in one organisation, signed in as an admin with two-step verification (95th percentile of 20 runs, end to
+end through the API):
+
+| Query | Time |
+| --- | --- |
+| Audit trail, newest 100 entries | 450 to 455 ms |
+| Count of invoices awaiting review | 307 to 340 ms |
+| Every invoice line (counted) | 301 to 314 ms |
+| Review queue, newest 50 invoices | 156 to 158 ms |
+
+Inside the database alone, the audit-trail query took about 370 to 390 ms, and the awaiting-review count about
+126 to 128 ms. **The cause is the older rules**, not the new module rule: `is_staff(tenant_id)` and
+`can_view_invoice(tenant_id, ...)` are called for every row the query reads, before sorting and limiting, so the
+time grows with the size of the organisation. Measured with the module rule removed (in a transaction, rolled
+back): about 377 to 382 ms for the audit trail and about 126 ms for the count, the same within noise. The module
+rule adds about 1 ms: it is evaluated once per query (database test 320 checks the plan).
+
+**Why it matters:** not a security weakness (the rules are correct), but at a few thousand invoices these screens
+would take seconds, and the volume gate (500 ms, `tasks/volume.task.ts`) would fail. The audit-trail query is at
+90% of that limit today.
+
+**Likely fix, for the review to confirm:** rewrite those rules in the same once-per-query form as the module rule
+(for example `tenant_id in (select public.staff_tenants())`, with the budget holder's per-invoice check applied
+only to budget holders), then tighten the volume gate back to 250 ms. The rules decide who sees what, so the
+change needs the full isolation, role and two-step verification tests re-run.
+
 ## Still to do
 
 - An independent penetration test before selling widely.

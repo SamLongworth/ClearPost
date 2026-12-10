@@ -56,73 +56,160 @@ Not legal advice: have these checked before they go into a contract. Points to c
 The privacy policy should say the same in short: what happens to data when a service is suspended or ends, how long
 it is kept and why, and when it is deleted (including backups).
 
-## Before pushing 0047
+## Release checklist (staging: clearpost-staging, `zfukmtoppprixqomkshj`)
 
-0047 refuses to apply if `module_entitlements` holds a module key other than `ap` or a status of `requested`. Check
-first in the SQL editor (expect no rows):
+Follow in order. Stop at any step whose result is not what it says, and tell Claude. SQL steps run in the Supabase
+SQL editor of **clearpost-staging**. Terminal steps run in PowerShell. Nothing here touches Xero beyond reading
+which organisation is connected (Demo Company only).
 
-```sql
-select tenant_id, module_key, status from public.module_entitlements where module_key <> 'ap' or status = 'requested';
-```
+`0048` is held in `supabase/held/`, not in `supabase/migrations/`, so no `db:push` before step 12 can apply it.
 
-0047 changes no access. It gives every existing organisation accounts payable (`active`, one audit line each) and
-refuses to apply if any organisation would be left without it.
+### A. Make staging's migration history match what is really there
 
-## Release order
+1. **Check that 0042 to 0045 are on staging.** Run this; every column should say `true`:
 
-1. Push **0046** (`20261220000046_entitlement_status_ended.sql`) and **0047** (`20261220000047_module_entitlements.sql`).
-2. Deploy the code. It works with or without 0048: it reads entitlements, and 0047 gave everyone accounts payable.
-3. Run the check below, then push **0048** (`20261220000048_module_enforcement.sql`). This is where access changes.
+   ```sql
+   select
+     to_regprocedure('public.tenant_settings_audit()') is not null           as m0042_settings_audit,
+     to_regclass('public.ops_heartbeats') is not null
+       and to_regprocedure('public.operator_purge_tenant(uuid, text, text, text, integer)') is not null as m0043_operations,
+     to_regclass('public.member_profiles') is not null
+       and to_regprocedure('public.tenant_members_admin(uuid)') is not null as m0044_team,
+     to_regprocedure('public.rotate_inbound_token(uuid)') is not null        as m0045_new_address;
+   ```
 
-## Before pushing 0048
+   If any column is `false`, stop: that migration is not on staging.
 
-Every organisation that should keep accounts payable must have it live today. In the SQL editor, expect **no rows**:
+2. **Link the branch's folder to staging** (its link is separate from the main folder's). In
+   `C:\Users\Sam\Documents\ClearPost-entitlements`:
 
-```sql
-select t.slug, t.name, e.status, e.starts_on, e.ends_on
-from public.tenants t
-left join public.module_entitlements e on e.tenant_id = t.id and e.module_key = 'ap'
-where e.tenant_id is null
-   or e.status <> 'active'
-   or (e.starts_on is not null and e.starts_on > (now() at time zone 'Europe/London')::date)
-   or (e.ends_on is not null and e.ends_on < (now() at time zone 'Europe/London')::date);
-```
+   ```powershell
+   npx supabase link --project-ref zfukmtoppprixqomkshj
+   ```
 
-And confirm the organisation connected to the Xero Demo Company keeps accounts payable (expect one row, `active`):
+   Enter the staging database password when asked. Then check the link (expect `zfukmtoppprixqomkshj`):
 
-```sql
-select t.slug, t.name, c.external_org_name, e.status
-from public.connections c
-join public.tenants t on t.id = c.tenant_id
-join public.module_entitlements e on e.tenant_id = t.id and e.module_key = 'ap'
-where c.provider = 'xero';
-```
+   ```powershell
+   Get-Content supabase\.temp\project-ref
+   ```
 
-## Manual test on staging (after 0048)
+3. **See staging's recorded history** (same folder):
 
-Uses the review test organisation (`npm run staging:review-org`; its four accounts are in
-`test-accounts/staging-review.local.json`) as the second organisation. Demo Company only for Xero; nothing here
-touches Xero.
+   ```powershell
+   npx supabase migration list --remote
+   ```
 
-1. **Suspend it**, in your own terminal (keys set as for the other operator tasks):
-   `ENTITLEMENT_SLUG=review-test-org`, `ENTITLEMENT_CONFIRM_SLUG=review-test-org`, `ENTITLEMENT_STATUS=suspended`,
-   `ENTITLEMENT_OPERATOR=<your name>`, `ENTITLEMENT_REASON=Staging test`, then `npm run ops:entitlement`.
-2. **As its admin**: signing in lands on "No modules switched on". Typing `/review-queue`, `/payables`,
-   `/suppliers` or `/settings/email-intake` comes back to that message. Settings shows Team and Organisation but no
-   accounts payable links. The activity log shows the "Accounts payable suspended by Clearpost" entry and no invoice
-   entries.
-3. **As its budget holder**: the portal shows the same message.
-4. **As your own admin (Staging Test Ltd)**: everything works as before, and nothing from the review organisation
-   appears anywhere.
-5. **Email intake**: send an invoice to the review organisation's address. Nothing appears for it (check Recent
-   emails after step 6: there is no record of the email).
-6. **Reactivate it** (`ENTITLEMENT_STATUS=active`, a reason). Its admin lands on its accounts payable overview again,
-   with its data as before. Any invoice that was approved and not yet posted is back in review with the note.
-7. Run `npm run ops:entitlement` with no status to see its history line.
+   If 0042 to 0045 show locally but not remotely, while step 1 said `true` for all four, they were applied without
+   being recorded (for example in the SQL editor). Record them, which runs no SQL:
+
+   ```powershell
+   npx supabase migration repair --status applied 20261216000042 20261217000043 20261218000044 20261219000045
+   ```
+
+   Run `npx supabase migration list --remote` again: 0001 to 0045 must now be in both columns, and 0046 and 0047
+   local only. Do not repair 0046, 0047 or 0048.
+
+### B. Before pushing 0046 and 0047
+
+4. **No unexpected module rows.** Expect no rows (0047 refuses to apply otherwise):
+
+   ```sql
+   select tenant_id, module_key, status from public.module_entitlements where module_key <> 'ap' or status = 'requested';
+   ```
+
+5. **Note the Demo Company organisation.** Expect one row, the organisation connected to the Xero Demo Company:
+
+   ```sql
+   select t.slug, t.name, c.external_org_name from public.connections c join public.tenants t on t.id = c.tenant_id where c.provider = 'xero';
+   ```
+
+### C. Push 0046 and 0047
+
+6. **Push**, from `C:\Users\Sam\Documents\ClearPost-entitlements`:
+
+   ```powershell
+   npm run db:push
+   ```
+
+   In the list, 0001 to 0045 must be in both columns. **The dry run must list exactly
+   `20261220000046_entitlement_status_ended.sql` and `20261220000047_module_entitlements.sql`**, nothing else.
+   Only then type `push`.
+
+7. **Every organisation has accounts payable, and the Demo Company organisation is among them.** Expect **no rows**:
+
+   ```sql
+   select t.slug, t.name, e.status, e.starts_on, e.ends_on
+   from public.tenants t
+   left join public.module_entitlements e on e.tenant_id = t.id and e.module_key = 'ap'
+   where e.tenant_id is null
+      or e.status <> 'active'
+      or (e.starts_on is not null and e.starts_on > (now() at time zone 'Europe/London')::date)
+      or (e.ends_on is not null and e.ends_on < (now() at time zone 'Europe/London')::date);
+   ```
+
+   And expect one row, with `status` `active`:
+
+   ```sql
+   select t.slug, t.name, c.external_org_name, e.status
+   from public.connections c
+   join public.tenants t on t.id = c.tenant_id
+   join public.module_entitlements e on e.tenant_id = t.id and e.module_key = 'ap'
+   where c.provider = 'xero';
+   ```
+
+### D. Deploy the code
+
+8. **Tell Claude to deploy.** Claude merges `feature/module-entitlements` into `main` and pushes; Vercel deploys
+   staging. Claude checks the health check, that `/` takes you straight to `/payables`, and that your pages work.
+9. **Sign in as your own admin (Staging Test Ltd).** Everything works as before; the Overview is now at
+   `/payables`, and the Activity log shows "Accounts payable switched on by Clearpost" from step 6.
+
+### E. The second organisation
+
+10. **Create the review test organisation** if it does not exist yet (after step 6: it grants accounts payable
+    through the new operator function). From `C:\Users\Sam\Documents\ClearPost`, with the staging keys set in the
+    terminal as in `docs/runbook.md`, "Review test organisation":
+
+    ```powershell
+    npm run staging:review-org
+    ```
+
+### F. Push 0048
+
+11. **Run step 7's two checks again.** Same results: no rows, then one `active` row.
+12. **Tell Claude to put 0048 back.** Claude moves it from `supabase/held/` to `supabase/migrations/` on `main` and
+    commits (nothing is pushed to the database). Then, from `C:\Users\Sam\Documents\ClearPost` (already linked to
+    staging), check `Get-Content supabase\.temp\project-ref` says `zfukmtoppprixqomkshj`, and run:
+
+    ```powershell
+    npm run db:push
+    ```
+
+    **The dry run must list exactly `20261220000048_module_enforcement.sql`.** Only then type `push`.
+
+### G. Test with the second organisation without the module
+
+13. **Your own organisation still works**: sign in as your admin; review queue, an invoice, settings and the
+    activity log all load as before.
+14. **Suspend the review organisation.** In your own terminal, set `ENTITLEMENT_SUPABASE_URL`,
+    `ENTITLEMENT_SUPABASE_SERVICE_ROLE_KEY`, `ENTITLEMENT_CONFIRM_REF=zfukmtoppprixqomkshj`,
+    `ENTITLEMENT_SLUG=review-test-org`, `ENTITLEMENT_CONFIRM_SLUG=review-test-org`, `ENTITLEMENT_STATUS=suspended`,
+    `ENTITLEMENT_OPERATOR=<your name>` and `ENTITLEMENT_REASON=Staging test`, then `npm run ops:entitlement`. It
+    reports the change.
+15. **As its admin** (`test-accounts/staging-review.local.json`, in a private browser window): signing in lands on
+    "No modules switched on". Typing `/review-queue`, `/payables`, `/suppliers` or `/settings/email-intake` comes
+    back to it. Settings shows Team and Organisation settings, with no accounts payable links. The activity log shows
+    "Accounts payable suspended by Clearpost" and no invoice entries.
+16. **As its budget holder**: the same message.
+17. **As your own admin**: nothing from the review organisation appears anywhere.
+18. **Reactivate it**: the same command with `ENTITLEMENT_STATUS=active` and a reason. Its admin lands on its
+    accounts payable overview again, with its sample invoices as before.
+19. **See its history**: the same command with `ENTITLEMENT_STATUS` removed
+    (`Remove-Item Env:ENTITLEMENT_STATUS`). It lists accounts payable `active`, last changed by you.
 
 ## Rolling back 0048
 
-Removes the rules and the function checks and puts the original functions back, in one transaction. 0047 can stay:
+If something is wrong after step 12. Removes the rules and the function checks and puts the original functions back, in one transaction. 0047 can stay:
 on its own it changes no access. Run in the SQL editor, then deploy the previous code if needed:
 
 ```sql

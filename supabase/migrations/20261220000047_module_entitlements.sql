@@ -19,7 +19,7 @@ create policy modules_select on public.modules for select to authenticated using
 grant select on public.modules to authenticated;
 
 -- Refuse clearly (instead of failing on a constraint) if staging or production holds a key or status this
--- migration does not know. See docs/module-entitlements.md, "Before pushing 0047".
+-- migration does not know. See docs/module-entitlements.md, "Release checklist", step 4.
 do $$
 declare v_bad text;
 begin
