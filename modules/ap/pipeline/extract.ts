@@ -24,7 +24,7 @@ import { keyringFromEnv, seal } from "@/lib/crypto/secretBox";
 import type { Keyring } from "@/lib/crypto/secretBox";
 import { sniffFile } from "@/lib/intake/sniff";
 import { PersistenceError } from "@/lib/jobs/errors";
-import { INVOICE_BUCKET, downloadFile } from "@/lib/storage/invoices";
+import { downloadFile } from "@/lib/storage/invoices";
 import { enqueueJob } from "@/lib/jobs/enqueue";
 import { createLedgerGuard } from "./spendLedger";
 
@@ -255,21 +255,19 @@ async function discardNotInvoice(
 ): Promise<void> {
   const { error: bankError } = await service.from("invoice_bank_details").delete().eq("invoice_id", invoiceId).eq("tenant_id", tenantId);
   if (bankError) throw new PersistenceError("the bank details", bankError.code);
-  const path = `${tenantId}/${invoiceId}`;
-  const { error: rmError } = await service.storage.from(INVOICE_BUCKET).remove([path]);
-  if (rmError) throw new Error("Could not delete the dropped document's file.");
+  // The file is kept for 30 days (decided 11 December 2026), so an admin can open the document and restore it if it
+  // was really an invoice (restore_dropped_invoice, migration 0052). The daily retention job deletes it after that.
   const now = new Date().toISOString();
   const { data: closed, error } = await service
     .from("invoices")
-    .update({ status: "rejected", discarded_at: now, discard_reason: NOT_AN_INVOICE_REASON, error: NOT_AN_INVOICE_REASON, doc_type: docType, file_path: null, file_deleted_at: now })
+    .update({ status: "rejected", discarded_at: now, discard_reason: NOT_AN_INVOICE_REASON, error: NOT_AN_INVOICE_REASON, doc_type: docType })
     .eq("id", invoiceId)
     .eq("tenant_id", tenantId)
     .eq("status", "extracting")
     .select("id");
   if (error) throw new PersistenceError("the invoice status", error.code);
   if (!closed?.length) return;
-  await event("invoice.discarded", "Dropped: the emailed document is not an invoice (it looks like a statement or other document). Nothing was created for approval.", { doc_type: docType });
-  await event("invoice.file_deleted", "Document deleted: it was not an invoice.", { reason: "not_an_invoice" });
+  await event("invoice.discarded", "Dropped: the emailed document is not an invoice (it looks like a statement or other document). Nothing was created for approval. An admin can restore it within 30 days under Settings, Email intake.", { doc_type: docType });
 }
 
 /** Phase B: write lines and fields from the stored reading. Free, and safe to repeat. */
@@ -287,10 +285,13 @@ async function apply(
 
   // An EMAILED document that is not an invoice (a statement, remittance, letter...) is dropped: nothing is left
   // for approval. An uploaded one still goes to review, because a person chose to upload it.
+  // A document an admin restored is an invoice by their decision: never dropped again, and treated as an invoice.
+  let docType = s.doc_type;
   if (s.doc_type === "statement" || s.doc_type === "other") {
-    const { data: src, error: srcError } = await service.from("invoices").select("source").eq("id", invoiceId).eq("tenant_id", tenantId).single();
+    const { data: src, error: srcError } = await service.from("invoices").select("source, restored_at").eq("id", invoiceId).eq("tenant_id", tenantId).single();
     if (srcError) throw new PersistenceError("the invoice", srcError.code, "load");
-    if (src.source === "email") return discardNotInvoice(service, invoiceId, tenantId, s.doc_type, event);
+    if (src.restored_at) docType = "invoice";
+    else if (src.source === "email") return discardNotInvoice(service, invoiceId, tenantId, s.doc_type, event);
   }
 
   const { error: delError } = await service.from("invoice_lines").delete().eq("invoice_id", invoiceId).eq("tenant_id", tenantId);
@@ -306,7 +307,7 @@ async function apply(
   }
 
   const update: Record<string, unknown> = {
-    doc_type: s.doc_type,
+    doc_type: docType,
     supplier_name_raw: s.supplier_name,
     supplier_address: s.supplier_address,
     vat_number: s.vat_number,

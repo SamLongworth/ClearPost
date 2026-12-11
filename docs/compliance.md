@@ -95,8 +95,8 @@ For each provider, confirm the current terms and record the answer.
 - Stage C (2026-12-08): Postmark **processes every inbound email in the US**. The privacy policy, the client data
   processing agreement and the sub-processor list must name it, with the transfer mechanism from Postmark's DPA.
   What Clearpost itself keeps from each email, and for how long: `docs/inbound-email.md`, "What is kept and for
-  how long" (no subject or body; sender addresses 30 days; Gmail confirmation codes 7 days; non-invoices deleted
-  when dropped).
+  how long" (no subject or body; sender addresses 30 days; Gmail confirmation codes 7 days; non-invoices kept 30
+  days after they are dropped, so an admin can restore one, then deleted).
 - The server's inbound retention setting.
 
 **Supabase (database, auth, storage)**

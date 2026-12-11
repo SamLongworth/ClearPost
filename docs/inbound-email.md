@@ -51,9 +51,12 @@ Part 7) is the first real message.
    attachment number. Tested by replaying the same payload twice, one after the other and at the same moment.
 5. **Not an invoice.** When the reading flow says an emailed document is a statement or other document, code
    drops it: the invoice row is closed as `rejected` and marked `discarded_at` (every approval and posting guard
-   already treats `rejected` as final), its file and any bank details read from it are deleted at once, it
-   is hidden from the queue, search and metrics, and `invoice.discarded` and `invoice.file_deleted` are
-   logged. The row stays only because the audit trail and AI cost records refer to it. An UPLOADED
+   already treats `rejected` as final), any bank details read from it are deleted at once, it is hidden from
+   the queue, search and metrics, and `invoice.discarded` is logged. Its file is kept for 30 days (decided
+   11 December 2026, migration 0052): admins see it under Settings > Email intake, "Dropped documents", can open
+   it, and can restore it (`restore_dropped_invoice`: it is then read as an invoice, reusing the reading already
+   paid for, and goes through the checks to review). The invoice retention job deletes the file after 30 days,
+   whatever `RETENTION_MODE`, and logs `invoice.file_deleted`. The row stays only because the audit trail and AI cost records refer to it. An UPLOADED
    non-invoice still goes to review, because a person chose to upload it.
 6. **Untrusted content.** The model receives the file bytes and fixed settings only: never the subject, body,
    file name or tenant data. Its reply is parsed into a fixed set of transcription fields; anything else
@@ -79,7 +82,7 @@ Part 7) is the first real message.
 | --- | --- |
 | Subject, message text, headers (including the Message-ID header itself) | Never stored or logged |
 | Attachments not accepted (wrong type, too large, over a limit, duplicates) | Never stored |
-| Attachments the reading flow says are not invoices | Deleted when dropped (minutes after arrival) |
+| Attachments the reading flow says are not invoices | Kept 30 days after they are dropped, so an admin can restore one; then deleted |
 | Accepted invoice files | The existing invoice retention (deleted `retention_days` after posting or rejection) |
 | Sender address on the inbound log | **30 days**, then cleared by the daily retention job |
 | Gmail forwarding confirmation codes | **7 days**, then deleted |

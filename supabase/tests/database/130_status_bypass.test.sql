@@ -63,7 +63,9 @@ select set_eq(
         -- a new email intake address (migration 0045, test 300)
         'rotate_inbound_token',
         -- module entitlements (migration 0047, test 310): answer only for the caller's own organisations
-        'has_module', 'module_tenants'],
+        'has_module', 'module_tenants',
+        -- restoring a dropped document (migration 0052, test 350)
+        'restore_dropped_invoice'],
   'users can call only the reviewed functions (role checks, member names, log_event, the decision functions)');
 select is((select count(*) from information_schema.views where table_schema = 'public'), 0::bigint, 'the app exposes no views');
 

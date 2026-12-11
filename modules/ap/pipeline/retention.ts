@@ -23,7 +23,10 @@ import { INVOICE_BUCKET, ownFilePath } from "@/lib/storage/invoices";
 */
 
 export type RetentionMode = "dry-run" | "delete";
-export type RetentionItem = { invoiceId: string; status: "posted" | "rejected"; since: string };
+export type RetentionItem = { invoiceId: string; status: "posted" | "rejected"; since: string; dropped?: boolean };
+
+/** How long a dropped ("not an invoice") document's file is kept so it can be restored. */
+export const DROPPED_KEEP_DAYS = 30;
 export type RetentionResult = { mode: RetentionMode; retentionDays: number; due: RetentionItem[]; deleted: number; kept: { invoiceId: string; reason: string }[] };
 
 export function retentionModeFromEnv(env: Record<string, string | undefined> = process.env): RetentionMode {
@@ -42,14 +45,14 @@ export async function runRetention(service: SupabaseClient, tenantId: string, op
   // Candidates: posted or rejected, file still stored. Nothing else is ever looked at.
   const { data: rows, error } = await service
     .from("invoices")
-    .select("id, tenant_id, status, posted_at, file_path")
+    .select("id, tenant_id, status, posted_at, file_path, discarded_at")
     .eq("tenant_id", tenantId)
     .in("status", ["posted", "rejected"])
     .not("file_path", "is", null)
     .is("file_deleted_at", null)
     .limit(5_000);
   if (error) throw new PersistenceError("invoices", error.code, "load");
-  const candidates = (rows ?? []) as { id: string; tenant_id: string; status: "posted" | "rejected"; posted_at: string | null; file_path: string | null }[];
+  const candidates = (rows ?? []) as { id: string; tenant_id: string; status: "posted" | "rejected"; posted_at: string | null; file_path: string | null; discarded_at: string | null }[];
   const ids = candidates.map((c) => c.id);
   if (!ids.length) return { mode: options.mode, retentionDays, due: [], deleted: 0, kept: [] };
 
@@ -80,6 +83,13 @@ export async function runRetention(service: SupabaseClient, tenantId: string, op
       kept.push({ invoiceId: c.id, reason: "stored path is not the invoice's own" });
       continue;
     }
+    // A dropped document ("not an invoice") is kept DROPPED_KEEP_DAYS from when it was dropped, whatever the
+    // organisation's own setting, so it can be restored (migration 0052).
+    if (c.discarded_at) {
+      if (new Date(c.discarded_at) > new Date(now.getTime() - DROPPED_KEEP_DAYS * DAY)) continue; // not due yet
+      due.push({ invoiceId: c.id, status: c.status, since: c.discarded_at, dropped: true });
+      continue;
+    }
     const since = c.status === "posted" ? c.posted_at : (rejectedAt.get(c.id) ?? null);
     if (!since) {
       kept.push({ invoiceId: c.id, reason: c.status === "posted" ? "no posting time" : "no rejection time" });
@@ -88,10 +98,12 @@ export async function runRetention(service: SupabaseClient, tenantId: string, op
     if (new Date(since) > cutoff) continue; // not due yet
     due.push({ invoiceId: c.id, status: c.status, since });
   }
-  if (options.mode === "dry-run") return { mode: "dry-run", retentionDays, due, deleted: 0, kept };
+  // Dropped documents are deleted after DROPPED_KEEP_DAYS whatever the mode: they used to be deleted at once, and
+  // the 30 days is a promise (they are not invoices). In dry-run, invoice files are only listed, as before.
+  const toDelete = options.mode === "delete" ? due : due.filter((d) => d.dropped);
 
   let deleted = 0;
-  for (const item of due) {
+  for (const item of toDelete) {
     const path = `${tenantId}/${item.invoiceId}`;
     const { error: rmErr } = await service.storage.from(INVOICE_BUCKET).remove([path]);
     if (rmErr) continue; // tried again on the next run
@@ -110,9 +122,11 @@ export async function runRetention(service: SupabaseClient, tenantId: string, op
       tenantId,
       invoiceId: item.invoiceId,
       type: "invoice.file_deleted",
-      detail: { summary: `Document deleted: ${retentionDays} days after it was ${item.status}`, retention_days: retentionDays, counted_from: item.since, status: item.status },
+      detail: item.dropped
+        ? { summary: `Document deleted: ${DROPPED_KEEP_DAYS} days after it was dropped as not an invoice`, retention_days: DROPPED_KEEP_DAYS, counted_from: item.since, status: item.status }
+        : { summary: `Document deleted: ${retentionDays} days after it was ${item.status}`, retention_days: retentionDays, counted_from: item.since, status: item.status },
     });
     deleted++;
   }
-  return { mode: "delete", retentionDays, due, deleted, kept };
+  return { mode: options.mode, retentionDays, due, deleted, kept };
 }

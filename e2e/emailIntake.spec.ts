@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { PDFDocument } from "pdf-lib";
 import { expect, test } from "@playwright/test";
 import { VIEWER_STATE, signIn } from "./support/auth";
 import { localSupabase } from "./support/env";
@@ -52,4 +53,36 @@ test("an admin sees the intake address, copies it, and sees the Gmail code; a vi
   await expect(vp.getByRole("heading", { name: "Email intake" })).toHaveCount(0);
   await expect(vp.getByText(/invoices-[a-f0-9]{32}@/)).toHaveCount(0);
   await viewer.close();
+});
+
+// Dropped documents (migration 0052): an emailed "not an invoice" is listed for 30 days; an admin opens it and restores it.
+test("an admin sees a dropped document, opens it, and restores it", async ({ page }) => {
+  const sb = localSupabase();
+  const service = createClient(sb.url, sb.serviceKey, { auth: { persistSession: false } });
+  const id = randomUUID();
+  const path = `${OTHER_CO}/${id}`;
+  const doc = await PDFDocument.create();
+  doc.addPage([595, 842]).drawText(`STATEMENT OF ACCOUNT ${id}`, { x: 40, y: 780, size: 10 });
+  const pdf = Buffer.from(await doc.save());
+  expect((await service.storage.from("invoices").upload(path, pdf, { contentType: "application/pdf" })).error).toBeNull();
+  expect((await service.from("invoices").insert({ id, tenant_id: OTHER_CO, source: "email", status: "rejected", doc_type: "statement", supplier_name_raw: "Dropped Test Supplies Ltd", discarded_at: new Date().toISOString(), discard_reason: "Not an invoice", file_path: path })).error).toBeNull();
+
+  await signIn(page, E2E_ADMIN);
+  await page.goto("/settings/email-intake");
+  const list = page.getByRole("region", { name: "Dropped documents" });
+  const row = list.getByTestId(`dropped-${id}`);
+  await expect(row).toContainText("A statement");
+  await expect(row).toContainText("Dropped Test Supplies Ltd");
+  await expect(row.getByRole("link", { name: "Open" })).toHaveAttribute("href", `/api/invoices/${id}/file`);
+  const file = await page.request.get(`/api/invoices/${id}/file`);
+  expect(file.status()).toBe(200);
+
+  page.once("dialog", (d) => d.accept());
+  await row.getByRole("button", { name: "Restore" }).click();
+  await expect(row.getByText("Restored. It is being read as an invoice")).toBeVisible();
+  const { data } = await service.from("invoices").select("status, discarded_at, restored_at").eq("id", id).single();
+  expect(data).toMatchObject({ status: "extracting", discarded_at: null });
+  expect(data!.restored_at).not.toBeNull();
+  await page.reload();
+  await expect(list.getByTestId(`dropped-${id}`)).toHaveCount(0);
 });

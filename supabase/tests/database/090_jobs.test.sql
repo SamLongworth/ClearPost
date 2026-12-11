@@ -3,6 +3,11 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select * from no_plan();
 
+-- Jobs left by other test runs on the shared local database (browser and integration tests) would be claimed
+-- first; set them aside for this test (the transaction is rolled back at the end).
+update public.jobs set run_after = now() + interval '1 day' where status = 'queued';
+update public.jobs set status = 'succeeded' where status = 'running';
+
 insert into auth.users (id, email) values ('99999999-0000-4000-8000-0000000000a1', 'jobs_admin@example.test');
 insert into public.tenants (id, name, slug) values ('99999999-0000-4000-8000-000000000001', 'Jobs', 'jobs-t');
 insert into public.module_entitlements (tenant_id, module_key) select t.id, 'ap' from public.tenants t on conflict do nothing; -- module entitlements (0047): test organisations have accounts payable

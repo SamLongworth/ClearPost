@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireModule } from "@/lib/tenancy/entitlements";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { NewIntakeAddressButton } from "@/modules/settings/NewIntakeAddressButton";
+import { RestoreDroppedButton } from "@/modules/settings/RestoreDroppedButton";
 
 export const metadata: Metadata = { title: "Email intake" };
 
@@ -24,6 +25,11 @@ const STATUS_TEXT: Record<string, string> = {
 
 type Message = { id: string; received_at: string; from_address: string | null; status: string; reason: string | null; accepted_count: number };
 type Code = { code: string; for_address: string | null; received_at: string };
+type Dropped = { id: string; discarded_at: string; supplier_name_raw: string | null; invoice_number: string | null; doc_type: string | null };
+const DOC_TYPE_TEXT: Record<string, string> = { statement: "A statement", other: "Not an invoice" };
+const DROPPED_KEEP_DAYS = 30;
+/** The start of the 30 days dropped documents are kept (read once per request). */
+const droppedKeptSince = (): string => new Date(Date.now() - DROPPED_KEEP_DAYS * 86_400_000).toISOString();
 
 /**
  * Admins only: this organisation's intake address (read through inbound_token_for_admin, which the database
@@ -35,10 +41,22 @@ export default async function EmailIntakePage() {
   if (!isAdmin(ctx.role)) notFound();
   const supabase = await createClient();
   const domain = inboundDomain(process.env.INBOUND_EMAIL_DOMAIN);
-  const [{ data: token }, { data: codes }, { data: messages }] = await Promise.all([
+  const keptSince = droppedKeptSince();
+  const [{ data: token }, { data: codes }, { data: messages }, { data: dropped }] = await Promise.all([
     supabase.rpc("inbound_token_for_admin", { p_tenant: ctx.tenant.id }),
     supabase.from("inbound_forwarding_codes").select("code, for_address, received_at").eq("tenant_id", ctx.tenant.id).order("received_at", { ascending: false }).limit(3),
     supabase.from("inbound_messages").select("id, received_at, from_address, status, reason, accepted_count").eq("tenant_id", ctx.tenant.id).order("received_at", { ascending: false }).limit(25),
+    // Documents dropped as "not an invoice" in the last 30 days whose file is still kept (migration 0052).
+    supabase
+      .from("invoices")
+      .select("id, discarded_at, supplier_name_raw, invoice_number, doc_type")
+      .eq("tenant_id", ctx.tenant.id)
+      .not("discarded_at", "is", null)
+      .gte("discarded_at", keptSince)
+      .not("file_path", "is", null)
+      .is("file_deleted_at", null)
+      .order("discarded_at", { ascending: false })
+      .limit(100),
   ]);
   const address = domain && typeof token === "string" && TOKEN_RE.test(token) ? intakeAddress(token, domain) : null;
   const latestCode = ((codes ?? []) as Code[])[0] ?? null;
@@ -123,6 +141,51 @@ export default async function EmailIntakePage() {
           this. &quot;Forward as attachment&quot; works when the email is attached as an .eml file; an Outlook item (.msg) cannot be read, so use Forward
           or Redirect instead.
         </p>
+      </section>
+
+      <section aria-label="Dropped documents" className="rounded-panel border border-line bg-surface">
+        <h2 className="m-0 border-b border-line px-4 py-3 text-[13px] font-semibold">Dropped documents</h2>
+        <p className="m-0 border-b border-divider px-4 py-2 text-[12px] text-muted">
+          Emailed documents that were read as not being an invoice (statements, remittances, letters) are kept out of the review queue. They are kept here for{" "}
+          {DROPPED_KEEP_DAYS} days so you can check them; restore one if it is really an invoice. After that they are deleted.
+        </p>
+        {((dropped ?? []) as Dropped[]).length === 0 ? (
+          <p className="m-0 px-4 py-3 text-muted">Nothing dropped in the last {DROPPED_KEEP_DAYS} days.</p>
+        ) : (
+          <table className="w-full border-collapse text-[13px]">
+            <thead>
+              <tr className="text-left text-muted">
+                <th scope="col" className="px-4 py-2 font-medium">Dropped</th>
+                <th scope="col" className="px-4 py-2 font-medium">Read as</th>
+                <th scope="col" className="px-4 py-2 font-medium">From</th>
+                <th scope="col" className="px-4 py-2 font-medium">Document</th>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  <span className="sr-only">Restore</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {((dropped ?? []) as Dropped[]).map((d) => (
+                <tr key={d.id} className="border-t border-divider align-top" data-testid={`dropped-${d.id}`}>
+                  <td className="whitespace-nowrap px-4 py-2 tabular-nums">{formatDateTime(d.discarded_at)}</td>
+                  <td className="px-4 py-2">{DOC_TYPE_TEXT[d.doc_type ?? ""] ?? "Not an invoice"}</td>
+                  <td className="break-words px-4 py-2">
+                    {d.supplier_name_raw ?? <span className="text-muted">not read</span>}
+                    {d.invoice_number ? <span className="text-muted"> · {d.invoice_number}</span> : null}
+                  </td>
+                  <td className="px-4 py-2">
+                    <a href={`/api/invoices/${d.id}/file`} target="_blank" rel="noreferrer">
+                      Open
+                    </a>
+                  </td>
+                  <td className="px-4 py-2 text-right">
+                    <RestoreDroppedButton invoiceId={d.id} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
 
       <section aria-label="Recent emails" className="rounded-panel border border-line bg-surface">

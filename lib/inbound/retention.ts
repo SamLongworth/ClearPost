@@ -6,7 +6,8 @@ import { PersistenceError } from "@/lib/jobs/errors";
   What email intake keeps, and for how long (docs/inbound-email.md, "What is kept and for how long"):
     - subject, message text and headers: never stored;
     - attachments that are not accepted (wrong type, too large, over a limit): never stored;
-    - attachments the reading flow says are not invoices: deleted when they are dropped;
+    - attachments the reading flow says are not invoices: kept 30 days so an admin can restore them, then deleted
+      by the invoice retention job (modules/ap/pipeline/retention.ts, DROPPED_KEEP_DAYS), whatever RETENTION_MODE;
     - the sender's address on the inbound log: cleared after SENDER_DAYS;
     - Gmail forwarding confirmation codes: deleted after CODE_DAYS.
   Runs in the daily retention job, for one tenant at a time. Unlike invoice files, this is not affected by

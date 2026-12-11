@@ -22,6 +22,7 @@ import { INVOICE_BUCKET } from "@/lib/storage/invoices";
 import { runCheck } from "@/modules/ap/pipeline/check";
 import { runExtract } from "@/modules/ap/pipeline/extract";
 import { runIntake } from "@/modules/ap/pipeline/intake";
+import { runRetention } from "@/modules/ap/pipeline/retention";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -232,7 +233,7 @@ async function throughReading(tenantId: string, invoiceId: string, raw: Record<s
 }
 
 describe("not an invoice", () => {
-  it("an emailed statement is dropped after reading: closed, hidden, file and bank details deleted, logged, nothing left for approval", async () => {
+  it("an emailed statement is dropped after reading: closed, hidden, bank details deleted, file kept 30 days, logged, nothing left for approval", async () => {
     const t = await newTenant("statement");
     const msg = `int-${randomUUID()}`;
     await deliver(t.token, msg, { Attachments: [attachment("statement.pdf", await pdfSaying(["STATEMENT OF ACCOUNT", "Balance brought forward 1,234.00"]))] });
@@ -241,17 +242,53 @@ describe("not an invoice", () => {
     await throughReading(t.id, id, { doc_type: "statement", ...blank, supplier_name: "Brightwell Packaging Ltd", bank: { sort_code: "11-22-33", account_number: "12345678", iban: "" }, confidence });
 
     const { data: inv } = await service.from("invoices").select("status, discarded_at, discard_reason, file_path, file_deleted_at").eq("id", id).single();
-    expect(inv).toMatchObject({ status: "rejected", file_path: null, discard_reason: expect.stringMatching(/^Not an invoice/) });
+    // The file is kept for 30 days so an admin can restore it (decided 11 December 2026, migration 0052).
+    expect(inv).toMatchObject({ status: "rejected", file_path: `${t.id}/${id}`, file_deleted_at: null, discard_reason: expect.stringMatching(/^Not an invoice/) });
     expect(inv!.discarded_at).not.toBeNull();
-    expect(inv!.file_deleted_at).not.toBeNull();
-    expect((await service.storage.from(INVOICE_BUCKET).download(`${t.id}/${id}`)).error).not.toBeNull();
+    expect((await service.storage.from(INVOICE_BUCKET).download(`${t.id}/${id}`)).error).toBeNull();
     expect((await service.from("invoice_bank_details").select("invoice_id", { count: "exact", head: true }).eq("invoice_id", id)).count).toBe(0);
-    expect((await events(t.id, id)).map((e) => e.event_type)).toEqual(expect.arrayContaining(["invoice.discarded", "invoice.file_deleted"]));
+    expect((await events(t.id, id)).map((e) => e.event_type)).toEqual(expect.arrayContaining(["invoice.discarded"]));
     const received = (await events(t.id, id)).find((e) => e.event_type === "invoice.received");
     expect((received!.detail as { summary: string }).summary).toBe("Invoice received by email. 1 page."); // never reads as an upload
     expect((await service.from("jobs").select("id", { count: "exact", head: true }).eq("tenant_id", t.id).in("type", ["invoice.check", "invoice.post"])).count).toBe(0);
     // Hidden: not in the open queue, and not a search result (the search filters discarded_at).
     expect((await service.from("invoices").select("id").eq("tenant_id", t.id).is("discarded_at", null)).data).toEqual([]);
+  });
+
+  it("a restored document is treated as an invoice: read again (no new AI cost), never dropped again, sent to the checks", async () => {
+    const t = await newTenant("restore");
+    const msg = `int-${randomUUID()}`;
+    await deliver(t.token, msg, { Attachments: [attachment("letter.pdf", await pdfSaying(["Covering letter", "Invoice INV-77 enclosed, total 120.00"]))] });
+    const id = invoiceIdFor(t.id, msg, 0);
+    cleanup.push(`${t.id}/${id}`);
+    const rec = await throughReading(t.id, id, { doc_type: "other", ...blank, supplier_name: "Brightwell Packaging Ltd", invoice_number: "INV-77", gross: 120, confidence });
+    expect((await service.from("invoices").select("discarded_at").eq("id", id).single()).data!.discarded_at).not.toBeNull();
+    const callsBefore = rec.calls.length;
+    // As restore_dropped_invoice leaves it (the function itself is covered by database test 350).
+    expect((await service.from("invoices").update({ status: "extracting", discarded_at: null, discard_reason: null, error: null, restored_at: new Date().toISOString() }).eq("id", id)).error).toBeNull();
+    await runExtract(service, id, t.id, { provider: rec.provider, guardFor: () => new RunSpendGuard(10), bankHashKey: randomBytes(32), keyring, usdGbpRate: 0.8 });
+    const { data: inv } = await service.from("invoices").select("status, doc_type, discarded_at, invoice_number").eq("id", id).single();
+    expect(inv).toMatchObject({ status: "needs_review", doc_type: "invoice", discarded_at: null, invoice_number: "INV-77" });
+    expect(rec.calls.length).toBe(callsBefore); // the stored reading was reused
+    expect((await service.from("jobs").select("id", { count: "exact", head: true }).eq("tenant_id", t.id).eq("type", "invoice.check")).count).toBe(1);
+  });
+
+  it("a dropped document's file is deleted 30 days after it was dropped, even when invoice retention is a dry run", async () => {
+    const t = await newTenant("dropexpiry");
+    const msg = `int-${randomUUID()}`;
+    await deliver(t.token, msg, { Attachments: [attachment("remittance.pdf", await pdfSaying(["REMITTANCE ADVICE", "Paid 1,234.00"]))] });
+    const id = invoiceIdFor(t.id, msg, 0);
+    cleanup.push(`${t.id}/${id}`);
+    await throughReading(t.id, id, { doc_type: "other", ...blank, supplier_name: "Brightwell Packaging Ltd", confidence });
+    const { data: dropped } = await service.from("invoices").select("discarded_at").eq("id", id).single();
+    const day29 = new Date(new Date(dropped!.discarded_at as string).getTime() + 29 * 86_400_000);
+    expect((await runRetention(service, t.id, { mode: "dry-run", now: day29 })).deleted).toBe(0);
+    const day31 = new Date(new Date(dropped!.discarded_at as string).getTime() + 31 * 86_400_000);
+    expect((await runRetention(service, t.id, { mode: "dry-run", now: day31 })).deleted).toBe(1);
+    expect((await service.from("invoices").select("file_path, file_deleted_at").eq("id", id).single()).data).toMatchObject({ file_path: null });
+    expect((await service.storage.from(INVOICE_BUCKET).download(`${t.id}/${id}`)).error).not.toBeNull();
+    const { data: trail } = await service.from("invoice_events").select("detail").eq("invoice_id", id).eq("event_type", "invoice.file_deleted");
+    expect((trail![0].detail as { summary: string }).summary).toContain("30 days after it was dropped");
   });
 });
 
