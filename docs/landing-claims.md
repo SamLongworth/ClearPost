@@ -1,12 +1,26 @@
 # Landing page claims register
 
-> The register for the page as it is now (2026-12-11, second revision) is the first section below. The sections after it were written for
+> The register for the page as it is now (2026-12-11, third revision) is the first section below. The sections after it were written for
 > the earlier pages and stay as the record.
 
 Spec: `docs/LANDING_PAGE_SPEC.md` section 0.3. One row per factual claim in the spec's copy, the feature behind it, and
 its status as of 2026-12-02. Status: **built** (in code and tested), **partly** (some of the claim is true),
 **not built** (not true today), **verify** (code suggests yes, but it needs a live check or a decision).
 Nothing here changes copy; gaps are reported, not hidden.
+
+## The page as revised on 2026-12-11, third revision: centred hero, check list, bold key phrases
+
+No claim changed. The feature rows' words (F1 to F12 below) are unchanged; only some phrases are set in bold. The hero
+copy was reworded by the owner, with the same claims:
+
+| # | Sentence | In the app today? | Verified by | Status |
+| --- | --- | --- | --- | --- |
+| H1 | "Supplier invoices, collected, checked and approved before they reach Xero." (headline) | Yes: collected (email intake and upload, F1), checked (the five checks, F6), approved before Xero (F10) | As F1, F6 and F10 | built |
+| H2 | "It reads invoices from your mailbox, flags changed bank details and holds each one for approval. Nothing posts to Xero until it is approved." (sub-headline) | Yes: as R2 to R4 in the first 2026-12-11 section (only a comma removed) | as there | built |
+| H3 | Product image: AFM-0198's check list, four passed and the bank check failed, caption "Sample invoice AFM-0198, held by the bank check." | Yes: the app's own `ChecksPanel` with the seeded sample's checks; the app has no two-column on-file versus invoice view | As F6 and F7; `tests/marketing/fragment.spec.ts` | built |
+
+The sections below (from "The page as revised on 2026-12-11 (second revision)") still hold for the feature rows (F1
+to F12), the Xero line, the buttons and the security line. F13 (the banner caption) is replaced by H3.
 
 ## The page as revised on 2026-12-11 (second revision): text-only feature rows
 

@@ -104,7 +104,7 @@
   border: 0;
 }
 
-/* Header: the logo, and nothing else */
+/* Header: the logo, and nothing else. A placeholder text wordmark, 24 px, with 20 px above and below. */
 .mk-header {
   background: #fff;
   border-bottom: 1px solid #e2e5e9;
@@ -112,17 +112,22 @@
 .mk-header-row {
   display: flex;
   align-items: center;
-  height: 48px;
+  padding-top: 20px;
+  padding-bottom: 20px;
 }
-@media (min-width: 640px) {
-  .mk-header-row {
-    height: 64px;
-  }
-}
-.mk-wordmark-link {
+.mk .mk-wordmark-link {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 24px;
+  color: #14181f;
+  text-decoration: none;
+}
+.mk-wordmark {
+  font-size: 24px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #14181f;
 }
 
 /* Button */
@@ -153,90 +158,75 @@
   cursor: not-allowed;
 }
 
-/* The sign-up block: headline, sub-headline, form, bullets, product image */
+/* The sign-up block: one centred column (760 px), the headline, sub-headline and form row, then the wide image */
 .mk-signup {
-  padding: 16px 0 40px;
+  padding: 24px 0 48px;
 }
 @media (min-width: 640px) {
   .mk-signup {
-    padding: 40px 0 56px;
+    padding: 64px 0 72px;
   }
 }
-.mk-signup-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-@media (min-width: 640px) {
-  .mk-signup-grid {
-    gap: 24px;
-  }
+.mk-signup-head,
+.mk-signup-form {
+  max-width: 760px;
+  margin: 0 auto;
 }
 .mk-signup-head {
-  max-width: 1120px;
+  text-align: center;
 }
 .mk .mk-signup-title {
-  font-size: 28px;
-  line-height: 32px;
+  font-size: 30px;
+  line-height: 36px;
   text-wrap: balance;
 }
 .mk .mk-signup-sub {
-  margin-top: 10px;
-  max-width: 760px;
-  font-size: 16px;
-  line-height: 24px;
+  margin: 12px auto 0;
+  font-size: 17px;
+  line-height: 26px;
   color: #3a4350;
+  text-wrap: pretty;
+}
+.mk-signup-form {
+  margin-top: 24px;
 }
 @media (min-width: 640px) {
   .mk .mk-signup-title {
-    font-size: 44px;
+    font-size: 40px;
     line-height: 48px;
   }
   .mk .mk-signup-sub {
     margin-top: 16px;
-    font-size: 19px;
+    font-size: 18px;
     line-height: 28px;
+  }
+  .mk-signup-form {
+    margin-top: 32px;
   }
 }
 @media (min-width: 1024px) {
-  .mk-signup-grid {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-areas:
-      "head media"
-      "form media";
-    column-gap: 48px;
-    row-gap: 28px;
-    align-items: start;
-  }
+  /* 48 px on two lines needs more than 760 px: the headline alone may use the image's 960 px. */
   .mk-signup-head {
-    grid-area: head;
-  }
-  .mk-signup-form {
-    grid-area: form;
-    max-width: 440px;
-  }
-  .mk-sample-figure {
-    grid-area: media;
+    max-width: 960px;
   }
   .mk .mk-signup-title {
-    font-size: 44px;
-    line-height: 50px;
+    font-size: 48px;
+    line-height: 56px;
   }
   .mk .mk-signup-sub {
-    font-size: 20px;
-    line-height: 30px;
-  }
-}
-@media (min-width: 1280px) {
-  .mk-signup-grid {
-    grid-template-columns: minmax(0, 1fr) 420px;
-    column-gap: 72px;
+    max-width: 760px;
   }
 }
 
-/* The product image: the app's flagged-invoice banner, live, whole, with its own border and nothing around it */
+/* The product image: the flagged invoice's checks, live, whole, its own 1 px border and nothing around it */
 .mk .mk-sample-figure {
-  margin: 0;
+  max-width: 960px;
+  margin: 40px auto 0;
+}
+@media (min-width: 640px) {
+  .mk .mk-sample-figure {
+    margin-top: 56px;
+  }
 }
 .mk-sample-figure .mk-sample {
   margin-bottom: 8px;
@@ -375,7 +365,6 @@
   width: 100%;
 }
 .mk .mk-reply {
-  margin-top: -6px;
   color: #3a4350;
 }
 .mk .mk-form-note {
@@ -387,6 +376,45 @@
 .mk .mk-guarantee {
   margin-top: 16px;
   color: #3a4350;
+}
+/* The form row: work email, accounting system and the button side by side from 640 px; stacked below that */
+.mk-form-row {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 640px) {
+  .mk-form-row {
+    grid-template-columns: minmax(0, 1fr) 200px auto;
+    align-items: start;
+  }
+  .mk-form-submit {
+    padding-top: 28px; /* the label's line and gap, so the button lines up with the boxes */
+  }
+  .mk-form-row .mk-btn {
+    width: auto;
+    height: 46px; /* the boxes' height: 24 px of text, 10 px padding and a 1 px border each side */
+  }
+}
+/* "Add a phone number or note": a small disclosure link that opens the optional fields */
+.mk-more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #23407a;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  list-style: none;
+}
+.mk-more summary::-webkit-details-marker {
+  display: none;
+}
+.mk-more-fields {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
 }
 .mk-hp {
   position: absolute;
@@ -431,6 +459,14 @@
   font-size: 17px;
   line-height: 28px;
   color: #3a4350;
+}
+.mk .mk-feature-row p + p {
+  margin-top: 12px;
+}
+/* Key phrases: semibold in the text colour, nothing else (no colour, no underline) */
+.mk .mk-feature-row strong {
+  font-weight: 600;
+  color: #14181f;
 }
 @media (min-width: 1024px) {
   .mk-feature-row {

@@ -1,7 +1,8 @@
 # Clearpost marketing site: build spec
 
 The public site at `/` (signed-out visitors) and `/privacy`. Rewritten on 2026-12-09 as a minimal sign-up page and
-revised twice on 2026-12-11 (plain headline, the bank-check banner as the one product image, four text-only feature rows). The earlier page (hero, ticker, animated feature tiles,
+revised three times on 2026-12-11 (finally: one centred column, a form row, the flagged invoice's check list as the one product
+image, four text-only feature rows with their key phrases in bold). The earlier page (hero, ticker, animated feature tiles,
 security section) is recoverable from the git tag `landing-before-simplify`; its design history is in
 `docs/LANDING_REDESIGN.md`. The claims and what backs them are in `docs/landing-claims.md`, the walkthrough requests in
 `docs/leads.md`. This file says what the site is and the rules it keeps.
@@ -17,11 +18,11 @@ feature rows show the app itself, then a second way to the form.
 
 ### 0.2 Hard rules
 - Black and white. Background white; text #14181F, then #3A4350 and #5B6572; 1px #E2E5E9 borders. The ink blue #23407A
-  appears only on the primary button, links, keyboard focus rings and the logo image; at most two ink blue links in text
-  (the privacy policy link beside the form and in the footer). The second button is a link styled as the primary button. No other colour block, no gradient, no shadow, no emoji.
+  appears only on the primary button, links and keyboard focus rings; at most three ink blue links in text (the privacy
+  policy link beside the form and in the footer, and the "Add a phone number or note" disclosure). The second button is a link styled as the primary button. No other colour block, no gradient, no shadow, no emoji.
   Two small bends, both on form controls and both measured: their borders are #5B6572 (so the box is visible, 3:1) and
-  an invalid field's border is #14181F. The product image is the app itself and keeps its colours (the flagged
-  banner's red). It is the only graphic on the page besides the logo.
+  an invalid field's border is #14181F. The product image is the app itself and keeps its colours (the result chips'
+  green and red). It is the only graphic on the page; the logo is, for now, a text wordmark.
 - No animation or motion of any kind: no ticker, no animated tiles, no pause control, no transition, no smooth
   scrolling, no video. Everything is static. `tests/marketing/landing.spec.ts` checks it.
 - Type: Inter 400, 500 and 600. Body copy 16 px or more; nothing anywhere under 14 px.
@@ -65,36 +66,39 @@ A production build fails while any of these is outstanding (section 9). Staging 
 
 ## 1. Page structure
 
-`/`, in this order (the header and footer come from `components/marketing/MarketingFrame.tsx`). Revised 2026-12-11.
+`/`, in this order (the header and footer come from `components/marketing/MarketingFrame.tsx`). Revised 2026-12-11, third revision.
 
-1. **Header**: the logo, linking to the top. Nothing else.
-2. **Headline** (a plain description, not a pitch; not to be changed without telling the owner): "Clearpost collects,
-   checks and routes supplier invoices for approval before they reach Xero."
-3. **Sub-headline**: "It reads invoices from your mailbox, flags changed bank details, and holds each one for
-   approval. Nothing posts to Xero until it is approved." (The owner's wording said "suggests who should approve each
-   one"; the app does not suggest approvers, so that clause is replaced: `docs/landing-claims.md`.)
-4. **The form** (section 7), with the **product image** (section 6) beside it from 1024 px and after it below that.
-5. **Feature rows** (section 5): four rows of text, a hairline apart. No images, cards or icons.
-6. **The Xero line**: "Connected to your Xero within 48 hours of you saying yes.", then a second "Book my 20-minute
+1. **Header**: a placeholder text wordmark, "Clearpost" in Inter 600 at 24 px with 20 px above and below, linking to the
+   top. Nothing else. The final logo replaces it.
+2. **Headline** (a plain description, not a pitch; not to be changed without telling the owner): "Supplier invoices,
+   collected, checked and approved before they reach Xero."
+3. **Sub-headline**: "It reads invoices from your mailbox, flags changed bank details and holds each one for approval.
+   Nothing posts to Xero until it is approved."
+4. **The form** (section 7): one row of work email, accounting system and the button, then the reply line, the "Add a
+   phone number or note" disclosure and the privacy note.
+5. **The product image** (section 6), wide, below the form.
+6. **Feature rows** (section 5): four rows of text, a hairline apart. No images, cards or icons.
+7. **The Xero line**: "Connected to your Xero within 48 hours of you saying yes.", then a second "Book my 20-minute
    walkthrough" button, a link to `#walkthrough` (the form). No smooth scrolling.
-7. **A client quote**: nothing unless `MARKETING_PROOF_QUOTE_ENABLED` is on and `PROOF_QUOTE` is filled in.
-8. **One security line**: "Security. Two-step verification for every user, each client's data kept separate, and an
+8. **A client quote**: nothing unless `MARKETING_PROOF_QUOTE_ENABLED` is on and `PROOF_QUOTE` is filled in.
+9. **One security line**: "Security. Two-step verification for every user, each client's data kept separate, and an
    append-only audit log of every action." plus the ICO and insurance statements only when their flags are on.
-9. **Footer**: the privacy policy link, then the company's details (company name, number, registered office, contact
+10. **Footer**: the privacy policy link, then the company's details (company name, number, registered office, contact
    email; the ICO number only with its flag) and the Xero trademark statement.
 
 ## 2. Layout and type
-- A 1200 px container (20, 32 and 40 px side padding by width). Under 1024 px one column: headline, sub-headline, form,
-  product image. From 1024 px two columns: headline, sub-headline and form on the left (the form 440 px at most), the product
-  image on the right, top-aligned with the headline.
-- Headline 28 / 44 / 44 px, weight 600; sub-headline 16 / 19 / 20 px; body 16 px or more. The smallest text is 14 px
-  (captions, the privacy note, the footer, the "Sample data" label).
-- First screen: the headline, sub-headline, form and button are above the fold at 1440 x 900 and 390 x 844
+- A 1200 px container (20, 32 and 40 px side padding by width). The hero is one centred column: the headline and
+  sub-headline centred, the sub-headline and form 760 px wide at most, the product image 960 px at most. The headline
+  may use 960 px from 1024 px: at 48 px it does not fit on two lines in 760 px.
+- Headline 30 / 40 / 48 px (line height 36 / 48 / 56), weight 600, two lines from 1024 px. Sub-headline 17 / 18 px on
+  26 / 28 px, #3A4350. Body 16 px or more. The smallest text is 14 px (captions, the privacy note, the disclosure link,
+  the footer, the "Sample data" label).
+- First screen: the logo, headline, sub-headline and form row are above the fold at 1440 x 900 and 390 x 844
   (`tests/marketing/landing.spec.ts`).
 
 ## 5. Feature rows
-Four rows (`components/marketing/features/FeatureRows.tsx`), text only: no cards, boxes, icons or images. A 1 px
-#E2E5E9 hairline between rows and 72 px of space above and below each. From 1024 px the title sits in the left third
+Four rows (`components/marketing/features/FeatureRows.tsx`), text only: no cards, boxes, icons or images.
+A 1 px #E2E5E9 hairline between rows and 72 px of space above and below each. From 1024 px the title sits in the left third
 (24 px, weight 600) and the description in the right two thirds (17 px, line height 28); below that they stack.
 
 | Row | Title | Description |
@@ -104,24 +108,38 @@ Four rows (`components/marketing/features/FeatureRows.tsx`), text only: no cards
 | 3 | Approved by the right person | Each invoice is approved by a named person: an approver in Clearpost, or a budget holder you send it to in the portal. They approve or reject it with the invoice and its checks in front of them. Nothing goes to Xero until it is approved, and then it is created as a draft bill. |
 | 4 | A record of every step | Every action, from the invoice arriving to the approval, is written to an audit trail that can't be edited. Export it as a file when your accountant or auditor asks. |
 
+**Key phrases** are set in semibold (600) in the text colour #14181F, as `<strong>`: no other colour, no underline, no
+change to the words. Row 2's description is two paragraphs (split before "If the bank details differ"), so no
+paragraph has more than four. The phrases are listed with each row in `FeatureRows.tsx`:
+
+- Row 1: "nobody has to type them in", "marked for a person to check", "A repeat of an earlier invoice is flagged", "set aside".
+- Row 2: "a duplicate", "the supplier match Xero", "net plus VAT equal gross", "the bank details match the supplier's
+  record", "the invoice is held", "confirm with the supplier by phone".
+- Row 3: "a named person", "approve or reject", "Nothing goes to Xero until it is approved", "a draft bill".
+- Row 4: "an audit trail that can't be edited", "Export it as a file".
+
 Several of the owner's sentences were reworded to what the app does (the approver suggestion does not exist,
 duplicates are flagged rather than set aside, only emailed non-invoices are set aside, and so on): each change and its
 reason is in `docs/landing-claims.md`.
 
 ## 6. The product image
-The app's red "Bank details differ" banner (`InvoiceBanner`) with the fixture invoice AFM-0198
-(`components/marketing/SampleInvoice.tsx`, `fragments/ProductFragment.tsx`): one element, whole, with its own 1 px
-border and nothing around it (no mat, no panel). The app has no view comparing the account on file with the invoice's
-(stored accounts are keyed hashes), so the banner is shown alone. Rendered live and magnified with CSS zoom so its 13 px
-text reads at 16 px, sharp at any density. Static, inert, hidden from screen readers, labelled "Sample data", with the
-one-line caption "Sample invoice AFM-0198, held by the bank check." In the right-hand column from 1024 px (340 px wide,
-420 px from 1280), top-aligned with the headline; after the form below that. No requests are made.
+The app's own check list (`ChecksPanel`) for the fixture invoice AFM-0198 (`components/marketing/SampleInvoice.tsx`,
+`fragments/ProductFragment.tsx`): all five checks, every row whole, the bank check failed with its reason. The app has
+no view that shows the account on file beside the invoice's (stored accounts are keyed hashes), so, as the owner's
+brief allowed, the check list is shown instead of a two-column comparison. One element with its own 1 px border and
+nothing around it (no mat, no panel). Rendered live and magnified with CSS zoom so its smallest (12 px) text reads at
+16 px, sharp at any density. Static, inert, hidden from screen readers, labelled "Sample data", with the one-line
+caption "Sample invoice AFM-0198, held by the bank check." Below the form, centred, 960 px wide at most. No requests.
 
 ## 7. Walkthrough form
-Fields: work email (required); phone number (optional, directly below the email, with "If you give a phone number, we'll call you to book in."; 7 to 30 characters of digits, spaces and + ( ) . -); accounting system (required: Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365,
+Layout: from 640 px one row of three controls, work email, accounting system and the button; stacked below that. Under
+it, "We'll reply within 24 hours.", then a small disclosure link, "Add a phone number or note" (a `<details>`, so it
+works without JavaScript), that opens the phone number and comment fields, then the privacy note. An error in either
+optional field opens the disclosure, and the error summary lists fields in the order on screen.
+
+Fields: work email (required); phone number (optional, with "If you give a phone number, we'll call you to book in."; 7 to 30 characters of digits, spaces and + ( ) . -); accounting system (required: Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365,
 Other); "Which system?" (shown and required only for Other, up to 100 characters); "Anything else we should know?"
-(optional, up to 500, with a counter). Button "Book my 20-minute walkthrough"; under it "We'll reply within 24 hours.";
-then the small note: "We use your email and anything you tell us only to respond to this request, and we don't use
+(optional, up to 500, with a counter). Button "Book my 20-minute walkthrough". The small note: "We use your email and anything you tell us only to respond to this request, and we don't use
 cookies or analytics on this page. See our privacy policy." After sending, a plain confirmation in place of the form
 ("We'll reply to <address> within 24 hours."), no redirect. Without JavaScript the form posts normally and the
 endpoint answers with a small HTML page.
@@ -200,10 +218,12 @@ axe at 390, 768, 1024 and 1440 px, and the form's error and Other states.
 ## 14. Tests
 - `npm run test:marketing`: three servers, all production builds. Flags off (`playwright.marketing.config.ts`), the
   company-fact flags on (`*.flags.spec.ts`), and a staging deployment with made-up settings (`*.staging.spec.ts`).
-  `landing.spec.ts`: the words and order, no side paths, the second button, the product image beside the headline and after the
-  form, no other graphics, the feature rows' layout (hairlines, spacing, type, columns), the first screen at 1440 x 900 and 390 x
+  `landing.spec.ts`: the words and order, no side paths, the second button, the header wordmark, the centred column and
+  form row, the disclosure, the product image below the form, no other graphics, the feature rows' layout (hairlines,
+  spacing, type, columns) and bold key phrases (four at most a paragraph), nothing clipped, the first screen at 1440 x 900 and 390 x
   844, no horizontal scroll from 360 to 1440 px, the palette, type, and that nothing moves. `fragment.spec.ts`: the
-  banner whole, 16 px text, live (zoom), nothing around it, one-line caption, inert, no requests. Also the optional phone field, the form and its protections,
+  check list's five rows whole, 16 px text, live (zoom), nothing around it, 960 px at most, one-line caption, inert, no
+  requests. Also the optional phone field, the form and its protections,
   cookies, privacy, axe.
 - Unit: copy rules, flags and the optional blocks, the production check and staging notes, the deployment guard, lead
   validation and tokens, the lead alert.

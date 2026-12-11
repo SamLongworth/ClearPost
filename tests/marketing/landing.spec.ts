@@ -1,16 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { FEATURES } from "@/components/marketing/features/FeatureRows";
 
-// The landing page (docs/LANDING_PAGE_SPEC.md): its words and order, no side paths, the product image beside the
-// form, the feature rows and their captured images, the first screen, no sideways scroll, the palette, and that
-// nothing on it moves.
+// The landing page (docs/LANDING_PAGE_SPEC.md): its words and order, no side paths, the centred hero and form row,
+// the wide product image, the text-only feature rows and their key phrases, the first screen, no sideways scroll,
+// nothing clipped, the palette, and that nothing on it moves.
 
-const HEADLINE = "Clearpost collects, checks and routes supplier invoices for approval before they reach Xero.";
-const SUBLINE = "It reads invoices from your mailbox, flags changed bank details, and holds each one for approval. Nothing posts to Xero until it is approved.";
+const HEADLINE = "Supplier invoices, collected, checked and approved before they reach Xero.";
+const SUBLINE = "It reads invoices from your mailbox, flags changed bank details and holds each one for approval. Nothing posts to Xero until it is approved.";
 
 const SECURITY = "Security. Two-step verification for every user, each client's data kept separate, and an append-only audit log of every action.";
 
-test("the words, and the order: headline, sub-headline, form, product image, feature rows, the Xero line, security, footer", async ({ page }) => {
+test("the words, and the order: headline, sub-headline, form row, product image, feature rows, the Xero line, security, footer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const h1 = page.getByRole("heading", { level: 1 });
@@ -20,7 +20,7 @@ test("the words, and the order: headline, sub-headline, form, product image, fea
   await expect(page.locator(".mk-bullets")).toHaveCount(0);
   await expect(page.locator("main > section").evaluateAll((els) => els.map((e) => e.className))).resolves.toEqual(["mk-signup", "mk-features", "mk-closing", "mk-security-line"]);
   await expect(page.locator(".mk-feature-row h3")).toHaveText(FEATURES.map((f) => f.title));
-  await expect(page.locator(".mk-feature-row p")).toHaveText(FEATURES.map((f) => f.text));
+  await expect(page.locator(".mk-feature-text")).toHaveText(FEATURES.map((f) => f.paragraphs.join("")));
   expect(FEATURES.map((f) => f.title)).toEqual(["Collected from your mailbox", "Checked before you pay", "Approved by the right person", "A record of every step"]);
   await expect(page.locator(".mk-closing-note")).toHaveText("Connected to your Xero within 48 hours of you saying yes.");
   await expect(page.locator(".mk-security-line")).toHaveText(SECURITY);
@@ -67,27 +67,103 @@ test("the second button goes to the form, without smooth scrolling", async ({ pa
   expect(form.y).toBeLessThan(900);
 });
 
-test("the product image sits in the right-hand column, top-aligned with the headline, and after the form on a phone", async ({ page }) => {
+test("one centred column: headline, sub-headline and form row 760 px wide, the image below at 960 px at most", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const form = (await page.locator("form.mk-form").boundingBox())!;
-  const image = (await page.locator(".mk-sample-figure").boundingBox())!;
-  expect(image.x).toBeGreaterThan(form.x + form.width);
-  // Top-aligned with the headline.
-  const h1 = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
-  expect(Math.abs(image.y - h1.y)).toBeLessThanOrEqual(8);
+  await page.evaluate(() => document.fonts.ready);
+  const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
+  const centre = (b: { x: number; width: number }) => b.x + b.width / 2;
+  const [h1, sub, form, image] = await Promise.all(["h1", ".mk-signup-sub", "form.mk-form", ".mk-sample-figure"].map(box));
+  for (const b of [h1, sub, form, image]) expect(Math.abs(centre(b) - 720)).toBeLessThanOrEqual(1);
+  expect(form.width).toBeLessThanOrEqual(760);
+  expect(sub.width).toBeLessThanOrEqual(760);
+  expect(image.width).toBeLessThanOrEqual(960);
+  expect(image.y).toBeGreaterThan(form.y + form.height);
+  // The headline: 48 px on 56 px, weight 600, two lines at most.
+  const t = await page.locator("h1").evaluate((el) => { const s = getComputedStyle(el); return { size: s.fontSize, line: s.lineHeight, weight: s.fontWeight, lines: Math.round(el.getBoundingClientRect().height / parseFloat(s.lineHeight)) }; });
+  expect(t).toEqual({ size: "48px", line: "56px", weight: "600", lines: 2 });
+  expect(await page.locator(".mk-signup-sub").evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight, getComputedStyle(el).color])).toEqual(["18px", "28px", "rgb(58, 67, 80)"]);
+  // The form row: work email, accounting system and the button on one line.
+  const [email, erp, button] = await Promise.all(["#lead-email", "#lead-erp", "form.mk-form button[type=submit]"].map(box));
+  expect(Math.abs(email.y - erp.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(email.y + email.height - (button.y + button.height))).toBeLessThanOrEqual(1);
+  expect(erp.x).toBeGreaterThan(email.x + email.width);
+  expect(button.x).toBeGreaterThan(erp.x + erp.width);
   await expect(page.locator(".mk-sample-figure .mk-sample")).toHaveText("Sample data");
+  // Stacked on a phone, the image after the form.
   await page.setViewportSize({ width: 390, height: 844 });
-  const formPhone = (await page.locator("form.mk-form").boundingBox())!;
-  const imagePhone = (await page.locator(".mk-sample-figure").boundingBox())!;
-  expect(imagePhone.y).toBeGreaterThan(formPhone.y + formPhone.height);
+  const [e2, s2, b2, f2, i2] = await Promise.all(["#lead-email", "#lead-erp", "form.mk-form button[type=submit]", "form.mk-form", ".mk-sample-figure"].map(box));
+  expect(s2.y).toBeGreaterThan(e2.y + e2.height);
+  expect(b2.y).toBeGreaterThan(s2.y + s2.height);
+  expect(i2.y).toBeGreaterThan(f2.y + f2.height);
 });
 
-test("no other graphics: the logo is the only image, and the feature rows are text only, a hairline apart", async ({ page }) => {
+test("the header: a 24 px text wordmark, Inter 600, 20 px above and below, clear of the page edge", async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    await expect(page.locator("img")).toHaveCount(1); // the logo
+    const mark = page.locator(".mk-wordmark");
+    await expect(mark).toHaveText("Clearpost");
+    const r = await mark.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const b = el.getBoundingClientRect();
+      const header = el.closest("header")!.getBoundingClientRect();
+      return { size: s.fontSize, weight: s.fontWeight, transform: s.textTransform, height: b.height, above: b.top - header.top, below: header.bottom - 1 - b.bottom, left: b.left };
+    });
+    expect(r.size).toBe("24px");
+    expect(r.weight).toBe("600");
+    expect(r.transform).toBe("none");
+    expect(r.height).toBeCloseTo(24, 0);
+    expect(r.above).toBeCloseTo(20, 0);
+    expect(r.below).toBeCloseTo(20, 0);
+    expect(r.left).toBeGreaterThanOrEqual(20);
+  }
+});
+
+test("the key phrases are bold: semibold strong elements in the text colour, exactly the agreed words, four at most a paragraph", async ({ page }) => {
+  await page.goto("/");
+  const rows = await page.locator(".mk-feature-row").evaluateAll((els) =>
+    els.map((el) => ({
+      strong: [...el.querySelectorAll("strong")].map((s) => s.textContent),
+      perParagraph: [...el.querySelectorAll("p")].map((p) => p.querySelectorAll("strong").length),
+      styles: [...el.querySelectorAll("strong")].map((s) => { const c = getComputedStyle(s); return [c.fontWeight, c.color, c.textDecorationLine].join(" "); }),
+    })),
+  );
+  expect(rows.map((r) => r.strong)).toEqual([
+    ["nobody has to type them in", "marked for a person to check", "A repeat of an earlier invoice is flagged", "set aside"],
+    ["a duplicate", "the supplier match Xero", "net plus VAT equal gross", "the bank details match the supplier's record", "the invoice is held", "confirm with the supplier by phone"],
+    ["a named person", "approve or reject", "Nothing goes to Xero until it is approved", "a draft bill"],
+    ["an audit trail that can't be edited", "Export it as a file"],
+  ]);
+  for (const r of rows) {
+    expect(r.strong.length).toBeGreaterThan(0);
+    for (const n of r.perParagraph) expect(n).toBeLessThanOrEqual(4);
+    for (const st of r.styles) expect(st).toBe("600 rgb(20, 24, 31) none");
+  }
+  await expect(page.locator("main strong:not(.mk-feature-row strong, .mk-security-line strong)")).toHaveCount(0);
+});
+
+test("nothing is clipped: no element's content is cut off by its own box", async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator(".mk-more summary").click(); // the optional fields too
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".mk *")]
+        .filter((el) => !el.closest(".mk-hp, .mk-visually-hidden") && !el.matches("select, input, textarea, option, br, script, style, noscript"))
+        .filter((el) => { const s = getComputedStyle(el); return (s.overflowX !== "visible" || s.overflowY !== "visible") && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1); })
+        .map((el) => `${el.tagName}.${el.className}`),
+    );
+    expect(clipped, `${width}`).toEqual([]);
+  }
+});
+
+test("no other graphics: no image at all besides the product image, and the feature rows are text only, a hairline apart", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator("img")).toHaveCount(0); // the logo is a text wordmark for now
     await expect(page.locator("main img, main picture, main svg, main video, main canvas")).toHaveCount(0);
     await expect(page.locator("main figure")).toHaveCount(1); // the product image
     await expect(page.locator(".mk-features figure, .mk-features img, .mk-feature-row .mk-sample")).toHaveCount(0);
@@ -127,25 +203,45 @@ test("no other graphics: the logo is the only image, and the feature rows are te
   }
 });
 
-test("the phone number is optional, sits directly below the work email, and says we will call", async ({ page }) => {
+test("the phone number and note sit behind a small disclosure link, closed at first; the phone is optional and says we will call", async ({ page }) => {
   await page.goto("/");
-  const email = (await page.locator("#lead-email").boundingBox())!;
+  const more = page.locator("details.mk-more");
+  await expect(more.locator("summary")).toHaveText("Add a phone number or note");
+  await expect(more).not.toHaveAttribute("open", /.*/);
+  await expect(page.locator("#lead-phone")).toBeHidden();
+  // Under the form row and the reply line.
+  const reply = (await page.locator(".mk-reply").boundingBox())!;
+  expect((await more.boundingBox())!.y).toBeGreaterThan(reply.y);
+  await more.locator("summary").click();
   const phone = page.locator("#lead-phone");
-  const box = (await phone.boundingBox())!;
-  expect(box.y).toBeGreaterThan(email.y + email.height);
-  expect(box.y).toBeLessThan((await page.locator("#lead-erp").boundingBox())!.y);
+  await expect(phone).toBeVisible();
+  await expect(page.locator("#lead-comment")).toBeVisible();
   await expect(phone).not.toHaveAttribute("required", /.*/);
   await expect(page.locator('label[for="lead-phone"]')).toContainText("Optional");
   await expect(page.locator("#lead-phone-hint")).toHaveText("If you give a phone number, we'll call you to book in.");
 });
 
+test("an error in a closed optional field opens the disclosure", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".mk-more summary").click();
+  await page.locator("#lead-phone").fill("abc");
+  await page.locator(".mk-more summary").click(); // closed again, with a bad phone number in it
+  await page.getByLabel("Work email").fill("person@example.co.uk");
+  await page.getByLabel("Accounting system").selectOption("Xero");
+  await page.getByRole("button", { name: "Book my 20-minute walkthrough" }).click();
+  await expect(page.locator("details.mk-more")).toHaveAttribute("open", "");
+  await expect(page.locator("#lead-phone")).toBeVisible();
+  await expect(page.locator("#lead-phone-error")).toBeVisible();
+});
+
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
-  test(`the first screen at ${width} x ${height}: the headline, sub-headline and form with its button, without scrolling`, async ({ page }) => {
+  test(`the first screen at ${width} x ${height}: the logo, headline, sub-headline and form row, without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     for (const [name, locator] of [
+      ["logo", page.locator(".mk-wordmark")],
       ["headline", page.getByRole("heading", { level: 1 })],
       ["sub-headline", page.locator(".mk-signup-sub")],
       ["email field", page.locator("#lead-email")],
@@ -185,7 +281,7 @@ async function colours(page: Page) {
     const label = (el: Element, extra = "") => `${el.tagName.toLowerCase()}.${(el as HTMLElement).className?.toString().split(" ")[0] ?? ""}${extra}`;
     const check = (el: Element, s: CSSStyleDeclaration, extra = "") => {
       const isButton = el.matches(".mk-btn");
-      const isLink = el.matches("a");
+      const isLink = el.matches("a, summary"); // the disclosure link is a <summary>
       const textless = !el.textContent?.trim() && !extra;
       const color = s.color;
       if (!textless || extra) {
@@ -228,12 +324,12 @@ for (const width of [1440, 390]) {
     await page.goto("/");
     const { problems, blueLinks } = await colours(page);
     expect(problems).toEqual([]);
-    expect(blueLinks, "ink blue highlights in text (links)").toBeLessThanOrEqual(2);
+    expect(blueLinks, "ink blue highlights in text (links)").toBeLessThanOrEqual(3); // privacy twice, the disclosure link
     expect(await page.evaluate(() => getComputedStyle(document.querySelector(".mk")!).backgroundColor)).toBe(PALETTE.white);
     // The primary button is the ink blue.
     expect(await page.getByRole("button", { name: "Book my 20-minute walkthrough" }).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(PALETTE.blue);
     // The keyboard focus ring is the ink blue.
-    await page.locator("#lead-phone").focus();
+    await page.locator("#lead-email").focus();
     await page.keyboard.press("Tab");
     expect(await page.locator("#lead-erp").evaluate((el) => getComputedStyle(el).outlineColor)).toBe(PALETTE.blue);
   });

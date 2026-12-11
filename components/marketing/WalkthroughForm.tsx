@@ -6,7 +6,7 @@ import { ERP_OPTIONS, LIMITS, validateLead, type LeadErrors, type LeadField } fr
 
 type Status = "idle" | "sending" | "done";
 
-const ORDER: LeadField[] = ["email", "phone", "erp", "erpOther", "comment"];
+const ORDER: LeadField[] = ["email", "erp", "erpOther", "phone", "comment"]; // the order on screen
 const NOTICE = "Something went wrong and your request wasn't sent. Please try again.";
 
 /**
@@ -28,6 +28,8 @@ export function WalkthroughForm({ token }: { token: string }) {
   const [status, setStatus] = useState<Status>("idle");
   const [failure, setFailure] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState("");
+  // The optional phone and note fields sit behind "Add a phone number or note"; an error in either opens it.
+  const [more, setMore] = useState(false);
   const summary = useRef<HTMLDivElement>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
 
@@ -100,6 +102,7 @@ export function WalkthroughForm({ token }: { token: string }) {
 
   const shown = ORDER.filter((f) => errors[f]);
   const other = values.erp === "Other";
+  const moreOpen = more || !!errors.phone || !!errors.comment;
 
   return (
     <form className="mk-form" aria-label="Book a walkthrough" method="post" action="/api/marketing/lead" noValidate={js} onSubmit={onSubmit}>
@@ -122,79 +125,61 @@ export function WalkthroughForm({ token }: { token: string }) {
         <input id="lead-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
 
-      <div className="mk-field">
-        <label htmlFor="lead-email">Work email</label>
-        <input
-          id="lead-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          maxLength={LIMITS.email}
-          value={values.email}
-          onChange={(e) => set("email", e.target.value)}
-          onBlur={() => blur("email")}
-          aria-invalid={errors.email ? true : undefined}
-          aria-describedby={errors.email ? "lead-email-error" : undefined}
-        />
-        {errors.email && (
-          <p id="lead-email-error" className="mk-error">
-            {errors.email}
-          </p>
-        )}
-      </div>
+      {/* One row from 640 px: work email, accounting system and the button. Stacked below that. */}
+      <div className="mk-form-row">
+        <div className="mk-field">
+          <label htmlFor="lead-email">Work email</label>
+          <input
+            id="lead-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            maxLength={LIMITS.email}
+            value={values.email}
+            onChange={(e) => set("email", e.target.value)}
+            onBlur={() => blur("email")}
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? "lead-email-error" : undefined}
+          />
+          {errors.email && (
+            <p id="lead-email-error" className="mk-error">
+              {errors.email}
+            </p>
+          )}
+        </div>
 
-      <div className="mk-field">
-        <label htmlFor="lead-phone">
-          Phone number <span className="mk-optional">Optional</span>
-        </label>
-        <input
-          id="lead-phone"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          maxLength={LIMITS.phone}
-          value={values.phone}
-          onChange={(e) => set("phone", e.target.value)}
-          onBlur={() => blur("phone")}
-          aria-invalid={errors.phone ? true : undefined}
-          aria-describedby={errors.phone ? "lead-phone-error" : "lead-phone-hint"}
-        />
-        {errors.phone ? (
-          <p id="lead-phone-error" className="mk-error">
-            {errors.phone}
-          </p>
-        ) : (
-          <p id="lead-phone-hint" className="mk-hint">
-            If you give a phone number, we&apos;ll call you to book in.
-          </p>
-        )}
-      </div>
+        <div className="mk-field">
+          <label htmlFor="lead-erp">Accounting system</label>
+          <select
+            id="lead-erp"
+            name="erp"
+            required
+            value={values.erp}
+            onChange={(e) => set("erp", e.target.value)}
+            onBlur={() => blur("erp")}
+            aria-invalid={errors.erp ? true : undefined}
+            aria-describedby={errors.erp ? "lead-erp-error" : undefined}
+          >
+            <option value="">Choose one</option>
+            {ERP_OPTIONS.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+          {errors.erp && (
+            <p id="lead-erp-error" className="mk-error">
+              {errors.erp}
+            </p>
+          )}
+        </div>
 
-      <div className="mk-field">
-        <label htmlFor="lead-erp">Accounting system</label>
-        <select
-          id="lead-erp"
-          name="erp"
-          required
-          value={values.erp}
-          onChange={(e) => set("erp", e.target.value)}
-          onBlur={() => blur("erp")}
-          aria-invalid={errors.erp ? true : undefined}
-          aria-describedby={errors.erp ? "lead-erp-error" : undefined}
-        >
-          <option value="">Choose one</option>
-          {ERP_OPTIONS.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
-        {errors.erp && (
-          <p id="lead-erp-error" className="mk-error">
-            {errors.erp}
-          </p>
-        )}
+        <div className="mk-form-submit">
+          <button type="submit" className="mk-btn" disabled={status === "sending"}>
+            {status === "sending" ? "Sending" : "Book my 20-minute walkthrough"}
+          </button>
+        </div>
       </div>
 
       {other && (
@@ -226,39 +211,67 @@ export function WalkthroughForm({ token }: { token: string }) {
         </div>
       </noscript>
 
-      <div className="mk-field">
-        <label htmlFor="lead-comment">Anything else we should know? <span className="mk-optional">Optional</span></label>
-        <textarea
-          id="lead-comment"
-          name="comment"
-          rows={2}
-          maxLength={LIMITS.comment}
-          value={values.comment}
-          onChange={(e) => set("comment", e.target.value)}
-          onBlur={() => blur("comment")}
-          aria-invalid={errors.comment ? true : undefined}
-          aria-describedby={errors.comment ? "lead-comment-error" : "lead-comment-count"}
-        />
-        {errors.comment ? (
-          <p id="lead-comment-error" className="mk-error">
-            {errors.comment}
-          </p>
-        ) : (
-          <p id="lead-comment-count" className="mk-counter">
-            {values.comment.length} of {LIMITS.comment} characters
-          </p>
-        )}
-      </div>
-
       {failure && (
         <p role="alert" className="mk-error mk-form-failure">
           {failure}
         </p>
       )}
-      <button type="submit" className="mk-btn" disabled={status === "sending"}>
-        {status === "sending" ? "Sending" : "Book my 20-minute walkthrough"}
-      </button>
       <p className="mk-reply">We&apos;ll reply within 24 hours.</p>
+      <details className="mk-more" open={moreOpen} onToggle={(e) => setMore(e.currentTarget.open)}>
+        <summary>Add a phone number or note</summary>
+        <div className="mk-more-fields">
+          <div className="mk-field">
+            <label htmlFor="lead-phone">
+              Phone number <span className="mk-optional">Optional</span>
+            </label>
+            <input
+              id="lead-phone"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              maxLength={LIMITS.phone}
+              value={values.phone}
+              onChange={(e) => set("phone", e.target.value)}
+              onBlur={() => blur("phone")}
+              aria-invalid={errors.phone ? true : undefined}
+              aria-describedby={errors.phone ? "lead-phone-error" : "lead-phone-hint"}
+            />
+            {errors.phone ? (
+              <p id="lead-phone-error" className="mk-error">
+                {errors.phone}
+              </p>
+            ) : (
+              <p id="lead-phone-hint" className="mk-hint">
+                If you give a phone number, we&apos;ll call you to book in.
+              </p>
+            )}
+          </div>
+
+          <div className="mk-field">
+            <label htmlFor="lead-comment">Anything else we should know? <span className="mk-optional">Optional</span></label>
+            <textarea
+              id="lead-comment"
+              name="comment"
+              rows={2}
+              maxLength={LIMITS.comment}
+              value={values.comment}
+              onChange={(e) => set("comment", e.target.value)}
+              onBlur={() => blur("comment")}
+              aria-invalid={errors.comment ? true : undefined}
+              aria-describedby={errors.comment ? "lead-comment-error" : "lead-comment-count"}
+            />
+            {errors.comment ? (
+              <p id="lead-comment-error" className="mk-error">
+                {errors.comment}
+              </p>
+            ) : (
+              <p id="lead-comment-count" className="mk-counter">
+                {values.comment.length} of {LIMITS.comment} characters
+              </p>
+            )}
+          </div>
+        </div>
+      </details>
       <p className="mk-small mk-tertiary mk-form-note">
         We use your email and anything you tell us only to respond to this request, and we don&apos;t use cookies or analytics on this page. See our{" "}
         <Link href="/privacy">privacy policy</Link>.

@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-// The product image (docs/LANDING_PAGE_SPEC.md section 6): the app's own flagged-invoice banner with fixture data,
-// rendered live (zoom, never a bitmap), whole, inert, hidden from screen readers, text 16 px or more, no mat, no box
-// around it, no requests.
+// The product image (docs/LANDING_PAGE_SPEC.md section 6): the app's own check list for the flagged invoice, with
+// fixture data, rendered live (zoom, never a bitmap), every row whole, inert, hidden from screen readers, text 16 px or
+// more, no mat, no box around it, 960 px at most, no requests.
 
 const WIDTHS = [1440, 1280, 1100, 1024, 1023, 768, 640, 600, 390, 360];
 
 for (const width of WIDTHS) {
-  test(`product image at ${width} px: one live banner, whole, inert, 16 px text, nothing around it`, async ({ page }) => {
+  test(`product image at ${width} px: the live check list, every row whole, inert, 16 px text, nothing around it`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
@@ -16,7 +16,8 @@ for (const width of WIDTHS) {
       const view = views[0];
       const frag = view.querySelector<HTMLElement>(".mk-frag")!;
       const scale = Number(frag.dataset.scale);
-      const banner = view.querySelector<HTMLElement>('[role="alert"]')!;
+      const banner = view.querySelector<HTMLElement>('section[aria-label="Checks"]')!;
+      const rows = [...banner.querySelectorAll("li")].map((li) => li.getBoundingClientRect());
       const vr = view.getBoundingClientRect();
       const br = banner.getBoundingClientRect();
       let smallest = Infinity;
@@ -44,6 +45,9 @@ for (const width of WIDTHS) {
         border: parseFloat(bs.borderTopWidth) * scale, // as drawn: zoom scales the layout value
         around,
         text: banner.innerText,
+        rows: rows.length,
+        rowsWhole: rows.every((r) => r.top >= vr.top - 0.5 && r.bottom <= vr.bottom + 0.5),
+        width: view.getBoundingClientRect().width,
       };
     });
     expect(v.count).toBe(1);
@@ -56,7 +60,11 @@ for (const width of WIDTHS) {
     expect(v.clipped).toBe(false);
     expect(v.border).toBeCloseTo(1, 1);
     expect(v.around, "no mat or box around the banner").toEqual([]);
-    expect(v.text).toContain("Bank details differ");
+    expect(v.rows).toBe(5);
+    expect(v.rowsWhole).toBe(true);
+    expect(v.width).toBeLessThanOrEqual(960);
+    expect(v.text).toContain("Bank details match supplier record");
+    expect(v.text).toContain("The bank details differ from the account on file");
   });
 }
 
@@ -76,12 +84,15 @@ test("the product image says what it shows, in one line of text, and carries the
   }
 });
 
-test("the banner is the app's own component, in the app's own colours", async ({ page }) => {
+test("the check list is the app's own component, with the bank check failed in the app's own colours", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
-  const banner = page.locator(".mk-sample-figure .mk-frag-view.mk-at-wide [role='alert']");
-  expect(await banner.getAttribute("class")).toContain("bg-flagged-bg");
-  expect(await banner.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  const checks = page.locator(".mk-sample-figure .mk-frag-view.mk-at-wide section[aria-label='Checks']");
+  await expect(checks.locator("h2")).toHaveText("Checks");
+  await expect(checks.locator("li")).toHaveCount(5);
+  const bank = checks.locator("li", { hasText: "Bank details match supplier record" });
+  await expect(bank.locator("span.inline-block")).toHaveText("Failed");
+  await expect(checks.locator("li span.inline-block", { hasText: "Passed" })).toHaveCount(4);
 });
 
 test("keyboard focus never enters the product image", async ({ page }) => {

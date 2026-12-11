@@ -64,6 +64,7 @@ test("submitting sends the right fields, shows a plain confirmation and does not
   await page.getByLabel("Work email").fill("sam@example.co.uk");
   await page.getByLabel("Accounting system").selectOption("Other");
   await page.getByLabel("Which system?").fill("Pastel");
+  await page.locator(".mk-more summary").click(); // "Add a phone number or note"
   await page.getByLabel(/Phone number/).fill("07700 900123");
   await page.getByLabel(/Anything else/).fill("Mostly PDFs.");
   await page.waitForTimeout(3100); // the form refuses to be filled in faster than this
