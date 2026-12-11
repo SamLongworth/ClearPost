@@ -1,6 +1,6 @@
 # Landing page claims register
 
-> The register for the page as it is now (2026-12-11) is the first section below. The sections after it were written for
+> The register for the page as it is now (2026-12-11, second revision) is the first section below. The sections after it were written for
 > the earlier pages and stay as the record.
 
 Spec: `docs/LANDING_PAGE_SPEC.md` section 0.3. One row per factual claim in the spec's copy, the feature behind it, and
@@ -8,7 +8,47 @@ its status as of 2026-12-02. Status: **built** (in code and tested), **partly** 
 **not built** (not true today), **verify** (code suggests yes, but it needs a live check or a decision).
 Nothing here changes copy; gaps are reported, not hidden.
 
-## The revised page (2026-12-11)
+## The page as revised on 2026-12-11 (second revision): text-only feature rows
+
+This section is the register for the page as it is now and wins over every older section below. The hero copy, form,
+Xero line, buttons, security line and footer are unchanged from the first 2026-12-11 revision (rows R1 to R4 and R10 to
+R14 there still apply). The product image is now only the app's flagged banner, and the feature rows are text only.
+
+**Changed from the owner's wording, because it was not exactly true:**
+
+| Row | Owner's wording | What the page says | Why |
+| --- | --- | --- | --- |
+| 1 | "so nobody has to key anything in" | "so nobody has to type them in. Anything it could not read clearly is marked for a person to check." | A reading can be unsure or fail; then a person checks or enters the figures (needs review, "Some fields were hard to read"). |
+| 1 | "Duplicates and documents that aren't invoices are set aside." | "A repeat of an earlier invoice is flagged, and an emailed document that isn't an invoice, such as a statement, is set aside." | Duplicates are not set aside: the same file is flagged and not read again, and a matching number, or amount and date, fails the duplicate check and flags the invoice. Only EMAILED non-invoices are set aside (kept 30 days, restorable by an admin); an uploaded one goes to review. |
+| 2 | "before it reaches anyone" | "before it can be approved" | The invoice appears in the review queue as it is read; the checks finish before it can be approved, not before anyone can see it. |
+| 2 | four checks listed | five: adds "are the date, VAT rate and currency plausible" | The list read as complete; there are five checks. |
+| 2 | "If the bank details have changed" | "If the bank details differ from the supplier's record" | The check compares with the account on file, not with a history of changes. |
+| 3 | "Each invoice goes to an approver inside the portal, and Clearpost suggests who that should be." | "Each invoice is approved by a named person: an approver in Clearpost, or a budget holder you send it to in the portal." | Nothing suggests an approver. AP approvers approve in the app; only budget holders use the portal, when AP staff send an invoice to them. |
+
+**Hero graphic.** The app has no bank-detail comparison view: stored accounts are keyed hashes, so the app never shows
+"on file" beside "on this invoice". As the brief allowed, the graphic is the app's red "Bank details differ" banner
+alone (`InvoiceBanner`, live, magnified so its 13 px text reads at 16 px).
+
+| # | Sentence | In the app today? | Verified by | Status |
+| --- | --- | --- | --- | --- |
+| F1 | "Supplier invoices arrive in one place." | Yes: emailed and uploaded invoices land in one review queue | `lib/inbound/*`, upload route; `tests/unit/inbound.test.ts`, `tests/unit/intake.test.ts`, `e2e/emailIntake.spec.ts`, `e2e/upload.spec.ts` | built |
+| F2 | "Clearpost reads each one and pulls out the supplier, invoice number, dates, amounts and bank details, so nobody has to type them in." | Yes: the extraction schema reads supplier, number, invoice and due dates, net, VAT, gross, lines and bank details (sort code, account number, IBAN) | `lib/ai/schema.ts`; `tests/unit/aiExtract.test.ts`, `tests/unit/aiCore.test.ts` | built |
+| F3 | "Anything it could not read clearly is marked for a person to check." | Yes: low confidence or reading problems make the sanity check warn, so the invoice needs review | `lib/checks/engine.ts` (`PROBLEM_REASONS`); `tests/unit/checks.test.ts`, `tests/unit/aiExtract.test.ts` | built |
+| F4 | "A repeat of an earlier invoice is flagged" | Yes: the same file is flagged at intake and not read again; the same supplier and number, or the same supplier, gross and an invoice date within 3 days, fails the duplicate check | `modules/ap/pipeline/intake.ts`, `findDuplicate`; `tests/unit/intake.test.ts`, `tests/unit/checks.test.ts` | built |
+| F5 | "and an emailed document that isn't an invoice, such as a statement, is set aside." | Yes: an emailed statement or other document is dropped from the queue after reading and kept 30 days, restorable by an admin (migration 0052) | `modules/ap/pipeline/extract.ts` (`discardNotInvoice`); `tests/unit/inbound.test.ts`, `tests/integration/inbound.int.test.ts`, `350_dropped_documents.test.sql`, `e2e/emailIntake.spec.ts` | built |
+| F6 | "Every invoice goes through the same checks before it can be approved: is it a duplicate, does the supplier match Xero, does net plus VAT equal gross, do the bank details match the supplier's record, and are the date, VAT rate and currency plausible." | Yes: the five checks; approval is possible only from the statuses the checks set | `lib/checks/engine.ts`; status guard (migration 0024), `approve_invoice()`; `tests/unit/checks.test.ts`, `130_status_bypass.test.sql`, `140_approval.test.sql` | built |
+| F7 | "If the bank details differ from the supplier's record, the invoice is held and you're told to confirm with the supplier by phone, using a number you already hold." | Yes: the bank check fails, the invoice is flagged with that sentence, and it cannot be approved until an admin verifies the details | Bank comparison: see the first 2026-12-11 section; `approval_blocker()`; `tests/unit/checks.test.ts`, `tests/unit/bankHoldApproveButton.test.ts`, `160_bank_verification.test.sql`, `e2e/bank.spec.ts` | built |
+| F8 | "Each invoice is approved by a named person: an approver in Clearpost, or a budget holder you send it to in the portal." | Yes: approval is recorded against the person; AP staff can send an invoice to a department budget holder, who decides in the portal | `invoice_approvals`; `140_approval.test.sql`, `180_department_approval.test.sql`, `e2e/portal.spec.ts` | built |
+| F9 | "They approve or reject it with the invoice and its checks in front of them." | Yes: the invoice page shows the document and checks with Approve and Reject; the portal shows the document, checks and the decision | `modules/ap/components/DecisionPanel.tsx`, `modules/portal/components/PortalInvoice.tsx` (`PortalChecks`, `PortalDecision`); `e2e/portal.spec.ts` | built |
+| F10 | "Nothing goes to Xero until it is approved, and then it is created as a draft bill." | Yes: posting starts only from approved; the bill is created in Xero as a draft. Posting to a client's real Xero is switched on per client by the operator | `150_posting.test.sql`, `tests/unit/xeroPosting.test.ts` | built (live posting per client) |
+| F11 | "Every action, from the invoice arriving to the approval, is written to an audit trail that can't be edited." | Yes: append-only invoice events from arrival onwards, with who and when | `invoice_events_immutable` trigger; `040_invoice_events.test.sql` | built |
+| F12 | "Export it as a file when your accountant or auditor asks." | Yes: CSV download and a print view of each invoice's trail | `tests/unit/auditExport.test.ts`, `230_audit_export_event.test.sql` | built |
+| F13 | Caption: "Sample invoice AFM-0198, held by the bank check." | Yes: the seeded sample invoice, flagged by the bank check | As F7; `tests/marketing/fragment.spec.ts` | built |
+
+---
+
+## The revised page (2026-12-11, first revision): hero, form and feature rows with images
+
 
 The page as it is now: a plain headline, the form beside the product image, three feature rows with captured app
 screens, the Xero line with a second button, the security line and the footer (`docs/LANDING_PAGE_SPEC.md`). This

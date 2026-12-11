@@ -1,7 +1,7 @@
 # Clearpost marketing site: build spec
 
 The public site at `/` (signed-out visitors) and `/privacy`. Rewritten on 2026-12-09 as a minimal sign-up page and
-revised on 2026-12-11 (plain headline, the product image beside the form, feature rows with captured app screens). The earlier page (hero, ticker, animated feature tiles,
+revised twice on 2026-12-11 (plain headline, the bank-check banner as the one product image, four text-only feature rows). The earlier page (hero, ticker, animated feature tiles,
 security section) is recoverable from the git tag `landing-before-simplify`; its design history is in
 `docs/LANDING_REDESIGN.md`. The claims and what backs them are in `docs/landing-claims.md`, the walkthrough requests in
 `docs/leads.md`. This file says what the site is and the rules it keeps.
@@ -20,8 +20,8 @@ feature rows show the app itself, then a second way to the form.
   appears only on the primary button, links, keyboard focus rings and the logo image; at most two ink blue links in text
   (the privacy policy link beside the form and in the footer). The second button is a link styled as the primary button. No other colour block, no gradient, no shadow, no emoji.
   Two small bends, both on form controls and both measured: their borders are #5B6572 (so the box is visible, 3:1) and
-  an invalid field's border is #14181F. The product image and the feature images are the app itself and keep its
-  colours (the black header band, the status chips).
+  an invalid field's border is #14181F. The product image is the app itself and keeps its colours (the flagged
+  banner's red). It is the only graphic on the page besides the logo.
 - No animation or motion of any kind: no ticker, no animated tiles, no pause control, no transition, no smooth
   scrolling, no video. Everything is static. `tests/marketing/landing.spec.ts` checks it.
 - Type: Inter 400, 500 and 600. Body copy 16 px or more; nothing anywhere under 14 px.
@@ -74,7 +74,7 @@ A production build fails while any of these is outstanding (section 9). Staging 
    approval. Nothing posts to Xero until it is approved." (The owner's wording said "suggests who should approve each
    one"; the app does not suggest approvers, so that clause is replaced: `docs/landing-claims.md`.)
 4. **The form** (section 7), with the **product image** (section 6) beside it from 1024 px and after it below that.
-5. **Feature rows** (section 5): text beside a captured app screen, alternating sides, no cards.
+5. **Feature rows** (section 5): four rows of text, a hairline apart. No images, cards or icons.
 6. **The Xero line**: "Connected to your Xero within 48 hours of you saying yes.", then a second "Book my 20-minute
    walkthrough" button, a link to `#walkthrough` (the form). No smooth scrolling.
 7. **A client quote**: nothing unless `MARKETING_PROOF_QUOTE_ENABLED` is on and `PROOF_QUOTE` is filled in.
@@ -85,45 +85,37 @@ A production build fails while any of these is outstanding (section 9). Staging 
 
 ## 2. Layout and type
 - A 1200 px container (20, 32 and 40 px side padding by width). Under 1024 px one column: headline, sub-headline, form,
-  product image. From 1024 px the headline and sub-headline span the top, with the form (360 px, 440 px from 1280) beside
-  the product image.
-- Headline 28 / 44 / 48 px, weight 600; sub-headline 16 / 19 / 20 px; body 16 px or more. The smallest text is 14 px
-  (captions, the privacy note, the footer, the "Sample data" labels).
+  product image. From 1024 px two columns: headline, sub-headline and form on the left (the form 440 px at most), the product
+  image on the right, top-aligned with the headline.
+- Headline 28 / 44 / 44 px, weight 600; sub-headline 16 / 19 / 20 px; body 16 px or more. The smallest text is 14 px
+  (captions, the privacy note, the footer, the "Sample data" label).
 - First screen: the headline, sub-headline, form and button are above the fold at 1440 x 900 and 390 x 844
   (`tests/marketing/landing.spec.ts`).
 
 ## 5. Feature rows
-Three rows (`components/marketing/features/FeatureRows.tsx`), each a title, one sentence and a captured screen of the
-app labelled "Sample data", with a description in the image's alt text. Text and image alternate sides from 1024 px;
-below that the text comes first.
+Four rows (`components/marketing/features/FeatureRows.tsx`), text only: no cards, boxes, icons or images. A 1 px
+#E2E5E9 hairline between rows and 72 px of space above and below each. From 1024 px the title sits in the left third
+(24 px, weight 600) and the description in the right two thirds (17 px, line height 28); below that they stack.
 
-| Row | Title | Sentence | Image |
-| --- | --- | --- | --- |
-| 1 | Collected from your mailbox | Supplier invoices arrive in one place and are read for you, so nobody keys them in. | CVE-77310's header band ("Arrived: By email from ...") and extracted fields |
-| 2 | Checked before you pay | Bank details are compared with the supplier's account on file, and a change is flagged for review. | AFM-0198's checks, the bank check failed with its reason |
-| 3 | A record of every step | Every action is logged in an audit trail you can export. | CVE-77310's audit trail, with Download CSV and Print view |
+| Row | Title | Description |
+| --- | --- | --- |
+| 1 | Collected from your mailbox | Supplier invoices arrive in one place. Clearpost reads each one and pulls out the supplier, invoice number, dates, amounts and bank details, so nobody has to type them in. Anything it could not read clearly is marked for a person to check. A repeat of an earlier invoice is flagged, and an emailed document that isn't an invoice, such as a statement, is set aside. |
+| 2 | Checked before you pay | Every invoice goes through the same checks before it can be approved: is it a duplicate, does the supplier match Xero, does net plus VAT equal gross, do the bank details match the supplier's record, and are the date, VAT rate and currency plausible. If the bank details differ from the supplier's record, the invoice is held and you're told to confirm with the supplier by phone, using a number you already hold. |
+| 3 | Approved by the right person | Each invoice is approved by a named person: an approver in Clearpost, or a budget holder you send it to in the portal. They approve or reject it with the invoice and its checks in front of them. Nothing goes to Xero until it is approved, and then it is created as a draft bill. |
+| 4 | A record of every step | Every action, from the invoice arriving to the approval, is written to an audit trail that can't be edited. Export it as a file when your accountant or auditor asks. |
 
-The owner's brief had a fourth row, "Approved by the right person" (Clearpost suggests the approver): left out, because
-the app does not suggest approvers. Its text is in `docs/landing-claims.md`, to restore once that is built and tested.
-Row 2's sentence was "compared with what you've paid before": changed, because the check compares with the supplier's
-account on file (admin-verified, else synced from Xero), not with payments.
-
-**The images** are the app's own components (`modules/ap/components/detail/InvoiceDetail.tsx`) with the seeded sample
-organisation's data (`lib/marketing/fixtures.ts`: invented suppliers, the seed's invented users), defined in
-`components/marketing/features/shots.tsx` and captured by `npm run capture:marketing`
-(`tests/marketing/capture/features.capture.tsx`, `playwright.marketing-capture.config.ts`): a production build of the
-landing page supplies the app's styles and fonts, each screen is drawn in a fixed box and screenshotted at the pixel
-ratio it is served for, then saved as WebP in `public/marketing/features`. Two sizes, the same box for every row:
-desktop 560 x 480 (the app at 1.167 times, so its 12 px text shows at 14 px; captured at 2x), phone 350 x 420 (the
-app's own phone size; captured at 3x), chosen with `<picture>` below 640 px. Never scaled up, never stretched
-(`landing.spec.ts` checks the proportions). Loaded lazily. Rerun the capture when the app's screens change.
+Several of the owner's sentences were reworded to what the app does (the approver suggestion does not exist,
+duplicates are flagged rather than set aside, only emailed non-invoices are set aside, and so on): each change and its
+reason is in `docs/landing-claims.md`.
 
 ## 6. The product image
-The app's own banner and checks components with the fixture invoice AFM-0198 (`components/marketing/SampleInvoice.tsx`,
-`fragments/ProductFragment.tsx`), live and static, inert, hidden from screen readers, with a sentence beside it,
-labelled "Sample data". Three crops by width, each cut just below the failed check's title: under 640 px, 243 px wide at
-1.167 times; 640 to 1279 px, 435 px wide at 1.167 times; 1280 px and up, 435 px wide at 1.4 times. Magnified with CSS
-zoom, so the text stays live and sharp. No requests are made.
+The app's red "Bank details differ" banner (`InvoiceBanner`) with the fixture invoice AFM-0198
+(`components/marketing/SampleInvoice.tsx`, `fragments/ProductFragment.tsx`): one element, whole, with its own 1 px
+border and nothing around it (no mat, no panel). The app has no view comparing the account on file with the invoice's
+(stored accounts are keyed hashes), so the banner is shown alone. Rendered live and magnified with CSS zoom so its 13 px
+text reads at 16 px, sharp at any density. Static, inert, hidden from screen readers, labelled "Sample data", with the
+one-line caption "Sample invoice AFM-0198, held by the bank check." In the right-hand column from 1024 px (340 px wide,
+420 px from 1280), top-aligned with the headline; after the form below that. No requests are made.
 
 ## 7. Walkthrough form
 Fields: work email (required); phone number (optional, directly below the email, with "If you give a phone number, we'll call you to book in."; 7 to 30 characters of digits, spaces and + ( ) . -); accounting system (required: Xero, Sage, QuickBooks, NetSuite, Microsoft Dynamics 365,
@@ -208,12 +200,11 @@ axe at 390, 768, 1024 and 1440 px, and the form's error and Other states.
 ## 14. Tests
 - `npm run test:marketing`: three servers, all production builds. Flags off (`playwright.marketing.config.ts`), the
   company-fact flags on (`*.flags.spec.ts`), and a staging deployment with made-up settings (`*.staging.spec.ts`).
-  `landing.spec.ts`: the words and order, no side paths, the second button, the product image beside and after the
-  form, the feature images (served size, proportions, label, description), the first screen at 1440 x 900 and 390 x
+  `landing.spec.ts`: the words and order, no side paths, the second button, the product image beside the headline and after the
+  form, no other graphics, the feature rows' layout (hairlines, spacing, type, columns), the first screen at 1440 x 900 and 390 x
   844, no horizontal scroll from 360 to 1440 px, the palette, type, and that nothing moves. `fragment.spec.ts`: the
-  product image's crops, 14 px text, inert, no requests. Also the optional phone field, the form and its protections,
+  banner whole, 16 px text, live (zoom), nothing around it, one-line caption, inert, no requests. Also the optional phone field, the form and its protections,
   cookies, privacy, axe.
-- `npm run capture:marketing` (not a test): recaptures the feature images.
 - Unit: copy rules, flags and the optional blocks, the production check and staging notes, the deployment guard, lead
   validation and tokens, the lead alert.
 

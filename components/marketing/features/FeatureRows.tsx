@@ -1,16 +1,24 @@
-import { SampleLabel } from "../fragments/ProductFragment";
-import { SHOT_SIZES, SHOTS } from "./shots";
-
-// The feature rows (docs/LANDING_PAGE_SPEC.md section 5): text beside a captured screen of the app, alternating
-// sides from 1024 px, no cards. Every sentence is in docs/landing-claims.md. A row whose claim is not true of the
-// app today is left out (the approver row: Clearpost does not suggest approvers).
+// The feature rows (docs/LANDING_PAGE_SPEC.md section 5): text only, a hairline between rows, the title in the left
+// third and the description in the right two thirds from 1024 px, stacked below that. Every sentence is checked
+// against the app in docs/landing-claims.md.
 export const FEATURES = [
-  { shot: "arrival", title: "Collected from your mailbox", text: "Supplier invoices arrive in one place and are read for you, so nobody keys them in." },
-  { shot: "checks", title: "Checked before you pay", text: "Bank details are compared with the supplier's account on file, and a change is flagged for review." },
-  { shot: "audit", title: "A record of every step", text: "Every action is logged in an audit trail you can export." },
+  {
+    title: "Collected from your mailbox",
+    text: "Supplier invoices arrive in one place. Clearpost reads each one and pulls out the supplier, invoice number, dates, amounts and bank details, so nobody has to type them in. Anything it could not read clearly is marked for a person to check. A repeat of an earlier invoice is flagged, and an emailed document that isn't an invoice, such as a statement, is set aside.",
+  },
+  {
+    title: "Checked before you pay",
+    text: "Every invoice goes through the same checks before it can be approved: is it a duplicate, does the supplier match Xero, does net plus VAT equal gross, do the bank details match the supplier's record, and are the date, VAT rate and currency plausible. If the bank details differ from the supplier's record, the invoice is held and you're told to confirm with the supplier by phone, using a number you already hold.",
+  },
+  {
+    title: "Approved by the right person",
+    text: "Each invoice is approved by a named person: an approver in Clearpost, or a budget holder you send it to in the portal. They approve or reject it with the invoice and its checks in front of them. Nothing goes to Xero until it is approved, and then it is created as a draft bill.",
+  },
+  {
+    title: "A record of every step",
+    text: "Every action, from the invoice arriving to the approval, is written to an audit trail that can't be edited. Export it as a file when your accountant or auditor asks.",
+  },
 ] as const;
-
-const { desktop, phone } = SHOT_SIZES;
 
 export function FeatureRows() {
   return (
@@ -20,24 +28,12 @@ export function FeatureRows() {
           What Clearpost does
         </h2>
         <ol className="mk-feature-rows">
-          {FEATURES.map((f) => {
-            const shot = SHOTS.find((s) => s.name === f.shot)!;
-            return (
-              <li key={f.shot} className="mk-feature-row">
-                <div className="mk-feature-text">
-                  <h3>{f.title}</h3>
-                  <p>{f.text}</p>
-                </div>
-                <figure className="mk-feature-media">
-                  <SampleLabel />
-                  <picture>
-                    <source media="(max-width: 639px)" srcSet={`/marketing/features/${f.shot}-phone.webp`} width={phone.width} height={phone.height} />
-                    <img src={`/marketing/features/${f.shot}-desktop.webp`} width={desktop.width} height={desktop.height} alt={shot.alt} loading="lazy" decoding="async" />
-                  </picture>
-                </figure>
-              </li>
-            );
-          })}
+          {FEATURES.map((f) => (
+            <li key={f.title} className="mk-feature-row">
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+            </li>
+          ))}
         </ol>
       </div>
     </section>

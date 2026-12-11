@@ -2,8 +2,7 @@
 // (supabase/seed.sql: Hartley & Webb Ltd and its invented suppliers), so no name or figure is real. The fragments
 // pass it through the app's own view functions (modules/ap/detail.ts), exactly as the screens do with database rows.
 // Dates are fixed, so the page renders the same on every request.
-import { formatActivityTime, formatDateTime } from "@/lib/format";
-import { arrivalText, auditLine, detailChecks, extractedFields, type AuditEvent, type DetailInvoice } from "@/modules/ap/detail";
+import { detailChecks, extractedFields, type DetailInvoice } from "@/modules/ap/detail";
 import { STATUS_DISPLAY } from "@/modules/ap/status";
 
 /** Sample invoice AFM-0198: the bank details on the invoice differ from the account on file. */
@@ -54,51 +53,4 @@ export const FLAGGED_INVOICE = {
   checks: flaggedChecks.checks,
   // The display the app stores for bank details read from an invoice (lib/crypto/bank.ts).
   fields: extractedFields(flaggedRow, "Sort code 20-41-77, account ending 4409"),
-} as const;
-
-/** Sample invoice CVE-77310 from Calder Valley Energy: arrived by email, read, checked and ready. */
-const emailedRow: DetailInvoice = {
-  status: "ready",
-  supplier_name_raw: "Calder Valley Energy",
-  invoice_number: "CVE-77310",
-  invoice_date: "2026-12-01",
-  due_date: "2026-12-10",
-  currency: "GBP",
-  net: 862.4,
-  vat: 43.12,
-  gross: 905.52,
-  extraction: { confidence: { supplier_name: 99, invoice_number: 98, invoice_date: 97, due_date: 95, net: 96, vat: 96, gross: 98 } },
-};
-
-export const EMAILED_INVOICE = {
-  id: "10000000-0000-4000-8000-000000000002",
-  reference: emailedRow.invoice_number!,
-  supplier: emailedRow.supplier_name_raw,
-  amount: "£905.52",
-  dueDate: emailedRow.due_date,
-  chips: [{ tone: STATUS_DISPLAY.ready.tone, label: STATUS_DISPLAY.ready.label }],
-  position: { index: 2, total: 9, prev: "sample-prev", next: "sample-next" },
-  // arrivalText() as the app writes it, for an email from the supplier's invented address.
-  arrival: arrivalText({ source: "email", receivedAt: "2026-12-01T14:41:09Z", uploader: null, from: "accounts@caldervalleyenergy.example.test" }, formatDateTime),
-  fields: extractedFields(emailedRow, null),
-} as const;
-
-/**
- * The audit trail of CVE-77310 from arrival to Xero, in the app's own words (auditLine() over the event types and
- * summaries the database writes). The people are the seed's invented users.
- */
-const trail: (AuditEvent & { who: string })[] = [
-  { created_at: "2026-12-01T14:41:09Z", event_type: "invoice.received", actor_type: "system", detail: null, who: "Clearpost" },
-  { created_at: "2026-12-01T14:41:31Z", event_type: "invoice.extracted", actor_type: "system", detail: null, who: "Clearpost" },
-  { created_at: "2026-12-01T14:41:33Z", event_type: "invoice.checked", actor_type: "system", detail: null, who: "Clearpost" },
-  { created_at: "2026-12-01T16:05:12Z", event_type: "invoice.assigned", actor_type: "user", detail: { summary: "Assigned for approval" }, who: "Rachel Haynes" },
-  { created_at: "2026-12-02T09:18:44Z", event_type: "invoice.approved", actor_type: "user", detail: { summary: "Approved" }, who: "Priya Nair" },
-  { created_at: "2026-12-02T09:18:45Z", event_type: "invoice.post_requested", actor_type: "user", detail: null, who: "Priya Nair" },
-  { created_at: "2026-12-02T09:20:02Z", event_type: "invoice.posted_to_xero", actor_type: "system", detail: { summary: "Posted to Xero as a draft bill" }, who: "Clearpost" },
-];
-
-export const AUDIT_TRAIL = {
-  invoiceId: EMAILED_INVOICE.id,
-  // A fixed "now", so the times never read "Today".
-  entries: trail.map((e) => ({ comment: null, when: formatActivityTime(e.created_at, new Date("2026-12-20T12:00:00Z")), what: auditLine(e), who: e.who })),
 } as const;

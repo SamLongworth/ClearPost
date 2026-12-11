@@ -200,12 +200,12 @@
 }
 @media (min-width: 1024px) {
   .mk-signup-grid {
-    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 340px;
     grid-template-areas:
-      "head head"
+      "head media"
       "form media";
-    column-gap: 40px;
-    row-gap: 32px;
+    column-gap: 48px;
+    row-gap: 28px;
     align-items: start;
   }
   .mk-signup-head {
@@ -213,45 +213,36 @@
   }
   .mk-signup-form {
     grid-area: form;
+    max-width: 440px;
   }
   .mk-sample-figure {
     grid-area: media;
   }
   .mk .mk-signup-title {
-    font-size: 48px;
-    line-height: 54px;
+    font-size: 44px;
+    line-height: 50px;
   }
   .mk .mk-signup-sub {
     font-size: 20px;
     line-height: 30px;
   }
 }
-
 @media (min-width: 1280px) {
   .mk-signup-grid {
-    grid-template-columns: 440px minmax(0, 1fr);
-    column-gap: 56px;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    column-gap: 72px;
   }
 }
 
-/* The product image: the flagged invoice, from the app's own components, in a plain bordered panel */
+/* The product image: the app's flagged-invoice banner, live, whole, with its own border and nothing around it */
+.mk .mk-sample-figure {
+  margin: 0;
+}
 .mk-sample-figure .mk-sample {
   margin-bottom: 8px;
 }
-.mk-sample-panel {
-  padding: 12px;
-  background: #fff;
-  border: 1px solid #e2e5e9;
-  border-radius: 4px;
-}
-@media (min-width: 1280px) {
-  .mk-sample-panel {
-    padding: 16px;
-  }
-}
 .mk .mk-sample-caption {
   margin-top: 8px;
-  max-width: 640px;
   font-size: 14px;
   line-height: 20px;
   color: #5b6572;
@@ -268,11 +259,6 @@
 }
 .mk-frag-view {
   display: none;
-  position: relative;
-  overflow: hidden;
-}
-.mk-frag-view.mk-frag-centre .mk-frag {
-  margin: 0 auto;
 }
 @media (max-width: 639px) {
   .mk-frag-view.mk-at-phone {
@@ -294,7 +280,7 @@
     display: block;
   }
 }
-/* The app's body type (app/globals.css), so the components look exactly as they do in the app */
+/* The app's body type (app/globals.css), so the component looks exactly as it does in the app. No mat behind it. */
 .mk-frag {
   font-family: var(--font-sans);
   font-size: 13px;
@@ -302,7 +288,7 @@
   font-weight: 400;
   letter-spacing: normal;
   color: var(--color-ink);
-  background: var(--color-page);
+  background: transparent;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-align: left;
@@ -424,68 +410,35 @@
   color: #3a4350;
 }
 
-/* Feature rows: text beside a captured app screen, alternating sides from 1024 px. No cards. Static. */
+/* Feature rows: text only, a hairline between rows; title in the left third, description in the right two thirds */
 .mk-features {
-  padding: 40px 0 8px;
   border-top: 1px solid #e2e5e9;
-}
-@media (min-width: 1024px) {
-  .mk-features {
-    padding: 72px 0 16px;
-  }
-}
-.mk .mk-feature-rows {
-  display: grid;
-  gap: 48px;
 }
 .mk-feature-row {
   display: grid;
-  gap: 16px;
+  gap: 12px;
+  padding: 72px 0;
 }
-.mk .mk-feature-text h3 {
-  font-size: 22px;
-  line-height: 28px;
+.mk-feature-row + .mk-feature-row {
+  border-top: 1px solid #e2e5e9;
+}
+.mk .mk-feature-row h3 {
+  font-size: 24px;
+  line-height: 32px;
   font-weight: 600;
 }
-.mk .mk-feature-text p {
-  margin-top: 8px;
-  max-width: 460px;
+.mk .mk-feature-row p {
   font-size: 17px;
-  line-height: 26px;
+  line-height: 28px;
   color: #3a4350;
 }
-.mk .mk-feature-media {
-  margin: 0;
-}
-.mk-feature-media .mk-sample {
-  margin-bottom: 8px;
-}
-.mk-feature-media img {
-  display: block;
-  width: 100%;
-  max-width: 560px;
-  height: auto;
-  border: 1px solid #e2e5e9;
-  border-radius: 4px;
-}
 @media (min-width: 1024px) {
-  .mk .mk-feature-rows {
-    gap: 72px;
-  }
   .mk-feature-row {
-    grid-template-columns: minmax(0, 1fr) 560px;
-    column-gap: 72px;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    column-gap: 48px;
   }
-  .mk-feature-row:nth-child(even) {
-    grid-template-columns: 560px minmax(0, 1fr);
-  }
-  .mk-feature-row:nth-child(even) .mk-feature-media {
-    order: -1;
-  }
-  .mk .mk-feature-text h3 {
-    font-size: 26px;
-    line-height: 32px;
+  .mk .mk-feature-row p {
+    max-width: 720px;
   }
 }
 

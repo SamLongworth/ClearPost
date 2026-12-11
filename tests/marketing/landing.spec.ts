@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { FEATURES } from "@/components/marketing/features/FeatureRows";
 
 // The landing page (docs/LANDING_PAGE_SPEC.md): its words and order, no side paths, the product image beside the
 // form, the feature rows and their captured images, the first screen, no sideways scroll, the palette, and that
@@ -6,11 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const HEADLINE = "Clearpost collects, checks and routes supplier invoices for approval before they reach Xero.";
 const SUBLINE = "It reads invoices from your mailbox, flags changed bank details, and holds each one for approval. Nothing posts to Xero until it is approved.";
-const FEATURES = [
-  ["Collected from your mailbox", "Supplier invoices arrive in one place and are read for you, so nobody keys them in."],
-  ["Checked before you pay", "Bank details are compared with the supplier's account on file, and a change is flagged for review."],
-  ["A record of every step", "Every action is logged in an audit trail you can export."],
-];
+
 const SECURITY = "Security. Two-step verification for every user, each client's data kept separate, and an append-only audit log of every action.";
 
 test("the words, and the order: headline, sub-headline, form, product image, feature rows, the Xero line, security, footer", async ({ page }) => {
@@ -22,8 +19,9 @@ test("the words, and the order: headline, sub-headline, form, product image, fea
   await expect(page.locator(".mk-signup-sub")).toHaveText(SUBLINE);
   await expect(page.locator(".mk-bullets")).toHaveCount(0);
   await expect(page.locator("main > section").evaluateAll((els) => els.map((e) => e.className))).resolves.toEqual(["mk-signup", "mk-features", "mk-closing", "mk-security-line"]);
-  await expect(page.locator(".mk-feature-text h3")).toHaveText(FEATURES.map((f) => f[0]));
-  await expect(page.locator(".mk-feature-text p")).toHaveText(FEATURES.map((f) => f[1]));
+  await expect(page.locator(".mk-feature-row h3")).toHaveText(FEATURES.map((f) => f.title));
+  await expect(page.locator(".mk-feature-row p")).toHaveText(FEATURES.map((f) => f.text));
+  expect(FEATURES.map((f) => f.title)).toEqual(["Collected from your mailbox", "Checked before you pay", "Approved by the right person", "A record of every step"]);
   await expect(page.locator(".mk-closing-note")).toHaveText("Connected to your Xero within 48 hours of you saying yes.");
   await expect(page.locator(".mk-security-line")).toHaveText(SECURITY);
   await expect(page.locator("footer")).toContainText("Xero is a trademark of Xero Limited");
@@ -41,6 +39,7 @@ test("the words, and the order: headline, sub-headline, form, product image, fea
   expect(text).not.toMatch(/\bAI\b/);
   expect(text).not.toMatch(/\b(stop|catch)\b/i);
   expect(text).not.toMatch(/suggest/i); // Clearpost does not suggest approvers (docs/landing-claims.md)
+  expect(text).not.toMatch(/what you.ve paid before/i);
   expect(text).not.toContain("—"); // no em dash
   expect(text).not.toContain("!");
 });
@@ -68,14 +67,15 @@ test("the second button goes to the form, without smooth scrolling", async ({ pa
   expect(form.y).toBeLessThan(900);
 });
 
-test("the product image sits beside the form on a desktop and after it on a phone, labelled Sample data", async ({ page }) => {
+test("the product image sits in the right-hand column, top-aligned with the headline, and after the form on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const form = (await page.locator("form.mk-form").boundingBox())!;
   const image = (await page.locator(".mk-sample-figure").boundingBox())!;
   expect(image.x).toBeGreaterThan(form.x + form.width);
-  expect(image.y).toBeLessThan(form.y + form.height);
-  expect(image.width).toBeGreaterThan(560);
+  // Top-aligned with the headline.
+  const h1 = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+  expect(Math.abs(image.y - h1.y)).toBeLessThanOrEqual(8);
   await expect(page.locator(".mk-sample-figure .mk-sample")).toHaveText("Sample data");
   await page.setViewportSize({ width: 390, height: 844 });
   const formPhone = (await page.locator("form.mk-form").boundingBox())!;
@@ -83,25 +83,47 @@ test("the product image sits beside the form on a desktop and after it on a phon
   expect(imagePhone.y).toBeGreaterThan(formPhone.y + formPhone.height);
 });
 
-test("feature images: captured app screens at their own size, never stretched, each labelled Sample data with a description", async ({ page }) => {
-  for (const [width, kind, w, h] of [[1440, "desktop", 560, 480], [390, "phone", 350, 420]] as const) {
+test("no other graphics: the logo is the only image, and the feature rows are text only, a hairline apart", async ({ page }) => {
+  for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    const imgs = page.locator(".mk-feature-media img");
-    await expect(imgs).toHaveCount(3);
-    await expect(page.locator(".mk-feature-media .mk-sample")).toHaveText(["Sample data", "Sample data", "Sample data"]);
-    for (let i = 0; i < 3; i++) {
-      const img = imgs.nth(i);
-      await img.scrollIntoViewIfNeeded();
-      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
-      const r = await img.evaluate((el: HTMLImageElement) => ({ src: el.currentSrc, nw: el.naturalWidth, nh: el.naturalHeight, cw: el.clientWidth, ch: el.clientHeight, alt: el.alt }));
-      expect(r.src).toContain(`-${kind}.webp`);
-      // Captured at 2x (desktop) or 3x (phone) of the box; shown no larger than the box, with its own proportions.
-      expect(r.nw / r.nh).toBeCloseTo(w / h, 2);
-      expect(r.cw).toBeLessThanOrEqual(w);
-      expect(r.cw / r.ch).toBeCloseTo(w / h, 1);
-      expect(r.alt.length).toBeGreaterThan(40);
-    }
+    await expect(page.locator("img")).toHaveCount(1); // the logo
+    await expect(page.locator("main img, main picture, main svg, main video, main canvas")).toHaveCount(0);
+    await expect(page.locator("main figure")).toHaveCount(1); // the product image
+    await expect(page.locator(".mk-features figure, .mk-features img, .mk-feature-row .mk-sample")).toHaveCount(0);
+    const rows = await page.locator(".mk-feature-row").evaluateAll((els) =>
+      els.map((el) => {
+        const s = getComputedStyle(el);
+        const h3 = el.querySelector("h3")!;
+        const p = el.querySelector("p")!;
+        return {
+          top: s.borderTopWidth,
+          bg: s.backgroundColor,
+          padTop: parseFloat(s.paddingTop),
+          padBottom: parseFloat(s.paddingBottom),
+          h3: [getComputedStyle(h3).fontSize, getComputedStyle(h3).fontWeight],
+          p: [getComputedStyle(p).fontSize, getComputedStyle(p).lineHeight],
+          h3Box: h3.getBoundingClientRect(),
+          pBox: p.getBoundingClientRect(),
+          box: el.getBoundingClientRect(),
+        };
+      }),
+    );
+    expect(rows).toHaveLength(4);
+    rows.forEach((r, i) => {
+      expect(r.top).toBe(i === 0 ? "0px" : "1px");
+      expect(r.bg).toBe("rgba(0, 0, 0, 0)");
+      expect(r.padTop + (i > 0 ? rows[i - 1].padBottom : 72)).toBeGreaterThanOrEqual(72 * 2 - 1); // 72 px or more each side of a hairline
+      expect(r.h3).toEqual(["24px", "600"]);
+      expect(r.p).toEqual(["17px", "28px"]);
+      if (width === 1440) {
+        // Title in the left third, description in the right two thirds.
+        expect(r.h3Box.right).toBeLessThanOrEqual(r.box.left + r.box.width / 3 + 1);
+        expect(r.pBox.left).toBeGreaterThan(r.box.left + r.box.width / 3);
+      } else {
+        expect(r.pBox.top).toBeGreaterThan(r.h3Box.bottom - 1); // stacked
+      }
+    });
   }
 });
 
@@ -234,7 +256,7 @@ test("type: Inter at 400, 500 or 600, body copy 16 px or more, nothing under 14 
         if (!/Inter/.test(s.fontFamily)) bad.push(`font ${el.tagName} ${s.fontFamily}`);
         if (!["400", "500", "600"].includes(s.fontWeight)) bad.push(`weight ${el.tagName} ${s.fontWeight}`);
         smallest = Math.min(smallest, parseFloat(s.fontSize));
-        if (el.matches(".mk-signup-sub, .mk-feature-text p, .mk-closing-note, .mk-security-line p, .mk-reply, .mk-field label") && parseFloat(s.fontSize) < 16) body.push(`${el.className} ${s.fontSize}`);
+        if (el.matches(".mk-signup-sub, .mk-feature-row p, .mk-closing-note, .mk-security-line p, .mk-reply, .mk-field label") && parseFloat(s.fontSize) < 16) body.push(`${el.className} ${s.fontSize}`);
       }
       return { bad, smallest, body };
     });
