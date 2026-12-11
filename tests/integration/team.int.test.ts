@@ -103,3 +103,32 @@ describe("removing a team member", () => {
     expect((await fresh().auth.signInWithPassword({ email, password })).error).not.toBeNull();
   });
 });
+
+describe("the last admin (review Tier 3)", () => {
+  async function adminOf(tenant: string, label: string): Promise<{ id: string; c: SupabaseClient }> {
+    const email = `race-${label}-${randomUUID().slice(0, 8)}@example.test`;
+    const password = `Test-only-${randomUUID()}`;
+    const { data } = await service.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: label } });
+    await service.from("memberships").insert({ user_id: data.user!.id, tenant_id: tenant, role: "admin" });
+    const c = fresh();
+    await c.auth.signInWithPassword({ email, password });
+    const { data: f } = await c.auth.mfa.enroll({ factorType: "totp" });
+    expect((await c.auth.mfa.challengeAndVerify({ factorId: f!.id, code: totp(f!.totp.secret) })).error).toBeNull();
+    return { id: data.user!.id, c };
+  }
+
+  it("two admins removing each other at the same moment never leave the organisation without one", async () => {
+    for (let round = 0; round < 4; round++) {
+      const tenant = randomUUID();
+      expect((await service.from("tenants").insert({ id: tenant, name: `Race ${round} Ltd`, slug: `int-race-${round}-${tenant.slice(0, 8)}` })).error).toBeNull();
+      const [a, b] = await Promise.all([adminOf(tenant, "a"), adminOf(tenant, "b")]);
+      const results = await Promise.all([
+        round % 2 ? a.c.rpc("remove_member", { p_tenant: tenant, p_user: b.id }) : a.c.rpc("set_member_role", { p_tenant: tenant, p_user: b.id, p_role: "viewer" }),
+        b.c.rpc("remove_member", { p_tenant: tenant, p_user: a.id }),
+      ]);
+      const { count } = await service.from("memberships").select("user_id", { count: "exact", head: true }).eq("tenant_id", tenant).eq("role", "admin");
+      expect(count, `round ${round}`).toBe(1);
+      expect(results.filter((r) => r.error).length, `round ${round}: exactly one change is refused`).toBe(1);
+    }
+  }, 120_000);
+});

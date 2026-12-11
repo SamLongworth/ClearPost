@@ -28,6 +28,21 @@ describe("accounts payable pages", () => {
   it("the route group's layout checks too", () => expect(read("app/(shell)/(ap)/layout.tsx")).toContain('requireModule("ap")'));
 });
 
+describe("accounts payable pages outside the app frame", () => {
+  // Review Tier 3: the printable audit trail was missed because only app/(shell) was scanned.
+  const PRINT = walk("app/print").filter((p) => p.endsWith("/page.tsx"));
+  it("there are some", () => expect(PRINT.length).toBeGreaterThanOrEqual(1));
+  it.each(PRINT)("%s calls requireModule(\"ap\")", (p) => expect(read(p)).toContain('requireModule("ap")'));
+  it("every page outside app/(shell) is classified", () => {
+    const pages = walk("app").filter((p) => p.endsWith("/page.tsx") && !p.startsWith("app/(shell)/") && !p.startsWith("app/print/"));
+    const PUBLIC_OR_OWN_GUARD = pages.filter((p) => /^app\/\((auth|marketing)\)\//.test(p) || /^app\/(no-access|no-modules|dev|portal)\//.test(p));
+    expect(pages.sort()).toEqual(PUBLIC_OR_OWN_GUARD.sort());
+  });
+  it("the portal pages go through the portal context, which requires accounts payable", () => {
+    for (const p of walk("app/portal").filter((f) => f.endsWith("/page.tsx"))) expect(read(p)).toContain("getPortalContext()");
+  });
+});
+
 describe("the shell outside the route group is organisation-wide only", () => {
   const ORG_PAGES = [
     "app/(shell)/page.tsx", // the home screen

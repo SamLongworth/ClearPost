@@ -140,6 +140,17 @@ integration tests (modules, intake, posting, extract), unit tests (checks, AI ex
 | T2.13 | A retried upload could go ahead without its audit line. | **Fixed:** a retry (of the person's own upload only) writes the line if it is missing. |
 | T2.14 | The hourly upload limit can be beaten by many uploads at the same instant. | **Accepted for now:** each upload is still counted, and the monthly AI spending cap bounds the cost; an atomic limit needs the upload moved into a database function. |
 
+## End-to-end review: Tier 3
+
+On branch `fix/review-tier2` with migration 0051 (`20261223000051_review_tier3.sql`).
+
+| # | Finding | Status |
+| --- | --- | --- |
+| T3.1 | Metrics: "Posted without edits" counted only an event type the app never writes, so it read about 100% everywhere. | **Fixed:** counts real coding changes (`invoice.coding_changed`). |
+| T3.2 | Metrics: "Due in the next 7 days" and "Posted without edits" were computed from at most 1,000 rows, silently; a failed query showed as zero. | **Fixed:** every matching invoice is read a page at a time; a failure shows a notice. |
+| T3.3 | The printable audit trail (an accounts payable page) skipped the module check, and the guard test did not look outside the app frame. | **Fixed:** it checks the module; the guard test now covers every page outside the app frame. |
+| T3.4 | Two admins removing or demoting each other at the same moment could leave an organisation with no admin. | **Fixed:** one team change at a time per organisation. Integration test: without the fix, the first round left no admin. |
+
 ## Known issues for the end-to-end review
 
 ### Slow queries on the signed-in path: the older row rules run once per row (found 10 December 2026)

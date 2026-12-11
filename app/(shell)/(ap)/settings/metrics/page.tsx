@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { KpiStrip } from "@/components/ui/KpiStrip";
+import { Notice } from "@/components/ui/Notice";
 import { formatMoney, formatMonthLong, londonToday, periodRange, recentMonths } from "@/lib/format";
 import { selectInChunks } from "@/lib/supabase/inChunks";
 import { createClient } from "@/lib/supabase/server";
@@ -31,24 +32,44 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const failures = m.postingFailed + m.extractionFailed + m.deadJobs;
 
   // The two figures moved from the review queue, read through the admin's own session (row-level security).
+  // Every matching invoice, a page at a time: the API returns at most 1,000 rows per request, and these figures
+  // were silently computed from the first 1,000 (review Tier 3).
   const supabase = await createClient();
-  const [awaiting, posted] = await Promise.all([
-    supabase.from("invoices").select("id, status, due_date, gross").eq("tenant_id", ctx.tenant.id).in("status", ["needs_review", "ready", "flagged"]).limit(2000),
-    supabase.from("invoices").select("id, status, due_date, gross").eq("tenant_id", ctx.tenant.id).eq("status", "posted").gte("posted_at", range.start.toISOString()).lt("posted_at", range.end.toISOString()).limit(5000),
+  type Row = { id: string; status: string; due_date: string | null; gross: number | string | null };
+  const all = async (page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>): Promise<{ rows: Row[]; ok: boolean }> => {
+    const rows: Row[] = [];
+    for (let from = 0; from < 50_000; from += 1000) {
+      const { data, error } = await page(from, from + 999);
+      if (error) return { rows, ok: false };
+      rows.push(...(data ?? []));
+      if ((data ?? []).length < 1000) break;
+    }
+    return { rows, ok: true };
+  };
+  const [awaitingResult, postedResult] = await Promise.all([
+    all((a, b) => supabase.from("invoices").select("id, status, due_date, gross").eq("tenant_id", ctx.tenant.id).in("status", ["needs_review", "ready", "flagged"]).order("id").range(a, b)),
+    all((a, b) =>
+      supabase.from("invoices").select("id, status, due_date, gross").eq("tenant_id", ctx.tenant.id).eq("status", "posted").gte("posted_at", range.start.toISOString()).lt("posted_at", range.end.toISOString()).order("id").range(a, b),
+    ),
   ]);
-  const asRows = (rows: { id: string; status: string; due_date: string | null; gross: number | string | null }[] | null) =>
-    (rows ?? []).map((r) => ({ id: r.id, status: r.status, dueDate: r.due_date, gross: Number(r.gross ?? 0), net: 0, vat: 0 }) as unknown as QueueRow);
-  const postedRows = asRows(posted.data);
+  const unavailable = !awaitingResult.ok || !postedResult.ok;
+  const awaiting = awaitingResult.rows;
+  const posted = postedResult.rows;
+  const asRows = (rows: Row[]) => rows.map((r) => ({ id: r.id, status: r.status, dueDate: r.due_date, gross: Number(r.gross ?? 0), net: 0, vat: 0 }) as unknown as QueueRow);
+  const postedRows = asRows(posted);
+  // An invoice counts as edited when a person changed its coding (the edit the app offers: invoice.coding_changed);
+  // invoice.field_edited is kept for older data. The metric read only field_edited, which the app never writes, so
+  // it showed about 100% everywhere (review Tier 3).
   const edited = postedRows.length
     ? new Set(
         (
           await selectInChunks<{ invoice_id: string }>(postedRows.map((r) => r.id), "edits", (batch) =>
-            supabase.from("invoice_events").select("invoice_id").eq("tenant_id", ctx.tenant.id).eq("event_type", "invoice.field_edited").in("invoice_id", batch),
+            supabase.from("invoice_events").select("invoice_id").eq("tenant_id", ctx.tenant.id).in("event_type", ["invoice.coding_changed", "invoice.field_edited"]).in("invoice_id", batch),
           )
         ).map((e) => e.invoice_id),
       )
     : new Set<string>();
-  const kpis = computeKpis(asRows(awaiting.data), postedRows, edited, londonToday());
+  const kpis = computeKpis(asRows(awaiting), postedRows, edited, londonToday());
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
   return (
@@ -74,6 +95,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
           { label: "AI cost per invoice", value: pounds(m.aiCostPerInvoicePence), note: `${pounds(m.aiCostPence)} in total, ${m.aiInvoices} invoice${m.aiInvoices === 1 ? "" : "s"}` },
         ]}
       />
+
+      {unavailable ? <Notice tone="error">Some figures below could not be loaded just now, so they may be incomplete. Reload the page to try again.</Notice> : null}
 
       <KpiStrip
         label="Due and accuracy"

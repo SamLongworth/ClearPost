@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getShellContext } from "@/lib/tenancy/context";
+import { requireModule } from "@/lib/tenancy/entitlements";
 import { COLUMNS } from "@/modules/ap/auditExport";
 import { loadAuditExport, recordExport } from "@/modules/ap/auditExportData";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -17,7 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Staff only, with two-step verification, read through the user's own session; opening it is recorded.
  */
 export default async function AuditPrintPage({ params }: { params: Promise<{ id: string }> }) {
-  await getShellContext();
+  await requireModule("ap"); // an accounts payable page (review Tier 3), like its CSV sibling
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
