@@ -8,7 +8,7 @@ import { localSupabase } from "./e2e/support/env";
 // Flagged claims (docs/LANDING_REDESIGN.md section 5) are off here; playwright.marketing-flags.config.ts runs
 // tests/marketing/*.flags.spec.ts with them on, and playwright.marketing-staging.config.ts runs *.staging.spec.ts as
 // a staging deployment (CLEARPOST_ENV=staging with a complete set of made-up settings, so the server starts).
-export function marketingConfig({ flags = false, staging = false, port = 3103 }: { flags?: boolean; staging?: boolean; port?: number } = {}) {
+export function marketingConfig({ flags = false, staging = false, capture = false, port = 3103 }: { flags?: boolean; staging?: boolean; capture?: boolean; port?: number } = {}) {
   const baseUrl = `http://localhost:${port}`;
   // The page needs no data. If the local stack is not running, placeholder values stand in: a signed-out visit never reaches it.
   let sb: ReturnType<typeof localSupabase>;
@@ -35,7 +35,7 @@ export function marketingConfig({ flags = false, staging = false, port = 3103 }:
     MARKETING_PI_INSURANCE: flag,
     ...(staging ? stagingSettings(baseUrl) : {}),
   };
-  const match = flags ? /\.flags\.spec\.ts$/ : staging ? /\.staging\.spec\.ts$/ : undefined;
+  const match = capture ? /\.capture\.tsx?$/ : flags ? /\.flags\.spec\.ts$/ : staging ? /\.staging\.spec\.ts$/ : undefined;
   return defineConfig({
     testDir: "tests/marketing",
     testMatch: match,

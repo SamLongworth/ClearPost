@@ -200,11 +200,11 @@
 }
 @media (min-width: 1024px) {
   .mk-signup-grid {
-    grid-template-columns: 440px minmax(0, 1fr);
+    grid-template-columns: 360px minmax(0, 1fr);
     grid-template-areas:
       "head head"
-      "form bullets";
-    column-gap: 72px;
+      "form media";
+    column-gap: 40px;
     row-gap: 32px;
     align-items: start;
   }
@@ -214,8 +214,8 @@
   .mk-signup-form {
     grid-area: form;
   }
-  .mk-bullets {
-    grid-area: bullets;
+  .mk-sample-figure {
+    grid-area: media;
   }
   .mk .mk-signup-title {
     font-size: 48px;
@@ -227,29 +227,86 @@
   }
 }
 
-/* Three bullets: a small ink square each */
-.mk-bullets {
-  display: grid;
-  gap: 12px;
-}
-.mk-bullets li {
-  position: relative;
-  padding-left: 20px;
-  color: #14181f;
-}
-.mk-bullets li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 10px;
-  width: 6px;
-  height: 6px;
-  background: #14181f;
-}
-@media (min-width: 1024px) {
-  .mk-bullets li::before {
-    top: 11px;
+@media (min-width: 1280px) {
+  .mk-signup-grid {
+    grid-template-columns: 440px minmax(0, 1fr);
+    column-gap: 56px;
   }
+}
+
+/* The product image: the flagged invoice, from the app's own components, in a plain bordered panel */
+.mk-sample-figure .mk-sample {
+  margin-bottom: 8px;
+}
+.mk-sample-panel {
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e2e5e9;
+  border-radius: 4px;
+}
+@media (min-width: 1280px) {
+  .mk-sample-panel {
+    padding: 16px;
+  }
+}
+.mk .mk-sample-caption {
+  margin-top: 8px;
+  max-width: 640px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #5b6572;
+}
+.mk-sample {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid #e2e5e9;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 22px;
+  color: #5b6572;
+}
+.mk-frag-view {
+  display: none;
+  position: relative;
+  overflow: hidden;
+}
+.mk-frag-view.mk-frag-centre .mk-frag {
+  margin: 0 auto;
+}
+@media (max-width: 639px) {
+  .mk-frag-view.mk-at-phone {
+    display: block;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .mk-frag-view.mk-at-tablet {
+    display: block;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .mk-frag-view.mk-at-desktop {
+    display: block;
+  }
+}
+@media (min-width: 1280px) {
+  .mk-frag-view.mk-at-wide {
+    display: block;
+  }
+}
+/* The app's body type (app/globals.css), so the components look exactly as they do in the app */
+.mk-frag {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--color-ink);
+  background: var(--color-page);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-align: left;
+  user-select: none;
 }
 
 /* The form */
@@ -367,68 +424,93 @@
   color: #3a4350;
 }
 
-/* How it works: three bordered steps, each with its number, side by side from 768 px. Static. */
-.mk-how {
-  padding: 40px 0 44px;
+/* Feature rows: text beside a captured app screen, alternating sides from 1024 px. No cards. Static. */
+.mk-features {
+  padding: 40px 0 8px;
   border-top: 1px solid #e2e5e9;
 }
 @media (min-width: 1024px) {
-  .mk-how {
-    padding: 64px 0 68px;
+  .mk-features {
+    padding: 72px 0 16px;
   }
 }
-.mk .mk-how h2 {
-  font-size: 28px;
-  line-height: 34px;
-}
-.mk .mk-how-steps {
+.mk .mk-feature-rows {
   display: grid;
-  gap: 12px;
-  margin-top: 24px;
+  gap: 48px;
 }
-.mk-how-step {
-  display: flex;
-  align-items: flex-start;
+.mk-feature-row {
+  display: grid;
   gap: 16px;
-  padding: 20px;
+}
+.mk .mk-feature-text h3 {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+}
+.mk .mk-feature-text p {
+  margin-top: 8px;
+  max-width: 460px;
+  font-size: 17px;
+  line-height: 26px;
+  color: #3a4350;
+}
+.mk .mk-feature-media {
+  margin: 0;
+}
+.mk-feature-media .mk-sample {
+  margin-bottom: 8px;
+}
+.mk-feature-media img {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
   border: 1px solid #e2e5e9;
   border-radius: 4px;
 }
-.mk-how-n {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid #14181f;
-  border-radius: 4px;
-  font-size: 18px;
-  font-weight: 600;
+@media (min-width: 1024px) {
+  .mk .mk-feature-rows {
+    gap: 72px;
+  }
+  .mk-feature-row {
+    grid-template-columns: minmax(0, 1fr) 560px;
+    column-gap: 72px;
+    align-items: center;
+  }
+  .mk-feature-row:nth-child(even) {
+    grid-template-columns: 560px minmax(0, 1fr);
+  }
+  .mk-feature-row:nth-child(even) .mk-feature-media {
+    order: -1;
+  }
+  .mk .mk-feature-text h3 {
+    font-size: 26px;
+    line-height: 32px;
+  }
 }
-.mk .mk-how-step p {
-  padding-top: 7px;
-  font-size: 17px;
-  line-height: 26px;
+
+/* After the rows: the Xero line, then a second button to the form */
+.mk-closing {
+  padding: 48px 0 56px;
+}
+@media (min-width: 1024px) {
+  .mk-closing {
+    padding: 72px 0 80px;
+  }
+}
+.mk .mk-closing-note {
+  margin-bottom: 20px;
+  font-size: 18px;
+  line-height: 28px;
   color: #14181f;
 }
-.mk .mk-how-note {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid #e2e5e9;
-  color: #3a4350;
+.mk a.mk-btn {
+  color: #fff;
+  text-decoration: none;
 }
-@media (min-width: 768px) {
-  .mk .mk-how-steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
-  }
-  .mk-how-step {
-    flex-direction: column;
-    gap: 20px;
-    padding: 24px;
-  }
-  .mk .mk-how-step p {
-    padding-top: 0;
+@media (max-width: 639px) {
+  .mk-closing .mk-btn {
+    width: 100%;
   }
 }
 

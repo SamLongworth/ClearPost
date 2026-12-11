@@ -1,72 +1,107 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The simplified sign-up page (docs/LANDING_PAGE_SPEC.md): its words and order, that it has one job and no side
-// paths, the first screen, no sideways scroll, the palette, and that nothing on it moves.
+// The landing page (docs/LANDING_PAGE_SPEC.md): its words and order, no side paths, the product image beside the
+// form, the feature rows and their captured images, the first screen, no sideways scroll, the palette, and that
+// nothing on it moves.
 
-const HEADLINE = "Stop typing in supplier invoices. Catch changed bank details before you pay.";
-const SUBLINE = "Clearpost collects supplier invoices from your mailbox, checks each one, and suggests who should approve it. Nothing reaches Xero until they approve it.";
-const BULLETS = [
-  "Invoices are collected from your mailbox, and every one is checked, including for changed bank details.",
-  "Clearpost suggests the right approver, and sends it to them inside the portal.",
-  "Nothing posts to Xero without approval, and every step is in a full audit record.",
+const HEADLINE = "Clearpost collects, checks and routes supplier invoices for approval before they reach Xero.";
+const SUBLINE = "It reads invoices from your mailbox, flags changed bank details, and holds each one for approval. Nothing posts to Xero until it is approved.";
+const FEATURES = [
+  ["Collected from your mailbox", "Supplier invoices arrive in one place and are read for you, so nobody keys them in."],
+  ["Checked before you pay", "Bank details are compared with the supplier's account on file, and a change is flagged for review."],
+  ["A record of every step", "Every action is logged in an audit trail you can export."],
 ];
-const STEPS = ["Invoices arrive from your mailbox.", "Clearpost checks each one.", "Clearpost suggests an approver, they approve, then it goes to Xero as a draft."];
 const SECURITY = "Security. Two-step verification for every user, each client's data kept separate, and an append-only audit log of every action.";
 
-test("the words, and the order: headline, sub-headline, form, bullets, how it works, security, footer", async ({ page }) => {
+test("the words, and the order: headline, sub-headline, form, product image, feature rows, the Xero line, security, footer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const h1 = page.getByRole("heading", { level: 1 });
   await expect(h1).toHaveCount(1);
   await expect(h1).toHaveText(HEADLINE);
-  expect(HEADLINE.split(/\s+/)).toHaveLength(12); // under 15 words
   await expect(page.locator(".mk-signup-sub")).toHaveText(SUBLINE);
-  await expect(page.locator(".mk-bullets li")).toHaveText(BULLETS);
-  await expect(page.locator("main > section").evaluateAll((els) => els.map((e) => e.className))).resolves.toEqual(["mk-signup", "mk-how", "mk-security-line"]);
-  // The how it works strip: exactly three steps, then the Xero line.
-  await expect(page.locator(".mk-how h2")).toHaveText("How it works");
-  await expect(page.locator(".mk-how-step p")).toHaveText(STEPS);
-  await expect(page.locator(".mk-how-note")).toHaveText("Connected to your Xero within 48 hours of you saying yes.");
+  await expect(page.locator(".mk-bullets")).toHaveCount(0);
+  await expect(page.locator("main > section").evaluateAll((els) => els.map((e) => e.className))).resolves.toEqual(["mk-signup", "mk-features", "mk-closing", "mk-security-line"]);
+  await expect(page.locator(".mk-feature-text h3")).toHaveText(FEATURES.map((f) => f[0]));
+  await expect(page.locator(".mk-feature-text p")).toHaveText(FEATURES.map((f) => f[1]));
+  await expect(page.locator(".mk-closing-note")).toHaveText("Connected to your Xero within 48 hours of you saying yes.");
   await expect(page.locator(".mk-security-line")).toHaveText(SECURITY);
-  // The company's details and the Xero statement close the page. ICO and insurance are off, so unstated.
   await expect(page.locator("footer")).toContainText("Xero is a trademark of Xero Limited");
   await expect(page.locator("footer")).not.toContainText("ICO");
-  // Document order: headline, sub-headline, form, bullets.
   const order = await page.evaluate(() => {
     const at = (sel: string) => document.querySelector(sel)!;
     const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const [h, sub, form, bullets] = ["h1", ".mk-signup-sub", "form.mk-form", ".mk-bullets"].map(at);
-    return [before(h, sub), before(sub, form), before(form, bullets)];
+    const [h, sub, form, image, rows, closing] = ["h1", ".mk-signup-sub", "form.mk-form", ".mk-sample-figure", ".mk-features", ".mk-closing"].map(at);
+    return [before(h, sub), before(sub, form), before(form, image), before(image, rows), before(rows, closing)];
   });
-  expect(order).toEqual([true, true, true]);
-  // No invented proof, no guarantee, none of the old page.
-  await expect(page.locator(".mk-proof, .mk-guarantee, .mk-ticker, .mk-feature-tile, .mk-hero")).toHaveCount(0);
+  expect(order).toEqual([true, true, true, true, true]);
+  // No invented proof, no guarantee, none of the old page, and no pitch wording.
+  await expect(page.locator(".mk-proof, .mk-guarantee, .mk-ticker, .mk-feature-tile, .mk-hero, .mk-how")).toHaveCount(0);
   const text = await page.locator("main").innerText();
   expect(text).not.toMatch(/\bAI\b/);
+  expect(text).not.toMatch(/\b(stop|catch)\b/i);
+  expect(text).not.toMatch(/suggest/i); // Clearpost does not suggest approvers (docs/landing-claims.md)
   expect(text).not.toContain("—"); // no em dash
   expect(text).not.toContain("!");
 });
 
-test("one job, no side paths: no navigation, and the only links are the logo and the privacy policy", async ({ page }) => {
+test("no side paths: no navigation; the only links are the logo, the privacy policy and the second button to the form", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
   await expect(page.locator("header a")).toHaveCount(1);
   await expect(page.locator("header a")).toHaveAttribute("href", "/");
   const hrefs = new Set(await page.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("href"))));
-  expect(hrefs).toEqual(new Set(["/", "/privacy"]));
+  expect(hrefs).toEqual(new Set(["/", "/privacy", "#walkthrough"]));
   await expect(page.locator("footer a")).toHaveText(["Privacy policy"]);
   await expect(page.getByRole("link", { name: /log in|contact|sign in/i })).toHaveCount(0);
-  // The form's button is the page's only button.
   await expect(page.getByRole("button")).toHaveCount(1);
 });
 
-test("no screenshots or visuals: the only image is the logo, and there are no figures, videos or canvases", async ({ page }) => {
-  for (const width of [1440, 390]) {
+test("the second button goes to the form, without smooth scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const second = page.locator(".mk-closing a.mk-btn");
+  await expect(second).toHaveText("Book my 20-minute walkthrough");
+  await second.click();
+  await expect(page).toHaveURL(/#walkthrough$/);
+  const form = (await page.locator("#walkthrough").boundingBox())!;
+  expect(form.y).toBeGreaterThanOrEqual(-1);
+  expect(form.y).toBeLessThan(900);
+});
+
+test("the product image sits beside the form on a desktop and after it on a phone, labelled Sample data", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const form = (await page.locator("form.mk-form").boundingBox())!;
+  const image = (await page.locator(".mk-sample-figure").boundingBox())!;
+  expect(image.x).toBeGreaterThan(form.x + form.width);
+  expect(image.y).toBeLessThan(form.y + form.height);
+  expect(image.width).toBeGreaterThan(560);
+  await expect(page.locator(".mk-sample-figure .mk-sample")).toHaveText("Sample data");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const formPhone = (await page.locator("form.mk-form").boundingBox())!;
+  const imagePhone = (await page.locator(".mk-sample-figure").boundingBox())!;
+  expect(imagePhone.y).toBeGreaterThan(formPhone.y + formPhone.height);
+});
+
+test("feature images: captured app screens at their own size, never stretched, each labelled Sample data with a description", async ({ page }) => {
+  for (const [width, kind, w, h] of [[1440, "desktop", 560, 480], [390, "phone", 350, 420]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    await expect(page.locator("main img, main svg, main figure, main video, main canvas, main picture")).toHaveCount(0);
-    await expect(page.locator(".mk-sample, .mk-frag")).toHaveCount(0);
-    await expect(page.locator("img")).toHaveCount(1); // the logo in the header
+    const imgs = page.locator(".mk-feature-media img");
+    await expect(imgs).toHaveCount(3);
+    await expect(page.locator(".mk-feature-media .mk-sample")).toHaveText(["Sample data", "Sample data", "Sample data"]);
+    for (let i = 0; i < 3; i++) {
+      const img = imgs.nth(i);
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+      const r = await img.evaluate((el: HTMLImageElement) => ({ src: el.currentSrc, nw: el.naturalWidth, nh: el.naturalHeight, cw: el.clientWidth, ch: el.clientHeight, alt: el.alt }));
+      expect(r.src).toContain(`-${kind}.webp`);
+      // Captured at 2x (desktop) or 3x (phone) of the box; shown no larger than the box, with its own proportions.
+      expect(r.nw / r.nh).toBeCloseTo(w / h, 2);
+      expect(r.cw).toBeLessThanOrEqual(w);
+      expect(r.cw / r.ch).toBeCloseTo(w / h, 1);
+      expect(r.alt.length).toBeGreaterThan(40);
+    }
   }
 });
 
@@ -199,7 +234,7 @@ test("type: Inter at 400, 500 or 600, body copy 16 px or more, nothing under 14 
         if (!/Inter/.test(s.fontFamily)) bad.push(`font ${el.tagName} ${s.fontFamily}`);
         if (!["400", "500", "600"].includes(s.fontWeight)) bad.push(`weight ${el.tagName} ${s.fontWeight}`);
         smallest = Math.min(smallest, parseFloat(s.fontSize));
-        if (el.matches(".mk-signup-sub, .mk-bullets li, .mk-how-step p, .mk-how-note, .mk-security-line p, .mk-reply, .mk-field label") && parseFloat(s.fontSize) < 16) body.push(`${el.className} ${s.fontSize}`);
+        if (el.matches(".mk-signup-sub, .mk-feature-text p, .mk-closing-note, .mk-security-line p, .mk-reply, .mk-field label") && parseFloat(s.fontSize) < 16) body.push(`${el.className} ${s.fontSize}`);
       }
       return { bad, smallest, body };
     });

@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 
 const FILES = [
   ...readdirSync("components/marketing").filter((f) => f.endsWith(".tsx")).map((f) => join("components/marketing", f)),
+  ...["components/marketing/features", "components/marketing/fragments"].flatMap((d) => readdirSync(d).filter((f) => f.endsWith(".tsx")).map((f) => join(d, f))),
+  "lib/marketing/fixtures.ts",
   "lib/marketing/security.ts",
   "lib/marketing/publish.ts",
   "lib/marketing/site.ts",

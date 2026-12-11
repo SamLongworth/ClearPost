@@ -35,7 +35,8 @@
     "staging:review-org": "vitest run --config vitest.tasks.config.mts tasks/stagingReviewOrg.task.ts",
     "ops:entitlement": "vitest run --config vitest.tasks.config.mts tasks/entitlement.task.ts",
     "ops:offboard": "vitest run --config vitest.tasks.config.mts tasks/offboard.task.ts",
-    "lighthouse:marketing": "node scripts/lighthouse-marketing.mjs"
+    "lighthouse:marketing": "node scripts/lighthouse-marketing.mjs",
+    "capture:marketing": "playwright test -c playwright.marketing-capture.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",

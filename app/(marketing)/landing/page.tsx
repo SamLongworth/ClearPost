@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { ClosingCall, FeatureRows } from "@/components/marketing/features/FeatureRows";
 import { HoldingPage } from "@/components/marketing/HoldingPage";
-import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { MarketingFrame } from "@/components/marketing/MarketingFrame";
 import { ProofQuote } from "@/components/marketing/OptionalBlocks";
 import { SecurityLine } from "@/components/marketing/SecurityLine";
@@ -13,14 +13,15 @@ export function generateMetadata(): Metadata {
   return landingMetadata();
 }
 
-// A sign-up page with one job (docs/LANDING_PAGE_SPEC.md section 1): the headline, sub-headline and form first, then
-// the bullets and the product image, how it works, an optional client quote, one security line and the footer.
+// docs/LANDING_PAGE_SPEC.md section 1: the headline, sub-headline, form and product image first, then the feature
+// rows, the Xero line with a second button to the form, an optional client quote, one security line and the footer.
 export default function LandingPage() {
   if (!marketingPublished()) return <HoldingPage />;
   return (
     <MarketingFrame>
       <SignupHero />
-      <HowItWorks />
+      <FeatureRows />
+      <ClosingCall />
       <ProofQuote />
       <SecurityLine />
     </MarketingFrame>

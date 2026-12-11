@@ -1,6 +1,6 @@
 # Landing page claims register
 
-> The register for the simplified page of 2026-12-09 is the first section below. The sections after it were written for
+> The register for the page as it is now (2026-12-11) is the first section below. The sections after it were written for
 > the earlier pages and stay as the record.
 
 Spec: `docs/LANDING_PAGE_SPEC.md` section 0.3. One row per factual claim in the spec's copy, the feature behind it, and
@@ -8,7 +8,61 @@ its status as of 2026-12-02. Status: **built** (in code and tested), **partly** 
 **not built** (not true today), **verify** (code suggests yes, but it needs a live check or a decision).
 Nothing here changes copy; gaps are reported, not hidden.
 
-## The simplified page (2026-12-09)
+## The revised page (2026-12-11)
+
+The page as it is now: a plain headline, the form beside the product image, three feature rows with captured app
+screens, the Xero line with a second button, the security line and the footer (`docs/LANDING_PAGE_SPEC.md`). This
+section is the register for it and wins over every older section below. Each row says what the sentence claims,
+whether the app does it today, and what proves it (a database rule and a test), or "business commitment, not
+system-verified" with the owner.
+
+**What the bank-detail check compares against.** Not payment history: Clearpost does not see payments. The invoice's
+bank details are reduced to a keyed hash (`lib/crypto/bank.ts`) and compared with the supplier's accounts on file
+(`lib/checks/bankRanking.ts`, `accountsOnFile`): if an admin has verified an account for the supplier (by phone on a
+known number, in person or another way, with two-step verification), only verified accounts count; otherwise the
+account synced from the supplier's contact in Xero counts. Superseded accounts and accounts hashed under an older key
+never count. A match passes; no match fails and flags the invoice ("Bank details differ"), and it cannot be approved
+until an admin verifies the details (`approval_blocker()`, migration 0025; `verify_bank_details()`, migration 0027). A
+match with details that changed in Xero in the last 7 days warns instead of passing. A new supplier or one with
+nothing on file warns ("New bank details"). Tests: `tests/unit/checks.test.ts` ("passes only when the details match
+an account on file", "fails when the supplier has accounts on file and none matches"), `tests/unit/bankRanking.test.ts`
+(verified outranks Xero; a mismatch with Xero's details flags), `supabase/tests/database/160_bank_verification.test.sql`,
+`140_approval.test.sql`, `tests/unit/bankHoldApproveButton.test.ts`. So the requested wording "compared with what
+you've paid before" is not what the app does, and the page says "compared with the supplier's account on file".
+
+**Left out because the app does not do it.** Feature row 3, "Approved by the right person" ("Clearpost suggests who
+should approve each invoice..."): nothing in the app suggests an approver. An admin or approver assigns one by hand
+(`assigned_approver_id`, migration 0025), or AP staff send an invoice to a department budget holder (migrations 0029,
+0030). For the same reason the requested sub-headline clause "suggests who should approve each one" was replaced by
+"holds each one for approval". The requested texts, to restore when approver suggestion is built and tested: row 3, "Approved by the right
+person: Clearpost suggests who should approve each invoice. They approve inside the portal, and nothing posts to Xero
+until they do, and then only as a draft."; sub-headline, "It reads invoices from your mailbox, flags changed bank
+details, and suggests who should approve each one. Nothing posts to Xero until they do."
+
+| # | Sentence (where) | In the app today? | Verified by, or commitment | Status |
+| --- | --- | --- | --- | --- |
+| R1 | "Clearpost collects, checks and routes supplier invoices for approval before they reach Xero." (headline) | Collects: email intake and upload. Checks: five checks on every invoice. Routes for approval: an invoice is assigned to an approver or sent to a budget holder by a person, and must be approved before posting | Collects: R4. Checks: `lib/checks/engine.ts`, migration 0024 status guard, `130_status_bypass.test.sql`, `tests/unit/checks.test.ts`. Routing: `140_approval.test.sql`, `180_department_approval.test.sql`, `e2e/portal.spec.ts` | built ("routes" means a person sends it; nothing chooses the approver) |
+| R2 | "It reads invoices from your mailbox" (sub-headline) | Yes, by forwarding: each client has a Clearpost address, and invoices forwarded or sent to it (a rule in the mailbox, Gmail forwarding with its confirmation code, or Microsoft 365) are read. Live since the first end-to-end test, 9 December 2026 | `lib/inbound/*`; `tests/unit/inbound.test.ts`, `tests/unit/inboundForwarded.test.ts`, `tests/integration/inbound.int.test.ts`, `250_inbound_intake.test.sql`, `e2e/emailIntake.spec.ts`; `docs/inbound-email.md` | built (by forwarding; Clearpost does not sign in to the mailbox) |
+| R3 | "flags changed bank details" (sub-headline) | Yes: see the comparison above | as above | built |
+| R4 | "and holds each one for approval. Nothing posts to Xero until it is approved." (sub-headline) | Yes: posting starts only from the approved status, recorded against a named person | `approve_invoice()` and the status guard; `140_approval.test.sql`, `130_status_bypass.test.sql`, `150_posting.test.sql` | built |
+| R5 | Product image beside the form: AFM-0198, "held because the bank details on it differ from the account on file" (caption) | Yes: the app's own banner and checks components with the seeded sample data, labelled "Sample data" | Same as R3; `tests/marketing/fragment.spec.ts` | built |
+| R6 | "Collected from your mailbox: Supplier invoices arrive in one place and are read for you, so nobody keys them in." (feature row 1) | Yes: emailed and uploaded invoices land in one review queue; supplier, number, dates and amounts are read from the document; a person reviews, and corrects only if needed | R2; extraction: `docs/extraction.md`, `tests/unit/aiExtract.test.ts`, `tests/unit/intake.test.ts` | built ("nobody keys them in": fields are read, not typed; a person may correct one) |
+| R7 | "Checked before you pay: Bank details are compared with the supplier's account on file, and a change is flagged for review." (feature row 2) | Yes | The comparison above | built |
+| R8 | "A record of every step: Every action is logged in an audit trail you can export." (feature row 3) | Yes: append-only events with who and when; CSV download and a print view on every invoice | `invoice_events_immutable` trigger; `040_invoice_events.test.sql`, `230_audit_export_event.test.sql`; `tests/unit/auditExport.test.ts` | built (an older note: confirm every coding edit is an event before relying on "every") |
+| R9 | Feature images: the app's header band, extracted fields, checks and audit trail, with sample data | Yes: captured from the app's own components with the seeded sample organisation's data (invented suppliers and the seed's invented users, Rachel Haynes and Priya Nair), labelled "Sample data" | `components/marketing/features/shots.tsx`, `npm run capture:marketing`; `tests/marketing/landing.spec.ts` | built |
+| R10 | "Connected to your Xero within 48 hours of you saying yes." (after the rows) | The Xero connection is built; the 48 hours is a service promise | Xero OAuth, `docs/xero.md`. The time: **business commitment, not system-verified. Owner: Sam** | commitment |
+| R11 | "Book my 20-minute walkthrough" (both buttons) | No booking system: Sam arranges the call | **Business commitment, not system-verified. Owner: Sam** | commitment |
+| R12 | "We'll reply within 24 hours." and "If you give a phone number, we'll call you to book in." (form) | Nothing in the system reminds anyone | **Business commitment, not system-verified. Owner: Sam** | commitment |
+| R13 | The form's privacy note, the security line, the company details, the Xero statement, the ICO and insurance statements (flagged) | Unchanged | Rows 13 to 21 of the 2026-12-09 section below | unchanged |
+| R14 | Search-result description (`lib/marketing/site.ts`): "Clearpost collects supplier invoices from your mailbox, checks each one and sends it to an approver before it reaches Xero." | As R2, R1 and R4 | as above | built (by forwarding) |
+
+Removed from the page with this revision: the three bullets above the form, and How it works (including "Clearpost
+suggests an approver", which was never true).
+
+---
+
+## The simplified page (2026-12-09), superseded
+
 
 The landing page is now one sign-up page (`docs/LANDING_PAGE_SPEC.md`). The site is not live, so every claim below is
 written on the page as a fact, with no fallback wording. This section is the register for that page; where an older
